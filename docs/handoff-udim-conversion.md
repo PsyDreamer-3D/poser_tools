@@ -152,6 +152,18 @@ them under `Written:`.
   already in the target format is copied, never re-saved. PNG is the default because painting is the
   point: Blender re-saves painted tiles in the tile's own format, and every JPEG save loses detail again.
   Same as Source (byte-for-byte, the prototype's only behavior) stays available. EXR wasn't offered: Poser textures are 8-bit.
+- **Converting several objects together was considered and not built** (owner, 2026-11-30). The case was
+  Aiko 3 plus a separate ear prop with its own texture, where the head/ear join has to be seamless.
+  Blender's tiled images can be shared across objects, and the file-based grouping would already put a
+  prop that reuses the head texture on the head's tile. But Blender's Texture Paint paints only the
+  active object (the owner's experience; not tested here), so for a prop with its own texture a shared
+  UDIM set gives it a neighboring tile and nothing more: strokes still stop at the object's edge. The
+  feature would be mostly plumbing (per-object plans and UV writes, shared numbering, per-object checks)
+  for no gain in Blender. Instead: join the prop into the figure mesh (Ctrl+J, figure active) before
+  converting, so it's one object with the prop on its own tile; the prop then needs `head` vertex-group
+  weights to follow the head, and head morphs won't move it (as with a parented prop). The join route
+  hasn't been tried on a real figure and prop. A painter that handles several meshes (e.g. Substance
+  Painter) works without joining, using the exported tiles.
 - **`scripts/build_standalone.py` isn't coming back.** The standalone Text Editor script made during
   prototyping names it as its generator, but it was never in this repository (no branch, PR or commit
   mentions it); it came from the out-of-repo prototyping session. For local testing, the symlinked
@@ -227,3 +239,4 @@ Not yet:
 - Custom tile order beyond head-first (see Decisions)
 - Converting images inside node groups
 - Write-back to Poser (keep the source map; Poser expects the original layout)
+- Converting several selected objects into one shared UDIM set (see Decisions: join the prop instead)
