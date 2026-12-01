@@ -7,6 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The add-on's report text blocks no longer fail when Blender runs without a window (`--background`).
+
 ---
 
 ## [1.0.2] - 2026-11-20
