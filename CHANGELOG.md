@@ -7,6 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Convert UVs to UDIM** (new **UDIM Conversion** panel), for painting across seams on older figures (Victoria 3, Michael 3, Aiko 3) whose texture maps overlap in UV space. Each texture map gets its own UDIM tile on a new `UDIM` UV map (the original map, vertices and shape keys are untouched), every texture channel is exported as a UDIM image set, and the materials are pointed at the tiled images without being merged. Dry run is the default and writes the plan to a **Poser UDIM Report** text block. Figures whose UVs already use a UDIM layout (LaFemme) are detected and left unchanged. **Texture Format** writes the tiles as PNG by default (lossless, safe to paint on), or JPEG, TIFF, or each texture's own format unchanged. If anything fails, the .blend is left as it was; exported files stay on disk and the report lists them.
+
 ### Fixed
 - The add-on's report text blocks no longer fail when Blender runs without a window (`--background`).
 
