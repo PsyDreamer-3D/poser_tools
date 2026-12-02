@@ -27,7 +27,8 @@ day. If you added the older `https://github.com/PsyDreamer-3D/poser_tools/releas
 remove it, or Poser Tools is listed twice.
 
 Or download the `.zip` from the [latest release](https://github.com/PsyDreamer-3D/poser_tools/releases/latest)
-and drag it onto the Blender window.
+and drag it onto the Blender window. The manual's [Install & updates](https://psydreamer-3d.github.io/poser_tools/install.html)
+page walks through setting up automatic updates step by step.
 
 ---
 

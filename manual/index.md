@@ -32,24 +32,10 @@ the seams.
 
 ## Install
 
-The easiest way is the PsyDreamer-3D extensions repository, which also keeps the add-on updated:
-
-1. In Blender, open **Edit → Preferences → Get Extensions**.
-2. Open **Repositories** (the dropdown at the top right), click **+** and choose **Add Remote
-   Repository**.
-3. Enter `https://psydreamer-3d.github.io/extensions/index.json` and turn on **Check for Updates on
-   Startup**.
-4. Search for **Poser Tools** under **Get Extensions** and click **Install**.
-
-To install by hand instead, download the `.zip` from the
-[latest release](https://github.com/PsyDreamer-3D/poser_tools/releases/latest), then drag it onto
-the Blender window, or use **Edit → Preferences → Get Extensions → Install from Disk…**.
-
-If you added the older `https://github.com/PsyDreamer-3D/poser_tools/releases/latest/download/index.json`
-repository, remove it, or Poser Tools is listed twice.
-
-When you install it, Blender says the add-on needs file access: it reads the FBX and its textures, and
-the UDIM conversion writes texture files.
+Add the PsyDreamer-3D extensions repository to Blender
+(`https://psydreamer-3d.github.io/extensions/index.json`) and install **Poser Tools** from **Get
+Extensions**; Blender then keeps it up to date. [Install & updates]({% link install.md %}) has the
+step-by-step, and how to switch over from a `.zip` install.
 
 ## Where to find it
 
