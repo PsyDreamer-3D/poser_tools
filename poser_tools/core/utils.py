@@ -3,7 +3,19 @@
 import bpy
 
 # N-panel tab name shared by every Panel in ui/.
-_TAB = "Poser FBX Importer"
+_TAB = "Poser"
+
+
+def _draw_selection_hint(layout, context, obj_type: str, text: str) -> None:
+    """Say why a button is greyed out.
+
+    Panels stay visible whatever is selected (a panel that vanishes reads as
+    "the tool is gone"), so the operator's poll() greys the button and this
+    line names what to select.
+    """
+    obj = context.active_object
+    if obj is None or obj.type != obj_type:
+        layout.label(text=text, icon='INFO')
 
 
 def _write_report(context, text_name: str, lines: list[str]) -> None:

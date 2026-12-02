@@ -26,7 +26,7 @@ Alternatively, drag-and-drop the `.zip` directly into the Blender window.
 
 ## How to Use
 
-All tools are found in the **3D Viewport sidebar** (press `N` to open it) under the **Poser FBX Importer** tab.
+All tools are found in the **3D Viewport sidebar** (press `N` to open it) under the **Poser** tab, in four panels: **Import**, **Shape Keys**, **Rig Naming** and **Textures**. A button that needs an armature or a mesh selected is greyed out until you select one, and the panel says which.
 
 The recommended workflow, in order:
 
@@ -48,33 +48,29 @@ Two shape-key options in the import dialog:
 - **Consolidate Shape Keys** *(on by default)* — untick to import the raw shape keys and run the consolidation later by hand.
 - **Legacy Daz3D Figure** *(Auto-Detect)* — Millennium 3 / 4 figures (Michael 4, Victoria 4, Aiko 3, …) name their morphs with a `p`/`PBM` prefix instead of Blender's numeric suffix. The importer works that out from the imported shape-key names, so you normally leave this alone. Choose **Force On** or **Force Off** only if detection guesses wrong; the decision is logged in the **Poser Shapekey Report**.
 
-### 2. Fix Poser Shapekeys *(only if needed)*
+### 2. Shape Keys *(only if needed)*
 
-Consolidation already ran on import. Use this button to **re-run** it, or to consolidate a mesh imported some other way. The same **Legacy Daz3D Figure** dropdown applies (Auto-Detect by default).
+Consolidation already ran on import. Open the **Shape Keys** panel (closed by default) and click **Consolidate Shape Keys** to **re-run** it, or to consolidate a mesh imported some other way. The same **Legacy Daz3D Figure** dropdown applies (Auto-Detect by default).
 
-### 3. Rename Armature Bones
+### 3. Rig Naming → Bones
 
-With the armature selected as the active object, click **Rename Armature Bones**.
+With the armature selected as the active object, click **Add .L/.R Suffixes**.
 
 This converts Poser's `Left_`/`Right_` prefixes and `lBone`/`rBone` camelCase prefixes to Blender's `.L`/`.R` suffix convention, which is required for mirroring and compatibility with Rigify and CloudRig.
 
-### 4. Prefix Armature Bones *(optional)*
+To batch-add a prefix to every bone in the active armature *(optional)*, enter it in the text field (default: `DEF-`) and click **Add Prefix**.
 
-Enter a prefix in the text field (default: `DEF-`) and click **Prefix Armature Bones** to batch-add it to every bone in the active armature.
+### 4. Rig Naming → Vertex Groups
 
-### 5. Rename Weight Groups
-
-With a mesh selected as the active object, click **Rename Weight Groups**.
+With a mesh selected as the active object, click **Add .L/.R Suffixes**.
 
 Applies the same `Left_`/`Right_` → `.L`/`.R` renaming to vertex groups, keeping them in sync with the renamed bones.
 
-### 6. Prefix Weight Groups *(optional)*
+To batch-add a prefix to every vertex group on the active mesh *(optional)*, enter it and click **Add Prefix**.
 
-Enter a prefix and click **Prefix Weight Groups** to batch-add it to every vertex group on the active mesh.
+### 5. Textures → Convert UVs to UDIM *(optional, for texture painting)*
 
-### 7. Convert UVs to UDIM *(optional, for texture painting)*
-
-Older figures such as Victoria 3, Michael 3 and Aiko 3 give every texture map its own 0–1 UV square, so the head, body and limb maps overlap and you can't paint across the seams between them. With the figure mesh selected, click **Convert UVs to UDIM** in the **UDIM Conversion** panel:
+Older figures such as Victoria 3, Michael 3 and Aiko 3 give every texture map its own 0–1 UV square, so the head, body and limb maps overlap and you can't paint across the seams between them. With the figure mesh selected, click **Convert UVs to UDIM** in the **Textures** panel:
 
 - Each texture map gets its own UDIM tile, starting with the head on 1001 and the rest in material slot order, on a **new** UV map called `UDIM`. The original UV map, vertices and shape keys aren't touched.
 - Every texture (color, transparency, bump, …) is copied out as a UDIM image set, e.g. `aiko3_base_color.1001.png`, `aiko3_base_color.1002.png`, into `textures_udim/` next to your `.blend` (save the file first, or pick an absolute folder). **Texture Format** defaults to **PNG**, which is lossless and safe to paint on (a JPEG loses detail every time it's saved); **JPEG** and **TIFF** are there too, and **Same as Source** copies each file unchanged.

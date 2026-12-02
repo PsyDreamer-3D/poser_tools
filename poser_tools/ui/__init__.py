@@ -3,19 +3,17 @@
 from .convertToUdim import ConvertToUdim_Panel
 from .fixPoserShapekeys import FixPoserShapekeys_Panel
 from .importPoserFBX import ImportPoserFBX_Panel
-from .prefixArmatureBones import PrefixArmatureBones_Panel
-from .prefixWeightGroups import PrefixWeightGroups_Panel
-from .renameArmatureBones import RenameArmatureBones_Panel
-from .renameWeightGroups import RenameWeightGroups_Panel
+from .rigNaming import RigNaming_Panel, RigNamingBones_Panel, RigNamingVertexGroups_Panel
 
+# Registration order is the order the panels appear in the sidebar tab, and a
+# sub-panel must be registered after its parent.
 classes = (
     ImportPoserFBX_Panel,
     FixPoserShapekeys_Panel,
+    RigNaming_Panel,
+    RigNamingBones_Panel,
+    RigNamingVertexGroups_Panel,
     ConvertToUdim_Panel,
-    RenameArmatureBones_Panel,
-    PrefixArmatureBones_Panel,
-    RenameWeightGroups_Panel,
-    PrefixWeightGroups_Panel,
 )
 
 

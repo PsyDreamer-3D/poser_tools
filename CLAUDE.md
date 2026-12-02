@@ -35,9 +35,10 @@ Standard scaffold layout. Two things worth knowing:
   can theoretically co-occur, so `is_child_shapekey()` checks both independently.
 - **Legacy Daz3D detection is automatic, not a manual checkbox** (`docs/handoff-shapekey-improvements.md`
   Phase 6) — an FBX carries no figure identity, but the raw shape-key names do: real M3/M4 exports
-  are reliably `p`/`PBM`-prefixed (410/637 on Aiko3) where modern figures have zero such names
-  (LaFemme, Kira). `core/functionsShapeKeys.py`'s `detect_legacy_daz()` sniffs this before
-  consolidation runs; `resolve_legacy_daz()` turns an `'AUTO'`/`'ON'`/`'OFF'` mode into the bool
+  are reliably `p`/`PBM`-prefixed (410/637 on Aiko3) where LaFemme has zero such names. A Kira
+  export had none either, although Kira is a Hiro 3 morph (M3-era): detection reads the names an
+  export actually carries, not the figure's generation, which is what consolidation needs.
+  `core/functionsShapeKeys.py`'s `detect_legacy_daz()` sniffs this before consolidation runs; `resolve_legacy_daz()` turns an `'AUTO'`/`'ON'`/`'OFF'` mode into the bool
   `consolidate_poser_shapekeys()` uses, logging the decision either way. Both the import dialog and
   the manual re-run panel expose this as an `EnumProperty` defaulting to `AUTO` — kept as a real
   override, not removed outright, since 20 years of community Poser content can defy the heuristic.
@@ -126,7 +127,7 @@ to `main` directly.
 
 1. Install via Blender Preferences → Extensions → Install from Disk, pointing at `poser_tools/` (or
    drag-and-drop a built zip). The add-on should enable with no registration errors.
-2. Import a Poser-exported FBX via the **Poser FBX Importer** N-panel tab → **Import Poser FBX**.
+2. Import a Poser-exported FBX via the **Poser** N-panel tab → **Import** → **Import Poser FBX**.
    **Legacy Daz3D Figure** defaults to **Auto-Detect** and doesn't need to be touched for an M3/M4
    figure — only override it (**Force On**/**Force Off**) if detection guessed wrong. Check: mesh +
    armature import, material-slot order restored, loose verts gone, bone rolls sane, neck centered,
@@ -134,12 +135,13 @@ to `main` directly.
    into single sliders, no `.001`-suffixed or `JCM…` keys left, a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
-3. Re-run check: **Fix Poser Shapekeys** on the same mesh → "already consolidated" info, no-op
-   (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
+3. Re-run check: **Shape Keys** panel → **Consolidate Shape Keys** on the same mesh → "already
+   consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.
-4. Armature selected → **Rename Armature Bones** adds `.L`/`.R` suffixes. Mesh selected →
-   **Rename Weight Groups** applies the matching rename to vertex groups.
-5. Textured figure mesh selected → **UDIM Conversion** panel → **Convert UVs to UDIM**. The default
+4. **Rig Naming** → **Bones**, armature selected → **Add .L/.R Suffixes**. **Vertex Groups**, mesh
+   selected → the same button applies the matching rename to vertex groups. With the wrong
+   object type active, each sub-panel greys its buttons and says what to select.
+5. Textured figure mesh selected → **Textures** panel → **Convert UVs to UDIM**. The default
    dry run writes the tile plan to the **Poser UDIM Report** and changes nothing; untick **Dry Run**
    to apply. Check: new `UDIM` UV map with non-overlapping tiles, source map and shape keys unchanged,
    Material Preview looks the same, a Texture Paint stroke crosses the head/body seam. Full checklist

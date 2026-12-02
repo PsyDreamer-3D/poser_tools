@@ -6,7 +6,9 @@ from ..core.functionsArmature import rename_all_bones, prefix_bones
 
 class OT_RenameArmatureBones_Operator(bpy.types.Operator):
     bl_idname = "poser.rename_armature_bones"
-    bl_label = "Rename Armature Bones"
+    bl_label = "Add .L/.R Suffixes to Bones"
+    bl_description = ("Rename Poser's left/right bones (Left_…, lShldr) to Blender's .L/.R "
+                      "suffixes, which mirroring and Rigify rely on")
 
     @classmethod
     def poll(cls, context):
@@ -22,7 +24,8 @@ class OT_RenameArmatureBones_Operator(bpy.types.Operator):
 
 class OT_PrefixArmatureBones_Operator(bpy.types.Operator):
     bl_idname = "poser.prefix_armature_bones"
-    bl_label = "Prefix Armature Bones"
+    bl_label = "Add Prefix to Bones"
+    bl_description = "Add the prefix to every bone name in the active armature"
 
     @classmethod
     def poll(cls, context):

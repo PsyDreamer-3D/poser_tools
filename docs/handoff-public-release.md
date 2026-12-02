@@ -1,7 +1,7 @@
 # Handoff: 1.1.0 public release
 
 Status: **in progress on `release/1.1.0`. Plan and decisions agreed with the owner 2026-12-01 (see
-Decisions at the end).**
+Decisions at the end). Phases 1 and 2 done.**
 
 ## Why
 
@@ -93,7 +93,8 @@ Poser
 - **Blender's terms in UI text:** "Shape Keys", not "Shapekeys"; "Vertex Groups", not "Weight Groups";
   title case on every label (`Rename weight groups` is lowercase today). Button text is overridden in
   the panel (`layout.operator(..., text="Add .L/.R Suffixes")`), while each operator's `bl_label` stays
-  unique and descriptive so F3 search doesn't list two identical "Add .L/.R Suffixes".
+  unique and descriptive ("Add .L/.R Suffixes to Bones"), since tooltips and the Info log show it
+  without the sub-panel header around it.
 - **Panel idnames standardize on `VIEW3D_PT_poser_*`** (today a mix of `VIEW_3D_PT_…` and
   `VIEW3D_PT_…`). The only side effect is that users' panel collapse state resets once.
 - **Kept as-is:** operator `bl_idname`s (`poser.*`, so keymaps and scripts don't break), the

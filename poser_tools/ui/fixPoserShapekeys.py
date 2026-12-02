@@ -2,44 +2,28 @@
 
 import bpy
 
-from ..core.utils import _TAB
-import textwrap
+from ..core.utils import _TAB, _draw_selection_hint
 
 
-class FixPoserShapekeys:
-    bl_idname = "VIEW_3D_PT_FixPoserShapekeys"
-    bl_label = "Fix Poser Shapekeys"
+class FixPoserShapekeys_Panel(bpy.types.Panel):
+    bl_idname = "VIEW3D_PT_poser_shape_keys"
+    bl_label = "Shape Keys"
     bl_category = _TAB
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-
-
-class FixPoserShapekeys_Panel(FixPoserShapekeys, bpy.types.Panel):
-    bl_idname = "VIEW_3D_PT_FixPoserShapekeys_Panel"
-    bl_label = "Fix Poser Shapekeys"
+    # Consolidation already runs on import; this panel is for re-runs and
+    # meshes imported some other way, so it shouldn't take up room by default.
+    bl_options = {'DEFAULT_CLOSED'}
 
     def draw(self, context):
         layout = self.layout
-        scene = context.scene
-        options = scene.poser_shapekeys_addon
+        options = context.scene.poser_shapekeys_addon
 
-        layout.label(text="Runs automatically on import — use this to re-run", icon='INFO')
+        layout.label(text="Runs on import; use this to re-run it", icon='INFO')
+        _draw_selection_hint(layout, context, 'MESH', "Select a figure mesh")
 
-        row = layout.row(align=True)
-        row.prop(options, "legacy_daz_mode")
-        text = """
-        Legacy Daz figure naming (Millennium 3/4, but not Genesis or
-        newer) is auto-detected from the imported shape-key names.
-        Override only if detection guessed wrong.
-        """
-        for line in text.splitlines():
-            line = line.strip()
-            for chunk in textwrap.wrap(line, 160):
-                multiline = layout.row(align=True)
-                multiline.alignment = 'EXPAND'
-                multiline.label(text=chunk)
+        layout.prop(options, "legacy_daz_mode")
 
         row = layout.row()
         row.scale_y = 1.5
-
         row.operator("poser.fix_poser_shapekeys")  # defined in operators/fixPoserShapekeys.py

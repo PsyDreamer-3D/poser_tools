@@ -6,8 +6,8 @@ from ..core.utils import _TAB
 
 
 class ImportPoserFBX_Panel(bpy.types.Panel):
-    bl_idname = "VIEW_3D_PT_ImportPoserFBXPanel"
-    bl_label = "Import Poser FBX"
+    bl_idname = "VIEW3D_PT_poser_import"
+    bl_label = "Import"
     bl_category = _TAB
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
@@ -22,4 +22,3 @@ class ImportPoserFBX_Panel(bpy.types.Panel):
         op_row = layout.row(align=True)
         op_row.scale_y = 1.5
         op_row.operator("poser.import_poser_fbx", icon="POSE_HLT")
-

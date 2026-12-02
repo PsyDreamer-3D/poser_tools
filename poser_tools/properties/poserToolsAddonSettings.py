@@ -20,14 +20,14 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
     )
 
     weight_group_prefix: StringProperty(
-        name="Weight Group Prefix",
-        description="Batch-add prefix to weight group names",
+        name="Vertex Group Prefix",
+        description="Prefix to add to every vertex group name",
         default="DEF-"
     )
 
     bone_prefix: StringProperty(
         name="Bone Prefix",
-        description="Batch-add a prefix to armature bones",
+        description="Prefix to add to every bone name",
         default="DEF-"
     )
 
