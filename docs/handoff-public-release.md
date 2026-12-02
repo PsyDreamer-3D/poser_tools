@@ -209,7 +209,7 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
   | `sidebar-overview.png` | Home | Imported figure, Poser tab open, all four panels |
   | `quick-start-before-after.png` | Quick start | Plain FBX import vs Import Poser FBX + Add .L/.R Suffixes |
   | `import-dialog.png` | Import | File browser with the import options panel |
-  | `shape-keys-panel.png` | Shape keys | Shape Keys panel open, figure mesh selected |
+  | `shape-keys-panel.png` | Shape keys | Sidebar → Poser tab → the add-on's Shape Keys panel expanded (Legacy Daz3D dropdown, Consolidate Shape Keys button), figure mesh selected; not Properties → Object Data → Shape Keys |
   | `rig-naming-panel.png` | Rig naming | Rig Naming with both sub-panels, armature selected |
   | `udim-uv-editor.png` | Textures | UV Editor on the UDIM map, head on 1001 |
   | `udim-dialog.png` | Textures | Convert UVs to UDIM options dialog |

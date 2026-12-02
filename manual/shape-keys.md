@@ -13,7 +13,7 @@ This runs on import (**Consolidate Shape Keys** in the import dialog, on by defa
 Keys** panel in the **Poser** tab is closed by default: you only need it to run consolidation again,
 or on a mesh imported some other way.
 
-<!-- SCREENSHOT: assets/shape-keys-panel.png — The Shape Keys panel expanded, figure mesh selected -->
+<!-- SCREENSHOT: assets/shape-keys-panel.png — 3D Viewport sidebar, Poser tab, this add-on's Shape Keys panel expanded (Legacy Daz3D Figure dropdown + Consolidate Shape Keys button), figure mesh selected. Not Blender's Properties → Object Data → Shape Keys panel -->
 
 ## What happens to the shape keys
 
