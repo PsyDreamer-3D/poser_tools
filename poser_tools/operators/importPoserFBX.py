@@ -82,28 +82,36 @@ class OT_ImportPoserFBX(bpy.types.Operator):
     )
 
     def draw(self, context):
+        # No property split: at the file browser's default width the split's
+        # right column cut labels like "Automatic Bone Orientation" short.
+        # Checkboxes carry their label in full; dropdowns get theirs above.
         layout = self.layout
-        layout.use_property_split = True
+        layout.use_property_split = False
         layout.use_property_decorate = False
 
         layout.prop(self, "use_anim")
         layout.prop(self, "use_custom_normals")
 
-        layout.separator()
-        col = layout.column(heading="Armature")
-        col.prop(self, "ignore_leaf_bones")
-        col.prop(self, "force_connect_children")
-        col.prop(self, "automatic_bone_orientation")
-        col.prop(self, "primary_bone_axis")
-        col.prop(self, "secondary_bone_axis")
-        col.prop(self, "separate_figures")
+        header, body = layout.panel("POSER_FBX_import_armature", default_closed=False)
+        header.label(text="Armature")
+        if body:
+            body.prop(self, "ignore_leaf_bones")
+            body.prop(self, "force_connect_children")
+            body.prop(self, "automatic_bone_orientation")
+            body.label(text="Primary / Secondary Bone Axis:")
+            row = body.row(align=True)
+            row.prop(self, "primary_bone_axis", text="")
+            row.prop(self, "secondary_bone_axis", text="")
+            body.prop(self, "separate_figures")
 
-        layout.separator()
-        col = layout.column(heading="Shape Keys")
-        col.prop(self, "consolidate_shapekeys")
-        sub = col.row()
-        sub.enabled = self.consolidate_shapekeys
-        sub.prop(self, "legacy_daz_mode")
+        header, body = layout.panel("POSER_FBX_import_shape_keys", default_closed=False)
+        header.label(text="Shape Keys")
+        if body:
+            body.prop(self, "consolidate_shapekeys")
+            sub = body.column()
+            sub.enabled = self.consolidate_shapekeys
+            sub.label(text="Legacy Daz3D Figure:")
+            sub.prop(self, "legacy_daz_mode", text="")
 
     def invoke(self, context, event):
         context.window_manager.fileselect_add(self)
