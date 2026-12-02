@@ -50,6 +50,21 @@ Standard scaffold layout. Two things worth knowing:
   both `p` and `PBM`, and the promotion step only cares about the computed missing-parent name, not
   which convention produced it. Verified for both prefixes and the no-top-level case with a scratch
   test (not committed — `tests/` doesn't exist yet).
+- **Left/right naming lives in one place, `core/naming.py`** (pure Python, pytest-covered by
+  `tests/test_naming.py`). The bone and vertex-group buttons both call `to_blender_side_name()`:
+  an Armature modifier binds a group to the bone of the same name, and two separate converters had
+  drifted apart (`lShldr` → `Shldr.L` for bones but `lShldr.L` for groups). Poser's FBX export
+  writes display names (`Left_Lower_Cheek`), not CR2 actor names (`ldCheek`), on every test figure;
+  both forms are handled, each keeping its own word style (`Lower_Cheek.L`, `LowerCheek.L`).
+  LaFemme's `u`/`d` mean upper/lower (its CR2 names `ldLip` "Left Lower Lip"). Renaming a bone also
+  renames the matching vertex groups on meshes deformed by that armature (Blender does that), so
+  the vertex-group button is for meshes that aren't.
+- **Mirrored face bones are fixed on import, not renamed.** LaFemme's `Left_/Right_Lower_Cheek` and
+  `Left_/Right_Lower_Lip` heads sit just across the midline from the vertices they deform (x =
+  ∓0.003 vs ±0.054/±0.018). Their names and weights agree, so the bone position is what's wrong.
+  `mirror_wrong_side_bones()` flips head and tail X for any unconnected bone whose head is on the
+  other side from both its name and its vertex-group centroid; a bone on the midline (the inner
+  brows, x = 0) is left alone. Aiko 3 and Hiro 3 have none.
 - **A few importer steps stay on `bpy.ops`** — `object.mode_set` (edit-bone access has no data-API
   equivalent), `armature.separate` (no way to split an armature via `bpy.data`), and one
   `object.transform_apply` on the fresh multi-object import selection. Each is commented in place.
@@ -122,7 +137,8 @@ to `main` directly.
 
 ## Testing
 
-`tests/` holds pytest tests for the pure-Python, no-`bpy` modules (today `core/udim_math.py`):
+`tests/` holds pytest tests for the pure-Python, no-`bpy` modules (`core/udim_math.py`,
+`core/naming.py`):
 `.venv/bin/python -m pytest tests/`. Everything that touches `bpy` gets the manual smoke test:
 
 1. Install via Blender Preferences → Extensions → Install from Disk, pointing at `poser_tools/` (or
@@ -131,7 +147,8 @@ to `main` directly.
    **Legacy Daz3D Figure** defaults to **Auto-Detect** and doesn't need to be touched for an M3/M4
    figure — only override it (**Force On**/**Force Off**) if detection guessed wrong. Check: mesh +
    armature import, material-slot order restored, loose verts gone, bone rolls sane, neck centered,
-   conforming figures split into their own armatures. Shape keys: parent/child morphs collapsed
+   conforming figures split into their own armatures; on LaFemme, the Info log lists the four lower
+   cheek/lip bones moved back to their own side. Shape keys: parent/child morphs collapsed
    into single sliders, no `.001`-suffixed or `JCM…` keys left, a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.

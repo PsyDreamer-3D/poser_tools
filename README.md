@@ -56,15 +56,15 @@ Consolidation already ran on import. Open the **Shape Keys** panel (closed by de
 
 With the armature selected as the active object, click **Add .L/.R Suffixes**.
 
-This converts Poser's `Left_`/`Right_` prefixes and `lBone`/`rBone` camelCase prefixes to Blender's `.L`/`.R` suffix convention, which is required for mirroring and compatibility with Rigify and CloudRig.
+This converts Poser's `Left_`/`Right_` prefixes (`Left_Upper_Lip` → `Upper_Lip.L`) and its internal `lBone`/`rBone` names (`lShldr` → `Shldr.L`, `leftEye` → `Eye.L`) to Blender's `.L`/`.R` suffix convention, which is required for mirroring and compatibility with Rigify and CloudRig. Renaming the bones also renames the matching vertex groups on meshes the armature deforms.
 
-To batch-add a prefix to every bone in the active armature *(optional)*, enter it in the text field (default: `DEF-`) and click **Add Prefix**.
+To batch-add a prefix to every bone in the active armature *(optional)*, enter it in the text field (default: `DEF-`) and click **Add Prefix**. Root bones and names that already start with the prefix are skipped.
 
 ### 4. Rig Naming → Vertex Groups
 
 With a mesh selected as the active object, click **Add .L/.R Suffixes**.
 
-Applies the same `Left_`/`Right_` → `.L`/`.R` renaming to vertex groups, keeping them in sync with the renamed bones.
+Applies exactly the same renaming to the active mesh's vertex groups. You only need it for a mesh the armature doesn't deform; for one it does, renaming the bones already did this.
 
 To batch-add a prefix to every vertex group on the active mesh *(optional)*, enter it and click **Add Prefix**.
 

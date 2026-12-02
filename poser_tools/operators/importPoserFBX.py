@@ -118,6 +118,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             recalculate_bone_rolls,
             align_terminal_bones_to_parent,
             compute_vertex_group_centroids,
+            mirror_wrong_side_bones,
         )
         from ..core.functionsMesh import (
             remove_loose_verts,
@@ -134,6 +135,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
 
         wm = context.window_manager
         wm.progress_begin(0, 100)
+        mirrored = []
 
         try:
             wm.progress_update(0)
@@ -202,6 +204,8 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 fix_camera_target_bones(armature)
                 center_neck_bone_tail(armature)
                 align_terminal_bones_to_parent(armature, centroids)
+                # Before the roll pass, so rolls are computed for the final positions.
+                mirrored = mirror_wrong_side_bones(armature, centroids)
                 recalculate_bone_rolls(armature)
                 wm.progress_update(80)
 
@@ -241,6 +245,9 @@ class OT_ImportPoserFBX(bpy.types.Operator):
 
         finally:
             wm.progress_end()
+
+        if mirrored:
+            self.report({'INFO'}, f"Moved {len(mirrored)} bone(s) back to their own side: {', '.join(mirrored)}")
 
         # Shape-key consolidation runs outside the import's progress context
         # (consolidate_poser_shapekeys drives its own progress bar). The only

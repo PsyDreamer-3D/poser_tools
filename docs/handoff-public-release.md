@@ -1,7 +1,7 @@
 # Handoff: 1.1.0 public release
 
 Status: **in progress on `release/1.1.0`. Plan and decisions agreed with the owner 2026-12-01 (see
-Decisions at the end). Phases 1 and 2 done.**
+Decisions at the end). Phases 1, 2 and 2b done.**
 
 ## Why
 
@@ -105,6 +105,36 @@ Poser
   Library Shelf stays its own panel, closed by default. Expect a conflict in `ui/__init__.py` at that
   merge.
 
+### Phase 2b — Rig Naming fixes (added 2026-12-01)
+
+Found while doing Phase 2, by running the rename code over the real bone names of the test figures.
+Before, the four rename/prefix buttons:
+
+- ignored the prefix field and always added `DEF-`;
+- renamed bones and vertex groups differently: `lShldr` → `Shldr.L` for bones but `lShldr.L` for
+  vertex groups, because the vertex-group code stripped the `l` with a literal-string `replace('^l')`;
+- mangled `leftEye` / `rightEye` into `eftEye.L` / `ightEye.R` (the bone code only checked for a
+  leading `l`/`r`);
+- had Add Prefix on bones also rename sides, stacking `DEF-DEF-` on a second click;
+- had no undo step.
+
+Fix: one converter in `core/naming.py` used by both buttons, with `tests/test_naming.py` over the
+Aiko 3 / Hiro 3 / LaFemme FBX names and the CR2 internal names. Owner's naming calls: `leftEye` →
+`Eye.L`; LaFemme's internal `luLip` → `UpperLip.L` and `ldCheek` → `LowerCheek.L` (`d` = lower,
+confirmed by the CR2's `name Left Lower Lip` for `ldLip`). Every test FBX turned out to use display
+names (`Left_Upper_Lip` → `Upper_Lip.L`), so the internal-name path only matters for exports that
+carry CR2 names.
+
+Also from the owner: LaFemme's facial bones sit on the wrong side. Measured on import, exactly four
+do: `Left/Right_Lower_Cheek` and `Left/Right_Lower_Lip`, heads 3 mm across the midline from the
+vertices they deform. The importer now mirrors such bones (`mirror_wrong_side_bones()`, see
+CLAUDE.md). The inner brows sit exactly on the midline and aren't moved. Most of LaFemme's face bones
+have their heads near the center line, as the figure was rigged; only the side is corrected, not
+moved to the middle of their weights, since that would change where each one pivots.
+
+Verified headless on all three FBX files: import, then each button in turn; no vertex group left
+without a matching bone at any step; second Add Prefix changes nothing.
+
 ### Phase 3 — File → Import entry
 
 `TOPBAR_MT_file_import.append()` in `ui/__init__.py` (removed in `unregister()`), label
@@ -188,3 +218,5 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
    conversion (issue #2).
 5. **Docs tooling:** Jekyll + Just the Docs.
 6. **PR shape:** one PR, one commit per phase.
+7. **LaFemme face bones (Phase 2b):** mirror the four wrong-side bones back across the midline; don't
+   move face bones out to the center of their weights.

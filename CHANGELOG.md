@@ -28,6 +28,10 @@ Includes everything planned for 1.0.2, which was never tagged or released.
 - Release scripts and the GitHub Actions workflow re-synced with the scaffold template (package directory auto-detected; `BLENDER_VERSION` pinned in one place). Releases are packaged with Blender 5.2.5 (was 5.1.1, older than the add-on's own minimum).
 
 ### Fixed
+- The bone and vertex-group **Add .L/.R Suffixes** buttons now rename the same way, so a renamed vertex group always matches its renamed bone. Before, a vertex group named in Poser's internal style (`lShldr`) became `lShldr.L` while its bone became `Shldr.L`, and the bone rename turned `leftEye` into `eftEye.L`. Internal names now convert to `Shldr.L` and `Eye.L`, and LaFemme's upper/lower face parts to `UpperLip.L` / `LowerCheek.L`; the display names Poser's FBX export uses (`Left_Upper_Lip`) become `Upper_Lip.L` as before.
+- **Add Prefix** uses the prefix typed in its field; it always added `DEF-` before. It no longer renames sides as well (use **Add .L/.R Suffixes** for that), skips names that already start with the prefix so a second click doesn't stack it, and skips root bones and groups for both bones and vertex groups.
+- The rename and prefix buttons can be undone with Ctrl+Z, and report how many names they changed.
+- LaFemme's lower cheek and lower lip bones come out of Poser on the wrong side of the face (the left ones slightly right of center and vice versa). The importer now mirrors any bone whose head sits across the midline from both its name and the vertices it deforms, and lists the bones it moved in the status bar.
 - The add-on's report text blocks no longer fail when Blender runs without a window (`--background`).
 - **Prefix Armature Bones** button is no longer permanently greyed out — its `poll()` compared the active object to a string instead of checking `.type == 'ARMATURE'`.
 
