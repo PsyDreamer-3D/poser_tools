@@ -225,7 +225,9 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
   (owner, 2026-12-01): Blender's own importer, at default settings, brings Aiko 3 in lying down at 1/100
   scale, so a fair comparison would need per-figure tuning of that importer. `import-dialog.png`,
   `udim-dialog.png` and `udim-paint-across-seam.png` are the owner's (dialogs a script can't hold
-  open for the capture).
+  open for the capture). `udim-paint-across-seam.png` is the owner's viewport capture at half size.
+  A second capture of the same stroke in the Image Editor was left out of the repo: it shows the
+  Daz texture maps, which carry a notice forbidding redistribution in any form.
 - **README trimmed** to: what it does, install, a short quick start, link to the manual, tested
   figures, link to issues. The disclaimer is replaced by a tested-figures line: Aiko 3, Hiro 3 and
   LaFemme, the LaFemme line including the AnimeGirl and AnimeBoy morphs, plus an ask to report figures

@@ -58,7 +58,7 @@ What you get:
   **Image → Reload** in Blender.
 - **Painting:** in Texture Paint, a stroke can now cross from the head onto the body.
 
-<!-- SCREENSHOT: assets/udim-paint-across-seam.png — A Texture Paint stroke crossing the face/neck seam after conversion -->
+![A Texture Paint stroke on Aiko 3 running from the cheek down onto the neck, across the seam between the head and body texture maps](assets/udim-paint-across-seam.png)
 
 ## When it refuses
 
