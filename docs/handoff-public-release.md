@@ -1,8 +1,8 @@
 # Handoff: 1.1.0 public release
 
-Status: **in progress on `release/1.1.0`. Plan and decisions agreed with the owner 2026-12-01 (see
-Decisions at the end). Phases 1 to 5 done (2b added on the way); Phase 5's screenshots and first deploy wait on the
-owner.**
+Status: **released 2026-12-01.** All phases done (2b added on the way). PR #39 merged; `v1.1.0` tagged
+and published; the PsyDreamer-3D extensions hub serves 1.1.0 (minimum Blender 5.2); the manual is live
+at https://psydreamer-3d.github.io/poser_tools/ and is the repo's homepage. Decisions at the end.
 
 ## Why
 
