@@ -7,7 +7,7 @@ from ..core.utils import _TAB, _draw_selection_hint
 
 class FixPoserShapekeys_Panel(bpy.types.Panel):
     bl_idname = "VIEW3D_PT_poser_shape_keys"
-    bl_label = "Shape Keys"
+    bl_label = "Shape Key Consolidation"
     bl_category = _TAB
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"

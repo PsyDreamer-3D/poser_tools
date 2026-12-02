@@ -54,8 +54,8 @@ the UDIM conversion writes texture files.
 ## Where to find it
 
 Everything is in the 3D Viewport sidebar (press <kbd>N</kbd>) under the **Poser** tab, in four
-panels: **Import**, **Shape Keys**, **Rig Naming** and **Textures**. The importer is also under
-**File → Import → Poser FBX (.fbx)**.
+panels: **Import**, **Shape Key Consolidation**, **Rig Naming** and **Textures**. The importer is
+also under **File → Import → Poser FBX (.fbx)**.
 
 New to it? Start with the [quick start]({% link quick-start.md %}).
 

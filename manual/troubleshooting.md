@@ -27,7 +27,7 @@ later.
 
 ### My shape keys weren't merged
 Check the import dialog had **Consolidate Shape Keys** on. If it was off, select the mesh and click
-**Consolidate Shape Keys** in the **Shape Keys** panel. If a Millennium 3 / 4 figure's morphs still
+**Consolidate Shape Keys** in the **Shape Key Consolidation** panel. If a Millennium 3 / 4 figure's morphs still
 look split, try **Legacy Daz3D Figure → Force On**.
 
 ### Some vertex groups don't match their bones

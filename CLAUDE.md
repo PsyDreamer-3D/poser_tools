@@ -161,7 +161,7 @@ to `main` directly.
    into single sliders, no `.001`-suffixed or `JCM…` keys left, a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
-3. Re-run check: **Shape Keys** panel → **Consolidate Shape Keys** on the same mesh → "already
+3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.
 4. **Rig Naming** → **Bones**, armature selected → **Add .L/.R Suffixes**. **Vertex Groups**, mesh

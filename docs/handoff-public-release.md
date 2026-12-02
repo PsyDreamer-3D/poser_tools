@@ -71,7 +71,7 @@ New layout (tab name `_TAB` in `core/utils.py`):
 ```
 Poser
 ├─ Import            [Import Poser FBX]
-├─ Shape Keys        Legacy Daz3D ▾  [Consolidate Shape Keys]       (closed by default)
+├─ Shape Key Consolidation  Legacy Daz3D ▾  [Consolidate Shape Keys]       (closed by default)
 ├─ Rig Naming
 │   ├─ Bones          [Add .L/.R Suffixes]   Prefix [DEF-] [Add Prefix]
 │   └─ Vertex Groups  [Add .L/.R Suffixes]   Prefix [DEF-] [Add Prefix]
@@ -80,7 +80,7 @@ Poser
 
 - **Tab name `Poser`.** Sidebar tabs are vertical text, so shorter reads better, and the add-on is
   already listed as Poser Tools.
-- **Shape Keys is closed by default.** Consolidation runs on import; the panel is for re-runs and meshes
+- **Shape Key Consolidation is closed by default.** Consolidation runs on import; the panel is for re-runs and meshes
   imported another way. The three-line `textwrap` block goes: the dropdown's tooltip already says the
   same thing, and a label saying it re-runs the import step is enough.
 - **Four rename/prefix panels become one `Rig Naming` panel** with `Bones` and `Vertex Groups`
@@ -102,7 +102,7 @@ Poser
   `poser_shapekeys_addon` scene property group and its RNA property names (renaming them would drop
   values saved in existing .blend files for no user-visible gain).
 - **`feature/poser-library`'s panels aren't touched here.** When `main` is next merged into that branch,
-  Morph Injection becomes a sub-panel of Shape Keys, Materials a sub-panel of Textures, and Poser
+  Morph Injection becomes a sub-panel of Shape Key Consolidation, Materials a sub-panel of Textures, and Poser
   Library Shelf stays its own panel, closed by default. Expect a conflict in `ui/__init__.py` at that
   merge.
 
@@ -209,7 +209,7 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
   | `sidebar-overview.png` | Home | Imported figure, Poser tab open, all four panels |
   | `quick-start-before-after.png` | Quick start | Plain FBX import vs Import Poser FBX + Add .L/.R Suffixes |
   | `import-dialog.png` | Import | File browser with the import options panel |
-  | `shape-keys-panel.png` | Shape keys | Sidebar → Poser tab → the add-on's Shape Keys panel expanded (Legacy Daz3D dropdown, Consolidate Shape Keys button), figure mesh selected; not Properties → Object Data → Shape Keys |
+  | `shape-keys-panel.png` | Shape keys | Sidebar → Poser tab → the add-on's Shape Key Consolidation panel expanded (Legacy Daz3D dropdown, Consolidate Shape Keys button), figure mesh selected; not Properties → Object Data → Shape Keys |
   | `rig-naming-panel.png` | Rig naming | Rig Naming with both sub-panels, armature selected |
   | `udim-uv-editor.png` | Textures | UV Editor on the UDIM map, head on 1001 |
   | `udim-dialog.png` | Textures | Convert UVs to UDIM options dialog |
@@ -246,3 +246,6 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
 6. **PR shape:** one PR, one commit per phase.
 7. **LaFemme face bones (Phase 2b):** mirror the four wrong-side bones back across the midline; don't
    move face bones out to the center of their weights.
+8. **Panel name:** the consolidation panel is **Shape Key Consolidation**, not **Shape Keys** (renamed 2026-12-01).
+   "Shape Keys" already names Blender's Properties → Object Data panel and the `shape_keys_ntab`
+   add-on's sidebar tab and panel; three panels with one name made the manual ambiguous.

@@ -9,11 +9,11 @@ Poser splits a full-body morph into a parent and one child per body part, and th
 them as separate shape keys: one morph turns into a dozen sliders that only work together. The add-on
 puts each set back into a single shape key.
 
-This runs on import (**Consolidate Shape Keys** in the import dialog, on by default). The **Shape
-Keys** panel in the **Poser** tab is closed by default: you only need it to run consolidation again,
+This runs on import (**Consolidate Shape Keys** in the import dialog, on by default). The **Shape Key Consolidation**
+panel in the **Poser** tab is closed by default: you only need it to run consolidation again,
 or on a mesh imported some other way.
 
-<!-- SCREENSHOT: assets/shape-keys-panel.png — 3D Viewport sidebar, Poser tab, this add-on's Shape Keys panel expanded (Legacy Daz3D Figure dropdown + Consolidate Shape Keys button), figure mesh selected. Not Blender's Properties → Object Data → Shape Keys panel -->
+<!-- SCREENSHOT: assets/shape-keys-panel.png — 3D Viewport sidebar, Poser tab, this add-on's Shape Key Consolidation panel expanded (Legacy Daz3D Figure dropdown + Consolidate Shape Keys button), figure mesh selected. Not Blender's Properties → Object Data → Shape Keys panel -->
 
 ## What happens to the shape keys
 
@@ -41,7 +41,7 @@ What was merged is also saved on the mesh (`poser_shapekey_merges` in the mesh's
 
 ## Running it again
 
-Select the figure mesh and click **Consolidate Shape Keys** in the **Shape Keys** panel. A mesh that's
+Select the figure mesh and click **Consolidate Shape Keys** in the **Shape Key Consolidation** panel. A mesh that's
 already been consolidated is left alone, with a message saying so. To start over, re-import.
 
 ## Legacy Daz3D figures
