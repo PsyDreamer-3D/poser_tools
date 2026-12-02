@@ -7,6 +7,8 @@ tagline = "A set of tools to make working with Poser figures easier"
 maintainer = "Jess G."
 type = "add-on"
 
+website = "https://psydreamer-3d.github.io/poser_tools/"
+
 # Optional list defined by Blender and server, see:
 # https://docs.blender.org/manual/en/dev/extensions/tags.html
 tags = ["Modeling", "Rigging", "Animation", "Import-Export"]
@@ -20,6 +22,10 @@ copyright = [
   "2025 Jess Green",
   "2011-2023 Blender Foundation (vendored io_scene_fbx)",
 ]
+
+# Shown to the user at install. Max 64 characters, no trailing punctuation.
+[permissions]
+files = "Import FBX and textures, export UDIM texture tiles"
 
 [build]
 paths_exclude_pattern = [

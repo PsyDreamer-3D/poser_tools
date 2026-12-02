@@ -75,8 +75,9 @@ Standard scaffold layout. Two things worth knowing:
   crashed. Fixed upstream in PR #156302 for 5.2, not backported. A May 2026 branch tried four
   workarounds (setting the active/render UV map, stripping UV layers, a sentinel UV layer plus
   stripped shape keys); all were dropped once 5.2 shipped, the crash having stopped on 5.2+. Keep
-  `remove_loose_verts()` on plain BMesh. v1.0.2 raised `blender_version_min` to 5.2 (owner,
-  2026-11-20), so no supported Blender has the bug; don't revive the workarounds.
+  `remove_loose_verts()` on plain BMesh. `blender_version_min` went to 5.2 (owner, 2026-11-20;
+  planned for 1.0.2, which was folded into 1.1.0 untagged), so no supported Blender has the bug; don't
+  revive the workarounds.
 - **UDIM conversion adds a UV map; it never edits the source one.** `operators/convertToUdim.py` groups
   material slots by base-color image *file* (not datablock; the FBX importer and MAT loading can each
   make one for the same file; transparency-only slots like lashes fall back to their transparency map, and
