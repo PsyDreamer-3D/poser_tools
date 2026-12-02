@@ -72,6 +72,20 @@ Applies the same `Left_`/`Right_` → `.L`/`.R` renaming to vertex groups, keepi
 
 Enter a prefix and click **Prefix Weight Groups** to batch-add it to every vertex group on the active mesh.
 
+### 7. Convert UVs to UDIM *(optional, for texture painting)*
+
+Older figures such as Victoria 3, Michael 3 and Aiko 3 give every texture map its own 0–1 UV square, so the head, body and limb maps overlap and you can't paint across the seams between them. With the figure mesh selected, click **Convert UVs to UDIM** in the **UDIM Conversion** panel:
+
+- Each texture map gets its own UDIM tile, starting with the head on 1001 and the rest in material slot order, on a **new** UV map called `UDIM`. The original UV map, vertices and shape keys aren't touched.
+- Every texture (color, transparency, bump, …) is copied out as a UDIM image set, e.g. `aiko3_base_color.1001.png`, `aiko3_base_color.1002.png`, into `textures_udim/` next to your `.blend` (save the file first, or pick an absolute folder). **Texture Format** defaults to **PNG**, which is lossless and safe to paint on (a JPEG loses detail every time it's saved); **JPEG** and **TIFF** are there too, and **Same as Source** copies each file unchanged.
+- The materials are pointed at the new tiled images. They aren't merged, so lashes and eyes keep their own settings.
+
+Figures whose UVs already use a UDIM layout with separate textures (LaFemme, for example) are detected and left alone; this version doesn't convert their textures yet.
+
+**Dry Run** is on by default: the first click only writes the plan to a **Poser UDIM Report** text block. Check it, then run again with **Dry Run** unticked. Ctrl+Z undoes the UV and material changes, but not the exported image files.
+
+Fix textures before converting if you can (Poser's cornea transparency maps, for example, usually need inverting). Afterwards, change a texture by editing its exported tile file (e.g. `aiko3_alpha.1005.png`) and choosing **Image → Reload** in Blender. Running the conversion again on a figure that's already converted, even partly, is refused.
+
 ---
 
 ## Features
@@ -82,6 +96,7 @@ Enter a prefix and click **Prefix Weight Groups** to batch-add it to every verte
 - **Bone renaming** — converts Poser naming conventions to Blender's `.L`/`.R` symmetry standard
 - **Weight group renaming** — keeps vertex groups in sync with renamed bones
 - **Batch prefixing** — add a prefix (e.g. `DEF-`) to all bones or vertex groups in one click
+- **UDIM conversion** — moves each texture map of an older figure onto its own UDIM tile and exports the textures as UDIM sets, so you can paint across the seams
 
 ---
 

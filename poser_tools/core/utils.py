@@ -18,6 +18,9 @@ def _write_report(context, text_name: str, lines: list[str]) -> None:
     else:
         tb = bpy.data.texts.new(text_name)
     tb.write("\n".join(lines))
+    # No screen when running headless (--background); the text block is enough.
+    if context.screen is None:
+        return
     for area in context.screen.areas:
         if area.type == 'TEXT_EDITOR':
             area.spaces.active.text = tb

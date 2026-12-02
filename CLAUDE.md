@@ -77,6 +77,20 @@ Standard scaffold layout. Two things worth knowing:
   stripped shape keys); all were dropped once 5.2 shipped, the crash having stopped on 5.2+. Keep
   `remove_loose_verts()` on plain BMesh. v1.0.2 raised `blender_version_min` to 5.2 (owner,
   2026-11-20), so no supported Blender has the bug; don't revive the workarounds.
+- **UDIM conversion adds a UV map; it never edits the source one.** `operators/convertToUdim.py` groups
+  material slots by base-color image *file* (not datablock; the FBX importer and MAT loading can each
+  make one for the same file; transparency-only slots like lashes fall back to their transparency map, and
+  untextured materials get a tile of their own, so nothing sits on another group's tile; the head's map, found by a `Head`/`Face` name token, goes on the
+  first tile), shifts each group onto its own tile in a new `UDIM` map, exports every
+  texture channel as a UDIM set and points the image nodes at the tiled images. Materials aren't merged.
+  The point is painting across seams on Millennium 3 figures, whose maps all overlap in 0–1. Everything
+  that can fail (export, tiled-image load, UV-map creation) runs before the mesh or a material changes,
+  so a failure leaves the .blend as it was; exported files stay on disk and the **Poser UDIM Report**
+  lists them. No `REGISTER` in `bl_options`, because the redo panel would re-export on every tweak.
+  Figures whose UVs are already a UDIM layout (LaFemme: head 1001, torso 1002, …, plain textures) are
+  detected by `udim_math.existing_tile_layout()` and refused, even with **Ignore Out-of-Bounds UVs** on,
+  since shifting them again scrambles the tile numbers; v1 is for overlapping 0–1 layouts (owner,
+  2026-11-30). `docs/handoff-udim-conversion.md` has the guards, the decisions and the open questions.
 
 ## Out of scope (permanent)
 
@@ -106,7 +120,8 @@ to `main` directly.
 
 ## Testing
 
-No automated test harness (`tests/` absent) — manual smoke test only:
+`tests/` holds pytest tests for the pure-Python, no-`bpy` modules (today `core/udim_math.py`):
+`.venv/bin/python -m pytest tests/`. Everything that touches `bpy` gets the manual smoke test:
 
 1. Install via Blender Preferences → Extensions → Install from Disk, pointing at `poser_tools/` (or
    drag-and-drop a built zip). The add-on should enable with no registration errors.
@@ -123,6 +138,12 @@ No automated test harness (`tests/` absent) — manual smoke test only:
    keys, no report, then the button does the work.
 4. Armature selected → **Rename Armature Bones** adds `.L`/`.R` suffixes. Mesh selected →
    **Rename Weight Groups** applies the matching rename to vertex groups.
+5. Textured figure mesh selected → **UDIM Conversion** panel → **Convert UVs to UDIM**. The default
+   dry run writes the tile plan to the **Poser UDIM Report** and changes nothing; untick **Dry Run**
+   to apply. Check: new `UDIM` UV map with non-overlapping tiles, source map and shape keys unchanged,
+   Material Preview looks the same, a Texture Paint stroke crosses the head/body seam. Full checklist
+   in `docs/handoff-udim-conversion.md`. Use `Test_Poser_Assets/Aiko3_Textured.fbx` (`Aiko3.fbx` has
+   no textures); LaFemme exercises the already-UDIM refusal.
 
 For a quick check without Blender: `python -m py_compile` the tree, or import `poser_tools` under a
 stubbed `bpy` and call `register()`/`unregister()` — that catches class-tuple typos and bad import
