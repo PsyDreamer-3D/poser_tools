@@ -200,26 +200,31 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 # Edit-mode toggles stay as bpy.ops: armature.edit_bones only
                 # exists in Edit Mode and has no bpy.data-level accessor.
                 bpy.ops.object.mode_set(mode='EDIT')
+                try:
+                    fix_camera_target_bones(armature)
+                    center_neck_bone_tail(armature)
+                    align_terminal_bones_to_parent(armature, centroids)
+                    # Before the roll pass, so rolls are computed for the final positions.
+                    mirrored = mirror_wrong_side_bones(armature, centroids)
+                    recalculate_bone_rolls(armature)
+                    wm.progress_update(80)
 
-                fix_camera_target_bones(armature)
-                center_neck_bone_tail(armature)
-                align_terminal_bones_to_parent(armature, centroids)
-                # Before the roll pass, so rolls are computed for the final positions.
-                mirrored = mirror_wrong_side_bones(armature, centroids)
-                recalculate_bone_rolls(armature)
-                wm.progress_update(80)
+                    armatures_before = {o.name for o in bpy.data.objects if o.type == 'ARMATURE'}
 
-                armatures_before = {o.name for o in bpy.data.objects if o.type == 'ARMATURE'}
+                    if figure_name is not None and self.separate_figures:
+                        # separate_armatures() exits with armature active in Edit Mode.
+                        separate_armatures(figure_name, armature)
 
-                if figure_name is not None and self.separate_figures:
-                    # separate_armatures() exits with armature active in Edit Mode.
-                    separate_armatures(figure_name, armature)
-
-                # Delete non-deforming Body root from primary (still in Edit Mode).
-                delete_body_bone(armature)
-                strip_trailing_digits_from_bones(armature)
-
-                bpy.ops.object.mode_set(mode='OBJECT')
+                    # Delete non-deforming Body root from primary (still in Edit Mode).
+                    delete_body_bone(armature)
+                    strip_trailing_digits_from_bones(armature)
+                finally:
+                    # If a correction above raises, don't leave the user in Edit Mode on a
+                    # half-corrected armature; the exception still propagates and Blender
+                    # reports it. The mode check skips the switch if a step already left
+                    # Edit Mode, so a second error can't mask the first.
+                    if context.mode != 'OBJECT':
+                        bpy.ops.object.mode_set(mode='OBJECT')
                 wm.progress_update(90)
 
                 # Armatures split out by separate_armatures().

@@ -1,7 +1,7 @@
 # Handoff: 1.1.0 public release
 
 Status: **in progress on `release/1.1.0`. Plan and decisions agreed with the owner 2026-12-01 (see
-Decisions at the end). Phases 1, 2, 2b and 3 done.**
+Decisions at the end). Phases 1 to 4 done (2b added on the way).**
 
 ## Why
 
@@ -151,7 +151,8 @@ would put a menu in front of every FBX drop, Poser or not, for every user.
 `operators/importPoserFBX.py` enters Edit Mode for the armature corrections, and its `finally` only
 ends the progress bar. An exception in that stretch leaves the user in Edit Mode on a half-corrected
 armature. Wrap the Edit Mode section so `mode_set(mode='OBJECT')` always runs, and let the exception
-propagate (no swallowing; Blender reports it).
+propagate (no swallowing; Blender reports it). Verified by forcing `recalculate_bone_rolls()` to raise during a
+headless Aiko 3 import: Edit Mode before the change, Object Mode after, the error raised both times.
 
 Not in this phase: `armature.name = "Armature"` gives a second figure in the scene `Armature.001`. It
 stays `Armature` for 1.1.0. The planned Rigify / CloudRig conversion (issue #2) will rename it to
