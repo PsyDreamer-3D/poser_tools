@@ -7,7 +7,7 @@ nav_order: 3
 
 **Poser** tab → **Import** → **Import Poser FBX**, or **File → Import → Poser FBX (.fbx)**.
 
-<!-- SCREENSHOT: assets/import-dialog.png — The Import Poser FBX file browser with its options panel on the right -->
+![The Import Poser FBX file browser, with the import options on the right: Import Animation, Custom Normals, the Armature section and the Shape Keys section](assets/import-dialog.png)
 
 The importer is based on Blender's legacy FBX importer, which handles Poser's axes and bones better
 than the current one. After loading the file it fixes the things Poser exports get wrong:

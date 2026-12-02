@@ -21,7 +21,7 @@ image covers the whole figure.
    plan, which texture goes on which tile, and any problems. Read it in a Text Editor.
 5. Click again with **Dry Run** off to convert.
 
-<!-- SCREENSHOT: assets/udim-dialog.png — The Convert UVs to UDIM options dialog -->
+![The Convert UVs to UDIM options dialog with Dry Run ticked, the UDIM UV map name, Start Tile 1001, Export Textures, the output folder and Texture Format PNG](assets/udim-dialog.png)
 
 What you get:
 

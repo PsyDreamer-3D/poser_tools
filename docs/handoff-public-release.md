@@ -228,6 +228,9 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
   open for the capture). `udim-paint-across-seam.png` is the owner's viewport capture at half size.
   A second capture of the same stroke in the Image Editor was left out of the repo: it shows the
   Daz texture maps, which carry a notice forbidding redistribution in any form.
+  `import-dialog.png` and `udim-dialog.png` are the owner's captures in the default theme, at half
+  size. All seven slots are filled (2026-12-01). The first import-dialog capture showed the
+  options panel truncating labels, fixed in the same PR.
 - **README trimmed** to: what it does, install, a short quick start, link to the manual, tested
   figures, link to issues. The disclaimer is replaced by a tested-figures line: Aiko 3, Hiro 3 and
   LaFemme, the LaFemme line including the AnimeGirl and AnimeBoy morphs, plus an ask to report figures
