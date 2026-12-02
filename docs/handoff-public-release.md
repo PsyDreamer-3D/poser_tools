@@ -219,7 +219,9 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
 
   Done 2026-12-01 by a scripted Blender run (factory settings, default theme, UI at 2× and saved at
   half size, `Aiko3_Textured.fbx`): `shape-keys-panel.png`, `rig-naming-panel.png`,
-  `udim-uv-editor.png`. The UV shot shows the layout on the tile grid with no textures loaded,
+  `udim-uv-editor.png`. `sidebar-overview.png` the same way from the owner's
+  `Test_Poser_Assets/Aiko3_Textured.blend` (Aiko 3 in a skin suit, textures packed), in Material
+  Preview, cropped to a 16:10 slice ending at the sidebar. The UV shot shows the layout on the tile grid with no textures loaded,
   because the Daz texture maps carry a copyright notice. `quick-start-before-after.png` is proposed
   for removal: Blender's own importer, at default settings, brings Aiko 3 in lying down at 1/100
   scale, so a fair comparison would need per-figure tuning of that importer. `import-dialog.png`,
