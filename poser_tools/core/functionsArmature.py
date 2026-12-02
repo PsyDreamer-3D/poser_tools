@@ -2,41 +2,67 @@
 
 from mathutils import Vector
 
-
-def rename_all_bones(armature):
-    bones = armature.data.bones
-
-    for bone in bones:
-        new_name = rename_bone(bone.name)
-        if new_name != "":
-            armature.data.bones[bone.name].name = new_name
+from .naming import add_prefix, is_on_wrong_side, side_of, to_blender_side_name
 
 
-def rename_bone(name):
-    if "root" in name:
-        return ""
+def rename_all_bones(armature) -> int:
+    """Give every Poser-sided bone Blender's .L/.R suffix. Returns how many changed.
 
-    if name.find('Left_') != -1:
-        return name[5:] + '.L'
-
-    if name.find('Right_') != -1:
-        return name[6:] + '.R'
-
-    if name.find('l', 0, 1) != -1:
-        name = name[1:] + '.L'
-    elif name.find('r', 0, 1) != -1:
-        name = name[1:] + '.R'
-
-    return name
+    Blender renames the matching vertex groups on meshes deformed by this
+    armature as part of the bone rename, so they stay bound.
+    """
+    renamed = 0
+    # Snapshot the names: renaming while iterating bones by name is fragile.
+    for old in [b.name for b in armature.data.bones]:
+        new = to_blender_side_name(old)
+        if new != old:
+            armature.data.bones[old].name = new
+            renamed += 1
+    return renamed
 
 
-def prefix_bones(armature, prefix="DEF-"):
-    bones = armature.data.bones
+def prefix_bones(armature, prefix: str) -> int:
+    """Add *prefix* to every bone name, skipping root bones. Returns how many changed.
 
-    for bone in bones:
-        new_name = rename_bone(bone.name)
-        if new_name != "":
-            armature.data.bones[bone.name].name = prefix + new_name
+    Root bones are skipped because the usual prefix is Rigify's DEF- (deform
+    bone) and a root doesn't deform. Bones that already carry the prefix are
+    skipped too, so pressing the button twice doesn't stack it.
+    """
+    prefixed = 0
+    for old in [b.name for b in armature.data.bones]:
+        if "root" in old.lower():
+            continue
+        new = add_prefix(old, prefix)
+        if new != old:
+            armature.data.bones[old].name = new
+            prefixed += 1
+    return prefixed
+
+
+def mirror_wrong_side_bones(armature, centroids) -> list[str]:
+    """Move bones that sit across the midline from their own side back over it.
+
+    LaFemme's lower cheek and lower lip bones come out of Poser mirrored (the
+    left one's head at x = -0.003, deforming vertices centered at x = +0.054).
+    Mirroring head and tail in X puts each on its own side without changing
+    its length or what it deforms. A bone is only moved when its name and its
+    vertex-group centroid (from compute_vertex_group_centroids()) agree on the
+    side, and only if it isn't connected to its parent, since moving a
+    connected head would drag the parent's tail.
+
+    Requires Edit Mode with *armature* active. Returns the moved bones' names.
+    """
+    moved = []
+    for ebone in armature.data.edit_bones:
+        side = side_of(ebone.name)
+        centroid = centroids.get(ebone.name)
+        if side is None or centroid is None or ebone.use_connect:
+            continue
+        if is_on_wrong_side(side, ebone.head.x, centroid.x):
+            ebone.head.x = -ebone.head.x
+            ebone.tail.x = -ebone.tail.x
+            moved.append(ebone.name)
+    return moved
 
 
 def fix_camera_target_bones(armature):

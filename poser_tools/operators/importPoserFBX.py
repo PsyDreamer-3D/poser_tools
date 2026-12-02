@@ -82,28 +82,36 @@ class OT_ImportPoserFBX(bpy.types.Operator):
     )
 
     def draw(self, context):
+        # No property split: at the file browser's default width the split's
+        # right column cut labels like "Automatic Bone Orientation" short.
+        # Checkboxes carry their label in full; dropdowns get theirs above.
         layout = self.layout
-        layout.use_property_split = True
+        layout.use_property_split = False
         layout.use_property_decorate = False
 
         layout.prop(self, "use_anim")
         layout.prop(self, "use_custom_normals")
 
-        layout.separator()
-        col = layout.column(heading="Armature")
-        col.prop(self, "ignore_leaf_bones")
-        col.prop(self, "force_connect_children")
-        col.prop(self, "automatic_bone_orientation")
-        col.prop(self, "primary_bone_axis")
-        col.prop(self, "secondary_bone_axis")
-        col.prop(self, "separate_figures")
+        header, body = layout.panel("POSER_FBX_import_armature", default_closed=False)
+        header.label(text="Armature")
+        if body:
+            body.prop(self, "ignore_leaf_bones")
+            body.prop(self, "force_connect_children")
+            body.prop(self, "automatic_bone_orientation")
+            body.label(text="Primary / Secondary Bone Axis:")
+            row = body.row(align=True)
+            row.prop(self, "primary_bone_axis", text="")
+            row.prop(self, "secondary_bone_axis", text="")
+            body.prop(self, "separate_figures")
 
-        layout.separator()
-        col = layout.column(heading="Shape Keys")
-        col.prop(self, "consolidate_shapekeys")
-        sub = col.row()
-        sub.enabled = self.consolidate_shapekeys
-        sub.prop(self, "legacy_daz_mode")
+        header, body = layout.panel("POSER_FBX_import_shape_keys", default_closed=False)
+        header.label(text="Shape Keys")
+        if body:
+            body.prop(self, "consolidate_shapekeys")
+            sub = body.column()
+            sub.enabled = self.consolidate_shapekeys
+            sub.label(text="Legacy Daz3D Figure:")
+            sub.prop(self, "legacy_daz_mode", text="")
 
     def invoke(self, context, event):
         context.window_manager.fileselect_add(self)
@@ -118,6 +126,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             recalculate_bone_rolls,
             align_terminal_bones_to_parent,
             compute_vertex_group_centroids,
+            mirror_wrong_side_bones,
         )
         from ..core.functionsMesh import (
             remove_loose_verts,
@@ -134,6 +143,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
 
         wm = context.window_manager
         wm.progress_begin(0, 100)
+        mirrored = []
 
         try:
             wm.progress_update(0)
@@ -198,24 +208,31 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 # Edit-mode toggles stay as bpy.ops: armature.edit_bones only
                 # exists in Edit Mode and has no bpy.data-level accessor.
                 bpy.ops.object.mode_set(mode='EDIT')
+                try:
+                    fix_camera_target_bones(armature)
+                    center_neck_bone_tail(armature)
+                    align_terminal_bones_to_parent(armature, centroids)
+                    # Before the roll pass, so rolls are computed for the final positions.
+                    mirrored = mirror_wrong_side_bones(armature, centroids)
+                    recalculate_bone_rolls(armature)
+                    wm.progress_update(80)
 
-                fix_camera_target_bones(armature)
-                center_neck_bone_tail(armature)
-                align_terminal_bones_to_parent(armature, centroids)
-                recalculate_bone_rolls(armature)
-                wm.progress_update(80)
+                    armatures_before = {o.name for o in bpy.data.objects if o.type == 'ARMATURE'}
 
-                armatures_before = {o.name for o in bpy.data.objects if o.type == 'ARMATURE'}
+                    if figure_name is not None and self.separate_figures:
+                        # separate_armatures() exits with armature active in Edit Mode.
+                        separate_armatures(figure_name, armature)
 
-                if figure_name is not None and self.separate_figures:
-                    # separate_armatures() exits with armature active in Edit Mode.
-                    separate_armatures(figure_name, armature)
-
-                # Delete non-deforming Body root from primary (still in Edit Mode).
-                delete_body_bone(armature)
-                strip_trailing_digits_from_bones(armature)
-
-                bpy.ops.object.mode_set(mode='OBJECT')
+                    # Delete non-deforming Body root from primary (still in Edit Mode).
+                    delete_body_bone(armature)
+                    strip_trailing_digits_from_bones(armature)
+                finally:
+                    # If a correction above raises, don't leave the user in Edit Mode on a
+                    # half-corrected armature; the exception still propagates and Blender
+                    # reports it. The mode check skips the switch if a step already left
+                    # Edit Mode, so a second error can't mask the first.
+                    if context.mode != 'OBJECT':
+                        bpy.ops.object.mode_set(mode='OBJECT')
                 wm.progress_update(90)
 
                 # Armatures split out by separate_armatures().
@@ -241,6 +258,9 @@ class OT_ImportPoserFBX(bpy.types.Operator):
 
         finally:
             wm.progress_end()
+
+        if mirrored:
+            self.report({'INFO'}, f"Moved {len(mirrored)} bone(s) back to their own side: {', '.join(mirrored)}")
 
         # Shape-key consolidation runs outside the import's progress context
         # (consolidate_poser_shapekeys drives its own progress bar). The only

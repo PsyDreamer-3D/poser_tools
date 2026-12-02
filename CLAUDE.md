@@ -10,13 +10,21 @@ PsyDreamer-3D set of add-ons; this file plus the skill are the guidance until on
 
 ## Layout
 
-Standard scaffold layout. Two things worth knowing:
+Standard scaffold layout. Three things worth knowing:
 
 - Legacy `bl_info` in `__init__.py` coexists with `blender_manifest.toml`. It isn't load-bearing —
   don't remove it, don't add to it beyond what `scripts/bump_version.py` already touches.
 - `vendor/io_scene_fbx/` is a vendored copy of Blender's legacy FBX importer (Blender Foundation,
   GPL-2.0-or-later), kept because Poser figures need axis/bone handling the current importer dropped.
   Left as-is with its own license headers; excluded from convention passes.
+- `manual/` is the user manual (Jekyll 4.4 + Just the Docs 0.12, pinned in `manual/Gemfile` and
+  `Gemfile.lock`), published to <https://psydreamer-3d.github.io/poser_tools/> by
+  `.github/workflows/docs.yml`: pull requests build it, pushes to `main` build and deploy. It's
+  user-facing; `docs/` stays developer-facing (handoff docs) and isn't published. A change to what a
+  button does updates the matching manual page in the same commit, like the README. Screenshot slots
+  are `<!-- SCREENSHOT: assets/… -->` comments, invisible on the site until an image replaces them.
+  Local build: `cd manual && bundle install && bundle exec jekyll serve` (needs Ruby 3.3 with its
+  headers, `ruby-dev` on Ubuntu, for the native `json` gem).
 
 ## Key design decisions
 
@@ -35,9 +43,10 @@ Standard scaffold layout. Two things worth knowing:
   can theoretically co-occur, so `is_child_shapekey()` checks both independently.
 - **Legacy Daz3D detection is automatic, not a manual checkbox** (`docs/handoff-shapekey-improvements.md`
   Phase 6) — an FBX carries no figure identity, but the raw shape-key names do: real M3/M4 exports
-  are reliably `p`/`PBM`-prefixed (410/637 on Aiko3) where modern figures have zero such names
-  (LaFemme, Kira). `core/functionsShapeKeys.py`'s `detect_legacy_daz()` sniffs this before
-  consolidation runs; `resolve_legacy_daz()` turns an `'AUTO'`/`'ON'`/`'OFF'` mode into the bool
+  are reliably `p`/`PBM`-prefixed (410/637 on Aiko3) where LaFemme has zero such names. A Kira
+  export had none either, although Kira is a Hiro 3 morph (M3-era): detection reads the names an
+  export actually carries, not the figure's generation, which is what consolidation needs.
+  `core/functionsShapeKeys.py`'s `detect_legacy_daz()` sniffs this before consolidation runs; `resolve_legacy_daz()` turns an `'AUTO'`/`'ON'`/`'OFF'` mode into the bool
   `consolidate_poser_shapekeys()` uses, logging the decision either way. Both the import dialog and
   the manual re-run panel expose this as an `EnumProperty` defaulting to `AUTO` — kept as a real
   override, not removed outright, since 20 years of community Poser content can defy the heuristic.
@@ -49,6 +58,21 @@ Standard scaffold layout. Two things worth knowing:
   both `p` and `PBM`, and the promotion step only cares about the computed missing-parent name, not
   which convention produced it. Verified for both prefixes and the no-top-level case with a scratch
   test (not committed — `tests/` doesn't exist yet).
+- **Left/right naming lives in one place, `core/naming.py`** (pure Python, pytest-covered by
+  `tests/test_naming.py`). The bone and vertex-group buttons both call `to_blender_side_name()`:
+  an Armature modifier binds a group to the bone of the same name, and two separate converters had
+  drifted apart (`lShldr` → `Shldr.L` for bones but `lShldr.L` for groups). Poser's FBX export
+  writes display names (`Left_Lower_Cheek`), not CR2 actor names (`ldCheek`), on every test figure;
+  both forms are handled, each keeping its own word style (`Lower_Cheek.L`, `LowerCheek.L`).
+  LaFemme's `u`/`d` mean upper/lower (its CR2 names `ldLip` "Left Lower Lip"). Renaming a bone also
+  renames the matching vertex groups on meshes deformed by that armature (Blender does that), so
+  the vertex-group button is for meshes that aren't.
+- **Mirrored face bones are fixed on import, not renamed.** LaFemme's `Left_/Right_Lower_Cheek` and
+  `Left_/Right_Lower_Lip` heads sit just across the midline from the vertices they deform (x =
+  ∓0.003 vs ±0.054/±0.018). Their names and weights agree, so the bone position is what's wrong.
+  `mirror_wrong_side_bones()` flips head and tail X for any unconnected bone whose head is on the
+  other side from both its name and its vertex-group centroid; a bone on the midline (the inner
+  brows, x = 0) is left alone. Aiko 3 and Hiro 3 have none.
 - **A few importer steps stay on `bpy.ops`** — `object.mode_set` (edit-bone access has no data-API
   equivalent), `armature.separate` (no way to split an armature via `bpy.data`), and one
   `object.transform_apply` on the fresh multi-object import selection. Each is commented in place.
@@ -75,8 +99,9 @@ Standard scaffold layout. Two things worth knowing:
   crashed. Fixed upstream in PR #156302 for 5.2, not backported. A May 2026 branch tried four
   workarounds (setting the active/render UV map, stripping UV layers, a sentinel UV layer plus
   stripped shape keys); all were dropped once 5.2 shipped, the crash having stopped on 5.2+. Keep
-  `remove_loose_verts()` on plain BMesh. v1.0.2 raised `blender_version_min` to 5.2 (owner,
-  2026-11-20), so no supported Blender has the bug; don't revive the workarounds.
+  `remove_loose_verts()` on plain BMesh. `blender_version_min` went to 5.2 (owner, 2026-11-20;
+  planned for 1.0.2, which was folded into 1.1.0 untagged), so no supported Blender has the bug; don't
+  revive the workarounds.
 - **UDIM conversion adds a UV map; it never edits the source one.** `operators/convertToUdim.py` groups
   material slots by base-color image *file* (not datablock; the FBX importer and MAT loading can each
   make one for the same file; transparency-only slots like lashes fall back to their transparency map, and
@@ -120,25 +145,29 @@ to `main` directly.
 
 ## Testing
 
-`tests/` holds pytest tests for the pure-Python, no-`bpy` modules (today `core/udim_math.py`):
+`tests/` holds pytest tests for the pure-Python, no-`bpy` modules (`core/udim_math.py`,
+`core/naming.py`):
 `.venv/bin/python -m pytest tests/`. Everything that touches `bpy` gets the manual smoke test:
 
 1. Install via Blender Preferences → Extensions → Install from Disk, pointing at `poser_tools/` (or
    drag-and-drop a built zip). The add-on should enable with no registration errors.
-2. Import a Poser-exported FBX via the **Poser FBX Importer** N-panel tab → **Import Poser FBX**.
+2. Import a Poser-exported FBX via the **Poser** N-panel tab → **Import** → **Import Poser FBX**
+   (and once via **File → Import → Poser FBX (.fbx)**, which runs the same operator).
    **Legacy Daz3D Figure** defaults to **Auto-Detect** and doesn't need to be touched for an M3/M4
    figure — only override it (**Force On**/**Force Off**) if detection guessed wrong. Check: mesh +
    armature import, material-slot order restored, loose verts gone, bone rolls sane, neck centered,
-   conforming figures split into their own armatures. Shape keys: parent/child morphs collapsed
+   conforming figures split into their own armatures; on LaFemme, the Info log lists the four lower
+   cheek/lip bones moved back to their own side. Shape keys: parent/child morphs collapsed
    into single sliders, no `.001`-suffixed or `JCM…` keys left, a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
-3. Re-run check: **Fix Poser Shapekeys** on the same mesh → "already consolidated" info, no-op
-   (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
+3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
+   consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.
-4. Armature selected → **Rename Armature Bones** adds `.L`/`.R` suffixes. Mesh selected →
-   **Rename Weight Groups** applies the matching rename to vertex groups.
-5. Textured figure mesh selected → **UDIM Conversion** panel → **Convert UVs to UDIM**. The default
+4. **Rig Naming** → **Bones**, armature selected → **Add .L/.R Suffixes**. **Vertex Groups**, mesh
+   selected → the same button applies the matching rename to vertex groups. With the wrong
+   object type active, each sub-panel greys its buttons and says what to select.
+5. Textured figure mesh selected → **Textures** panel → **Convert UVs to UDIM**. The default
    dry run writes the tile plan to the **Poser UDIM Report** and changes nothing; untick **Dry Run**
    to apply. Check: new `UDIM` UV map with non-overlapping tiles, source map and shape keys unchanged,
    Material Preview looks the same, a Texture Paint stroke crosses the head/body seam. Full checklist

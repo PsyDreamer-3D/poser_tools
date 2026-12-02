@@ -17,7 +17,7 @@ saves renaming and re-importing them by hand in Krita or PhotoCraft.
 
 ## What it does
 
-`OT_ConvertToUdim_Operator` (`operators/convertToUdim.py`), button in the **UDIM Conversion** panel of the
+`OT_ConvertToUdim_Operator` (`operators/convertToUdim.py`), button in the **Textures** panel of the
 add-on's N-panel tab. Active mesh, Object Mode.
 
 1. **Groups material slots by base-color image file.** Slots sharing a map (Aiko's torso/hip/neck zones →
@@ -46,7 +46,7 @@ Dry run is the default: the plan goes to the **Poser UDIM Report** text block an
 | `core/udim_math.py` | Pure numpy, no `bpy`: tile offsets, per-loop slot expansion, offset table, bounds check, existing-layout detection, naming. |
 | `core/udim.py` | Blender side: material/channel inspection, plan building, UV read/write, texture export, tiled-image loading, rewiring. |
 | `operators/convertToUdim.py` | The operator: options dialog, dry run, order of operations, report. |
-| `ui/convertToUdim.py` | The **UDIM Conversion** panel. |
+| `ui/convertToUdim.py` | The **Textures** panel. |
 | `tests/test_udim_math.py` | `.venv/bin/python -m pytest tests/` (no Blender needed). |
 
 ## Order of operations (apply)

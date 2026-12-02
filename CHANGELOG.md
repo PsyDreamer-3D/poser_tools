@@ -5,24 +5,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [1.1.0] - 2026-12-01
+
+Includes everything planned for 1.0.2, which was never tagged or released.
 
 ### Added
+- A user manual at <https://psydreamer-3d.github.io/poser_tools/>, one page per panel plus a quick start and troubleshooting. Blender's extension listing links to it, and the README is now a short landing page pointing there.
+- **File → Import → Poser FBX (.fbx)**, the same importer as the sidebar's **Import Poser FBX** button.
 - **Convert UVs to UDIM** (new **UDIM Conversion** panel), for painting across seams on older figures (Victoria 3, Michael 3, Aiko 3) whose texture maps overlap in UV space. Each texture map gets its own UDIM tile on a new `UDIM` UV map (the original map, vertices and shape keys are untouched), every texture channel is exported as a UDIM image set, and the materials are pointed at the tiled images without being merged. Dry run is the default and writes the plan to a **Poser UDIM Report** text block. Figures whose UVs already use a UDIM layout (LaFemme) are detected and left unchanged. **Texture Format** writes the tiles as PNG by default (lossless, safe to paint on), or JPEG, TIFF, or each texture's own format unchanged. If anything fails, the .blend is left as it was; exported files stay on disk and the report lists them.
-
-### Fixed
-- The add-on's report text blocks no longer fail when Blender runs without a window (`--background`).
-
----
-
-## [1.0.2] - 2026-11-20
-
-### Added
-
 - **Legacy Daz3D Figure** is detected automatically. Millennium 3 / 4 figures (Michael 4, Victoria 4, Aiko 3, …) name their morphs with a `p`/`PBM` prefix; the importer now spots that in the imported shape-key names, so the option (in the Import Poser FBX dialog and on **Fix Poser Shapekeys**) is a dropdown defaulting to **Auto-Detect**, with **Force On** / **Force Off** for when it guesses wrong. The decision is logged in the **Poser Shapekey Report** (`Legacy Daz3D naming: auto-detected yes/no`).
-- Releases include an `index.json`, so the add-on can be added in Blender as a remote repository (`https://github.com/PsyDreamer-3D/poser_tools/releases/latest/download/index.json`) and Blender offers updates. Replaces `scripts/generate_index.py`, whose index Blender refused to sync (no `schema_version` or `archive_size`); the release workflow now uses Blender's own `extension server-generate`.
+- Install and update from Blender through the PsyDreamer-3D extensions repository: add `https://psydreamer-3d.github.io/extensions/index.json` as a remote repository and new releases show up as updates. Each release also carries its own `index.json`, now generated with Blender's own `extension server-generate`; it replaces `scripts/generate_index.py`, whose index Blender refused to sync (no `schema_version` or `archive_size`).
 
 ### Changed
+- The sidebar tab is now **Poser** (was **Poser FBX Importer**), with four panels instead of seven: **Import**; **Shape Key Consolidation**, closed by default, where **Fix Poser Shapekeys** is now **Consolidate Shape Keys**; **Rig Naming**, with **Bones** and **Vertex Groups** sub-panels that each hold an **Add .L/.R Suffixes** button and a prefix field with an **Add Prefix** button; and **Textures** (was **UDIM Conversion**). A greyed-out button's panel now says what to select. "Weight groups" are called vertex groups, as in Blender, and every button has a tooltip.
+- The **Import Poser FBX** dialog's options no longer get cut off at the file browser's default width ("Automatic Bone Ori…"): checkboxes show their full labels, dropdowns have their label above them, and the options sit in collapsible **Armature** and **Shape Keys** sections.
+- Blender's extension listing now links to the user manual, and shows at install that the add-on reads and writes files on disk (FBX files and textures in, UDIM texture tiles out).
 - **Requires Blender 5.2 or later** (was 4.4). Blender 5.1.2 crashes when importing an FBX with several figures (Blender bug #156097, fixed in 5.2 and not backported), and 4.4 to 5.1 haven't been tested with this release. Stay on 1.0.1 for older Blender versions.
 - Shape-key consolidation now runs **automatically on import** (new **Consolidate Shape Keys** option in the Import Poser FBX dialog, on by default). The standalone **Fix Poser Shapekeys** button is now for re-running or for meshes imported another way.
 - **Fix Poser Shapekeys** now deletes joint-corrective morphs (JCMs, `JCM…`). FBX export bakes the shape but drops the bone-driven relationship that fires it, so a JCM shape key on the imported mesh can't function — it was only cluttering the list (156 of 196 keys on LaFemme). The report lists every one removed.
@@ -31,9 +28,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Shape-key consolidation now reports through the Blender status bar and a **Poser Shapekey Report** text block instead of `print()` (invisible on Linux). Running **Fix Poser Shapekeys** on a mesh with no shape keys now shows an error message instead of failing with a traceback.
 - Repository restructured to match the `blender-addon-scaffold` conventions: shared helpers moved to a `core/` package, `panels/` → `ui/` and `settings/` → `properties/`, each subpackage owns its own `register()`/`unregister()`, and the top-level `__init__.py` is orchestration only. SPDX headers on every source file; LF line endings throughout. No user-facing behavior change.
 - `recalculate_bone_rolls` and `remove_unused_material_slots` now use the direct data API instead of `bpy.ops`.
-- Release scripts and the GitHub Actions workflow re-synced with the scaffold template (package directory auto-detected; `BLENDER_VERSION` pinned in one place).
+- Release scripts and the GitHub Actions workflow re-synced with the scaffold template (package directory auto-detected; `BLENDER_VERSION` pinned in one place). Releases are packaged with Blender 5.2.5 (was 5.1.1, older than the add-on's own minimum).
 
 ### Fixed
+- If one of the importer's armature corrections fails, Blender is returned to Object Mode instead of being left in Edit Mode on a half-corrected armature; the error is still reported.
+- The bone and vertex-group **Add .L/.R Suffixes** buttons now rename the same way, so a renamed vertex group always matches its renamed bone. Before, a vertex group named in Poser's internal style (`lShldr`) became `lShldr.L` while its bone became `Shldr.L`, and the bone rename turned `leftEye` into `eftEye.L`. Internal names now convert to `Shldr.L` and `Eye.L`, and LaFemme's upper/lower face parts to `UpperLip.L` / `LowerCheek.L`; the display names Poser's FBX export uses (`Left_Upper_Lip`) become `Upper_Lip.L` as before.
+- **Add Prefix** uses the prefix typed in its field; it always added `DEF-` before. It no longer renames sides as well (use **Add .L/.R Suffixes** for that), skips names that already start with the prefix so a second click doesn't stack it, and skips root bones and groups for both bones and vertex groups.
+- The rename and prefix buttons can be undone with Ctrl+Z, and report how many names they changed.
+- LaFemme's lower cheek and lower lip bones come out of Poser on the wrong side of the face (the left ones slightly right of center and vice versa). The importer now mirrors any bone whose head sits across the midline from both its name and the vertices it deforms, and lists the bones it moved in the status bar.
+- The add-on's report text blocks no longer fail when Blender runs without a window (`--background`).
 - **Prefix Armature Bones** button is no longer permanently greyed out — its `poll()` compared the active object to a string instead of checking `.type == 'ARMATURE'`.
 
 ---

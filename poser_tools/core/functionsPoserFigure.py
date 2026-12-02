@@ -2,7 +2,7 @@
 
 import bpy
 import re
-from .functionsArmature import rename_all_bones, rename_bone, delete_body_bone
+from .functionsArmature import delete_body_bone
 from .functionsWeightGroups import strip_trailing_digits
 
 

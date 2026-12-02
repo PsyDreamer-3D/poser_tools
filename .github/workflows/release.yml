@@ -18,7 +18,7 @@ on:
 env:
   # Bump this when a newer stable Blender release is available:
   # https://download.blender.org/release/
-  BLENDER_VERSION: "5.1.1"
+  BLENDER_VERSION: "5.2.5"
 
 jobs:
   build:

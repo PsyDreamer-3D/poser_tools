@@ -9,7 +9,10 @@ _REPORT_TEXT = "Poser Shapekey Report"
 
 class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
     bl_idname = "poser.fix_poser_shapekeys"
-    bl_label = "Fix Poser Shapekeys"
+    bl_label = "Consolidate Shape Keys"
+    bl_description = ("Merge Poser's split parent/child morphs into single shape keys and remove "
+                      "joint-corrective (JCM) morphs. Runs on import; use this to re-run it or "
+                      "for a mesh imported another way")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod

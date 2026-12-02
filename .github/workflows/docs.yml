@@ -1,0 +1,71 @@
+name: Build & Deploy Manual
+
+# Builds the user manual in manual/ (Jekyll + Just the Docs) and publishes it
+# to https://psydreamer-3d.github.io/poser_tools/. Pull requests only build,
+# so a broken page shows up before it reaches main; pushes to main build and
+# deploy. Repo setting: Pages → Source → GitHub Actions.
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "manual/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "manual/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push supersedes a queued one.
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: manual
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: manual
+
+      - name: Set up Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Build with Jekyll
+        run: bundle exec jekyll build --baseurl "${{ steps.pages.outputs.base_path }}"
+        env:
+          JEKYLL_ENV: production
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: manual/_site
+
+  deploy:
+    # Only main deploys; a manual run on another branch just builds.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,41 @@
+title: Poser Tools
+description: A Blender add-on for working with figures exported from Poser as FBX
+theme: just-the-docs
+
+url: https://psydreamer-3d.github.io
+# The Pages workflow passes the same value with --baseurl; it's here so a
+# local `bundle exec jekyll serve` builds the same links.
+baseurl: /poser_tools
+
+search_enabled: true
+heading_anchors: true
+back_to_top: true
+back_to_top_text: "Back to top"
+
+aux_links:
+  "Poser Tools on GitHub": https://github.com/PsyDreamer-3D/poser_tools
+aux_links_new_tab: true
+
+gh_edit_link: true
+gh_edit_link_text: "Edit this page on GitHub"
+gh_edit_repository: https://github.com/PsyDreamer-3D/poser_tools
+gh_edit_branch: main
+gh_edit_source: manual
+gh_edit_view_mode: tree
+
+footer_content: >-
+  Poser Tools is free software, licensed under
+  <a href="https://spdx.org/licenses/GPL-3.0-or-later.html">GPL-3.0-or-later</a>.
+
+# Without this, pages that don't name a layout render as bare HTML with no
+# navigation; index.md overrides it with Just the Docs' "home" layout.
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+exclude:
+  - vendor/
+  - Gemfile
+  - Gemfile.lock
