@@ -1,0 +1,6 @@
+source "https://rubygems.org"
+
+# Versions pinned as in the just-the-docs template (0.12.0, 2026-01); bump
+# both together, and rebuild locally before pushing (see CLAUDE.md).
+gem "jekyll", "~> 4.4.1"
+gem "just-the-docs", "0.12.0"

@@ -1,0 +1,49 @@
+---
+title: Troubleshooting
+nav_order: 7
+---
+
+# Troubleshooting
+
+## Reading the reports
+
+The add-on explains itself in text blocks, not in the system console. Open a **Text Editor** area and
+pick one from its list:
+
+- **Poser Shapekey Report**: what shape-key consolidation merged, kept, renamed and removed.
+- **Poser UDIM Report**: the UDIM plan, the files written, and any warnings.
+
+Short messages also show in the status bar, and every one is kept in the **Info** editor.
+
+## Common questions
+
+### A button is greyed out
+It needs a different kind of object selected; the panel says which. The armature buttons need the
+armature active, the mesh buttons a mesh.
+
+### The Poser tab isn't in the sidebar
+Check the add-on is enabled in **Edit → Preferences → Add-ons**, and that you're on Blender 5.2 or
+later.
+
+### My shape keys weren't merged
+Check the import dialog had **Consolidate Shape Keys** on. If it was off, select the mesh and click
+**Consolidate Shape Keys** in the **Shape Keys** panel. If a Millennium 3 / 4 figure's morphs still
+look split, try **Legacy Daz3D Figure → Force On**.
+
+### Some vertex groups don't match their bones
+Renaming the bones renames the groups on meshes the armature deforms. For any other mesh, select it
+and click **Add .L/.R Suffixes** under **Rig Naming → Vertex Groups**.
+
+### Convert UVs to UDIM refused
+The **Poser UDIM Report** says why; see [when it refuses]({% link textures.md %}#when-it-refuses).
+
+## Reporting a problem
+
+Please [open an issue](https://github.com/PsyDreamer-3D/poser_tools/issues) with:
+
+- the figure (and any morph packages applied in Poser) and your Poser version;
+- your Blender version and Poser Tools version (**Edit → Preferences → Add-ons**);
+- what you did and what went wrong;
+- the contents of the relevant report text block, if there is one.
+
+Tested so far with Aiko 3, Hiro 3 and LaFemme. Reports about other figures are especially welcome.

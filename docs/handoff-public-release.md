@@ -1,7 +1,8 @@
 # Handoff: 1.1.0 public release
 
 Status: **in progress on `release/1.1.0`. Plan and decisions agreed with the owner 2026-12-01 (see
-Decisions at the end). Phases 1 to 4 done (2b added on the way).**
+Decisions at the end). Phases 1 to 5 done (2b added on the way); Phase 5's screenshots and first deploy wait on the
+owner.**
 
 ## Why
 
@@ -169,9 +170,19 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
   and publishing `docs/` as-is would put the handoff docs on the public site. `manual/` sits outside
   `poser_tools/`, so it never ends up in the extension zip.
 - **Built with Jekyll and the Just the Docs theme** (sidebar nav and search, which a multi-page manual
-  needs), via `.github/workflows/docs.yml`: `actions/jekyll-build-pages` with `source: manual`, then
-  `actions/upload-pages-artifact` and `actions/deploy-pages`, on pushes to `main` that touch
-  `manual/**`. Same Actions-based Pages setup as the extensions repo.
+  needs), via `.github/workflows/docs.yml`, `actions/upload-pages-artifact` and `actions/deploy-pages`
+  as in the extensions repo. Pull requests touching `manual/**` build only; pushes to `main` build and
+  deploy.
+  - **As built, not `actions/jekyll-build-pages`** (changed 2026-12-01). That action runs GitHub's
+    `github-pages` gem, which pins Jekyll 3. Just the Docs 0.12.0's own template uses a `Gemfile`
+    (Jekyll 4.4.1, `just-the-docs` 0.12.0) with `ruby/setup-ruby` and `bundle exec jekyll build`, and
+    the workflow follows that template, so the theme runs on the Jekyll it's documented for and a
+    local build is the same as CI. `Gemfile.lock` is committed, locked with Bundler 2.5 as the
+    template is.
+  - **Built and checked locally** (2026-12-01, after the owner installed `ruby-dev`): all 7 pages
+    build; a script found no broken internal link or anchor among 95; search and navigation checked
+    in a browser. The local build caught pages rendering without the theme (no `layout`), fixed with
+    a site-wide `defaults:` in `_config.yml`.
   - Why not Material for MkDocs: it went into maintenance mode in November 2025, with critical fixes
     promised only through 2026-11-05 (a later date appears on one package mirror, unconfirmed).
   - Why not Zensical (its MIT-licensed successor, reads `mkdocs.yml`): about a year old. Worth
@@ -190,7 +201,21 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
   7. Troubleshooting: the report text blocks, tested figures, how to file an issue with what's useful
      (figure, Poser version, the report text).
 - **Screenshots** in `manual/assets/`, captured by the owner in Blender after Phase 2 lands (they show
-  the new tab). `docs/screenshot-01.png` shows the old one.
+  the new tab). `docs/screenshot-01.png` shows the old one. Each slot is an HTML comment in the page,
+  so the site reads fine before they exist:
+
+  | File | Page | Shows |
+  |---|---|---|
+  | `sidebar-overview.png` | Home | Imported figure, Poser tab open, all four panels |
+  | `quick-start-before-after.png` | Quick start | Plain FBX import vs Import Poser FBX + Add .L/.R Suffixes |
+  | `import-dialog.png` | Import | File browser with the import options panel |
+  | `shape-keys-panel.png` | Shape keys | Shape Keys panel open, figure mesh selected |
+  | `rig-naming-panel.png` | Rig naming | Rig Naming with both sub-panels, armature selected |
+  | `udim-uv-editor.png` | Textures | UV Editor on the UDIM map, head on 1001 |
+  | `udim-dialog.png` | Textures | Convert UVs to UDIM options dialog |
+  | `udim-paint-across-seam.png` | Textures | A paint stroke crossing the face/neck seam |
+
+  Replace each comment with `![alt text](assets/<file>)`.
 - **README trimmed** to: what it does, install, a short quick start, link to the manual, tested
   figures, link to issues. The disclaimer is replaced by a tested-figures line: Aiko 3, Hiro 3 and
   LaFemme, the LaFemme line including the AnimeGirl and AnimeBoy morphs, plus an ask to report figures

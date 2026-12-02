@@ -1,0 +1,74 @@
+---
+title: Textures (UDIM)
+nav_order: 6
+---
+
+# Textures: Convert UVs to UDIM
+
+Older figures such as Victoria 3, Michael 3 and Aiko 3 give every texture map its own 0–1 UV square.
+The head, body and limb maps all overlap in UV space, so in Texture Paint a brush stroke can't cross
+from the face to the neck. **Convert UVs to UDIM** puts each map on its own UDIM tile, so one tiled
+image covers the whole figure.
+
+<!-- SCREENSHOT: assets/udim-uv-editor.png — UV Editor showing the UDIM map, head on 1001 and the body maps on the tiles to its right -->
+
+## Converting
+
+1. Save the `.blend` first. The textures are written to `textures_udim/` next to it.
+2. Select the figure mesh, in Object Mode.
+3. In the **Textures** panel, click **Convert UVs to UDIM**.
+4. With **Dry Run** on (the default), nothing changes: a **Poser UDIM Report** text block shows the
+   plan, which texture goes on which tile, and any problems. Read it in a Text Editor.
+5. Click again with **Dry Run** off to convert.
+
+<!-- SCREENSHOT: assets/udim-dialog.png — The Convert UVs to UDIM options dialog -->
+
+What you get:
+
+- a **new** UV map called `UDIM`, with the head on tile 1001 and the other maps after it in material
+  slot order. The original UV map, the vertices and the shape keys aren't touched;
+- every texture (color, transparency, bump, …) exported as a UDIM image set, for example
+  `aiko3_base_color.1001.png`, `aiko3_base_color.1002.png`;
+- the materials pointed at the new tiled images. Materials aren't merged, so lashes and eyes keep
+  their own settings.
+
+<kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the UV and material changes, but the exported files stay on disk.
+
+## Options
+
+| Option | Default | What it does |
+|---|---|---|
+| Dry Run | On | Only writes the plan to the report. |
+| Source UV Map | active map | UV map to read from. |
+| UDIM UV Map | `UDIM` | Name of the new UV map. |
+| Overwrite Existing | Off | Reuse that UV map if it already exists. |
+| Start Tile | 1001 | Tile for the head; the rest follow. |
+| Ignore Out-of-Bounds UVs | Off | Convert even if some UVs fall outside 0–1 (they spill into the next tile). |
+| Export Textures | On | Export the textures and rewire the materials. Off moves the UVs only. |
+| Output Folder | `//textures_udim/` | Where the tiles are written (`//` is the `.blend`'s folder). |
+| Texture Format | PNG | PNG is lossless and safe to paint on. JPEG loses detail on every save. TIFF is also available; **Same as Source** copies each file unchanged. |
+| File Prefix | object name | Start of each texture file name. |
+| Make Active for Render | On | Makes the `UDIM` map the one that renders. |
+
+## Before and after
+
+- **Fix textures first if you can.** Poser's cornea transparency maps, for example, usually need
+  inverting.
+- **Editing a texture afterwards:** edit its tile file (e.g. `aiko3_alpha.1005.png`), then choose
+  **Image → Reload** in Blender.
+- **Painting:** in Texture Paint, a stroke can now cross from the head onto the body.
+
+<!-- SCREENSHOT: assets/udim-paint-across-seam.png — A Texture Paint stroke crossing the face/neck seam after conversion -->
+
+## When it refuses
+
+The report says why. The common cases:
+
+- **The figure already uses UDIM** (LaFemme, for example). Its UVs are already laid out on separate
+  tiles, and converting again would scramble them. This version leaves such figures alone.
+- **It's already been converted**, even partly. Running it twice would shift the tiles again.
+- **UVs outside 0–1** that aren't a UDIM layout. Turn on **Ignore Out-of-Bounds UVs** if you're sure.
+- **Two materials on one tile use different files** for the same kind of texture.
+
+If anything fails during a real conversion, the `.blend` is left as it was. Files already exported
+stay on disk, and the report lists them.

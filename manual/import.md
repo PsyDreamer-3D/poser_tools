@@ -1,0 +1,45 @@
+---
+title: Import
+nav_order: 3
+---
+
+# Import
+
+**Poser** tab → **Import** → **Import Poser FBX**, or **File → Import → Poser FBX (.fbx)**.
+
+<!-- SCREENSHOT: assets/import-dialog.png — The Import Poser FBX file browser with its options panel on the right -->
+
+The importer is based on Blender's legacy FBX importer, which handles Poser's axes and bones better
+than the current one. After loading the file it fixes the things Poser exports get wrong:
+
+- removes the `Face_Camera` camera-target bone Poser adds, and straightens the bones it bent;
+- centers the neck bone;
+- points fingertips, toe tips and thumbs along their finger or toe;
+- recalculates bone rolls toward Global +Z;
+- moves bones that Poser placed on the wrong side of the face back to their own side (on LaFemme,
+  the lower cheek and lower lip bones); the status bar lists any it moved;
+- removes the loose seam vertices Poser leaves behind;
+- removes unused material slots and restores Poser's body-part material order;
+- splits conforming figures (hair, clothing) into their own armatures and parents their meshes to the
+  main figure's armature;
+- [consolidates the shape keys]({% link shape-keys.md %}).
+
+The main armature is named `Armature`. Conforming figures' armatures are hidden; their meshes follow
+the main one.
+
+## Options
+
+| Option | Default | What it does |
+|---|---|---|
+| Import Animation | Off | Imports animation in the FBX. Usually not wanted for a figure. |
+| Custom Normals | Off | Uses the FBX's normals instead of letting Blender compute them. |
+| Ignore Leaf Bones | Off | Skips the last bone of each chain. |
+| Force Connect Children | On | Connects child bones to their parent. |
+| Automatic Bone Orientation | On | Points each bone toward its child. |
+| Primary / Secondary Bone Axis | Y / X | Bone axis conversion, as in Blender's own FBX importer. |
+| Separate Figures | On | Splits conforming hair and clothing into their own armatures. |
+| Consolidate Shape Keys | On | Merges Poser's split morphs right after import. Turn off to get the raw shape keys. |
+| Legacy Daz3D Figure | Auto-Detect | How shape keys are grouped for Millennium 3 / 4 figures. See [Shape keys]({% link shape-keys.md %}#legacy-daz3d-figures). |
+
+If something goes wrong partway through the armature fixes, Blender is returned to Object Mode and
+the error is shown. Please [report it]({% link troubleshooting.md %}#reporting-a-problem).

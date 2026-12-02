@@ -10,13 +10,21 @@ PsyDreamer-3D set of add-ons; this file plus the skill are the guidance until on
 
 ## Layout
 
-Standard scaffold layout. Two things worth knowing:
+Standard scaffold layout. Three things worth knowing:
 
 - Legacy `bl_info` in `__init__.py` coexists with `blender_manifest.toml`. It isn't load-bearing —
   don't remove it, don't add to it beyond what `scripts/bump_version.py` already touches.
 - `vendor/io_scene_fbx/` is a vendored copy of Blender's legacy FBX importer (Blender Foundation,
   GPL-2.0-or-later), kept because Poser figures need axis/bone handling the current importer dropped.
   Left as-is with its own license headers; excluded from convention passes.
+- `manual/` is the user manual (Jekyll 4.4 + Just the Docs 0.12, pinned in `manual/Gemfile` and
+  `Gemfile.lock`), published to <https://psydreamer-3d.github.io/poser_tools/> by
+  `.github/workflows/docs.yml`: pull requests build it, pushes to `main` build and deploy. It's
+  user-facing; `docs/` stays developer-facing (handoff docs) and isn't published. A change to what a
+  button does updates the matching manual page in the same commit, like the README. Screenshot slots
+  are `<!-- SCREENSHOT: assets/… -->` comments, invisible on the site until an image replaces them.
+  Local build: `cd manual && bundle install && bundle exec jekyll serve` (needs Ruby 3.3 with its
+  headers, `ruby-dev` on Ubuntu, for the native `json` gem).
 
 ## Key design decisions
 
