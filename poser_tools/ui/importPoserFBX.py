@@ -22,3 +22,13 @@ class ImportPoserFBX_Panel(bpy.types.Panel):
         op_row = layout.row(align=True)
         op_row.scale_y = 1.5
         op_row.operator("poser.import_poser_fbx", icon="POSE_HLT")
+
+
+def draw_file_import_menu(self, context):
+    """File → Import entry, where people look for importers first.
+
+    Deliberately no FileHandler for drag-and-drop: Blender's own FBX importer
+    already registers one for .fbx, and with two Blender asks which to use on
+    every FBX drop, Poser or not.
+    """
+    self.layout.operator("poser.import_poser_fbx", text="Poser FBX (.fbx)")

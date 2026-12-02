@@ -1,7 +1,7 @@
 # Handoff: 1.1.0 public release
 
 Status: **in progress on `release/1.1.0`. Plan and decisions agreed with the owner 2026-12-01 (see
-Decisions at the end). Phases 1, 2 and 2b done.**
+Decisions at the end). Phases 1, 2, 2b and 3 done.**
 
 ## Why
 

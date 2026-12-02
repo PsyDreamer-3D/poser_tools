@@ -143,7 +143,8 @@ to `main` directly.
 
 1. Install via Blender Preferences → Extensions → Install from Disk, pointing at `poser_tools/` (or
    drag-and-drop a built zip). The add-on should enable with no registration errors.
-2. Import a Poser-exported FBX via the **Poser** N-panel tab → **Import** → **Import Poser FBX**.
+2. Import a Poser-exported FBX via the **Poser** N-panel tab → **Import** → **Import Poser FBX**
+   (and once via **File → Import → Poser FBX (.fbx)**, which runs the same operator).
    **Legacy Daz3D Figure** defaults to **Auto-Detect** and doesn't need to be touched for an M3/M4
    figure — only override it (**Force On**/**Force Off**) if detection guessed wrong. Check: mesh +
    armature import, material-slot order restored, loose verts gone, bone rolls sane, neck centered,

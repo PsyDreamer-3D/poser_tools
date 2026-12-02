@@ -32,7 +32,7 @@ The recommended workflow, in order:
 
 ### 1. Import Poser FBX
 
-Click **Import Poser FBX** and select your `.fbx` file. The importer is based on Blender's legacy FBX import implementation and applies a series of Poser-specific corrections automatically:
+Click **Import Poser FBX** (or use **File → Import → Poser FBX (.fbx)**) and select your `.fbx` file. The importer is based on Blender's legacy FBX import implementation and applies a series of Poser-specific corrections automatically:
 
 - Fixes the `Face_Camera` camera-target bone that Poser generates
 - Centers the neck bone on the X axis
