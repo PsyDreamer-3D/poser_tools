@@ -207,7 +207,6 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
   | File | Page | Shows |
   |---|---|---|
   | `sidebar-overview.png` | Home | Imported figure, Poser tab open, all four panels |
-  | `quick-start-before-after.png` | Quick start | Plain FBX import vs Import Poser FBX + Add .L/.R Suffixes |
   | `import-dialog.png` | Import | File browser with the import options panel |
   | `shape-keys-panel.png` | Shape keys | Sidebar → Poser tab → the add-on's Shape Key Consolidation panel expanded (Legacy Daz3D dropdown, Consolidate Shape Keys button), figure mesh selected; not Properties → Object Data → Shape Keys |
   | `rig-naming-panel.png` | Rig naming | Rig Naming with both sub-panels, armature selected |
@@ -222,8 +221,8 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
   `udim-uv-editor.png`. `sidebar-overview.png` the same way from the owner's
   `Test_Poser_Assets/Aiko3_Textured.blend` (Aiko 3 in a skin suit, textures packed), in Material
   Preview, cropped to a 16:10 slice ending at the sidebar. The UV shot shows the layout on the tile grid with no textures loaded,
-  because the Daz texture maps carry a copyright notice. `quick-start-before-after.png` is proposed
-  for removal: Blender's own importer, at default settings, brings Aiko 3 in lying down at 1/100
+  because the Daz texture maps carry a copyright notice. `quick-start-before-after.png` was dropped
+  (owner, 2026-12-01): Blender's own importer, at default settings, brings Aiko 3 in lying down at 1/100
   scale, so a fair comparison would need per-figure tuning of that importer. `import-dialog.png`,
   `udim-dialog.png` and `udim-paint-across-seam.png` are the owner's (dialogs a script can't hold
   open for the capture).

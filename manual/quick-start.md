@@ -23,7 +23,5 @@ From a Poser FBX to a Blender-ready rig in a few clicks.
    Aiko 3), select the mesh, save the `.blend`, and click **Convert UVs to UDIM** in **Textures**.
    The first click is a dry run that only writes a plan; see [Textures]({% link textures.md %}).
 
-<!-- SCREENSHOT: assets/quick-start-before-after.png — The same figure right after a plain FBX import and after Import Poser FBX + Add .L/.R Suffixes, armature visible -->
-
 Every step can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>, except files the UDIM conversion has
 already written to disk.
