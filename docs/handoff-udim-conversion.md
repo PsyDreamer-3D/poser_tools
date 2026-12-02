@@ -3,7 +3,7 @@
 Status: **integrated on `feature/udim_conversion` (targets `main`), verified headless on Blender 5.2.5 LTS
 and 5.3.0 against a synthetic figure, a real textured Aiko 3 import (converted; render unchanged) and a
 real LaFemme import (refused). Painting across seams, Ctrl+Z and Texture Format checked by hand by the
-owner in Blender (2026-11-30); opening the tiles in Krita hasn't been.
+owner in Blender (2026-11-30); the exported tiles open in Krita and PhotoCraft (owner, 2026-12-01).
 Figures whose UVs already use a UDIM layout (LaFemme) are detected and refused; supporting them is an
 open question.**
 
@@ -229,9 +229,9 @@ Checked by hand in Blender by the owner (2026-11-30):
 - [x] Texture Paint: a stroke crosses the head/body seam onto both tiles
 - [x] Ctrl+Z restores UV maps and node images
 
-Not yet:
+Checked by hand by the owner (2026-12-01):
 
-- [ ] Exported tiles open individually in Krita
+- [x] Exported tiles open individually in Krita and PhotoCraft
 
 ## Not in v1
 
