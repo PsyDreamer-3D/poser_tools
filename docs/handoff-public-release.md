@@ -1,0 +1,189 @@
+# Handoff: 1.1.0 public release
+
+Status: **in progress on `release/1.1.0`. Plan and decisions agreed with the owner 2026-12-01 (see
+Decisions at the end).**
+
+## Why
+
+The add-on is ready to drop the "still in active development — use at your own risk" line from the
+README, but the code that's ready isn't what users can install. The latest GitHub release (and so the
+PsyDreamer-3D extensions hub) is **v1.0.1 from 2026-05-26**. Everything since — auto-detected legacy
+Daz3D naming, consolidation on import, JCM removal, the 5.2 minimum, UDIM conversion — is on `main`
+but untagged. The `[1.0.2] - 2026-11-20` CHANGELOG section has a date but no tag. Meanwhile the README
+on `main` already describes features the hub doesn't serve.
+
+So "going public" here means one release that ships all of that together with: an N-panel that
+makes sense to someone who didn't build it, a File → Import entry, a correct manifest, and a user
+manual on GitHub Pages. Removing the disclaimer belongs in that release, not before it.
+
+## Scope
+
+In: release plumbing, N-panel restructure, File → Import entry, one import robustness fix, the user
+manual and its Pages site, README trim, the release itself.
+
+Out, with reasons:
+
+- **Merging `feature/poser-library`.** About 5× main's code (121 commits, ~15k lines) and newer
+  (2026-09 to 2026-11), with a "Still unverified" list in `docs/handoff-morph-injection.md`. Keeping the
+  first public release to the importer core keeps the support surface to what's been tested longest.
+  Recommendation (owner to decide): clear that list, merge, release as 1.2.0 with the library features
+  marked experimental in the manual.
+- **Folding `mesh_toolkit` in.** None of its tools are Poser-specific (JSON separation, color attribute
+  I/O, material prefix swap, shape-key export, vertex-group transfer), it already ships through its own
+  release index, and it would undo the tab cleanup below. Recommendation (owner to decide): keep it
+  separate; move a single tool only if it turns out to be used on nothing but Poser figures.
+- **Rig conversion (issue #2).** A feature, not release prep.
+- **extensions.blender.org listing.** Possible later; the `[permissions]` block added in Phase 1 is one
+  of its requirements anyway.
+
+## Phases
+
+One branch off `main` (e.g. `release/1.1.0`), one commit per phase, one PR. None of this is big enough
+for a long-lived feature branch. Each phase leaves the add-on working.
+
+### Phase 1 — Release plumbing
+
+- **`.github/workflows/release.yml`: `BLENDER_VERSION` `5.1.1` → `5.2.5`.** The manifest's minimum is
+  5.2.0, so packaging with 5.1.1 builds with a Blender the add-on doesn't support. 5.2.5 is the latest
+  5.2 LTS build on download.blender.org (checked 2026-12-01) and the version UDIM conversion was verified
+  on. 5.3 is out, but packaging on the minimum's own line is the conservative choice.
+- **`blender_manifest.toml`:**
+  - `website = "https://psydreamer-3d.github.io/poser_tools/"`. The org is `PsyDreamer-3D`, so Pages
+    lowercases it to `psydreamer-3d`; this is a project site, so the repo name is the path. It 404s
+    until Phase 5 deploys, which is fine since both land before the tag.
+  - `[permissions]` with `files = "Import FBX and textures, export UDIM texture tiles"`. The add-on reads
+    FBX files and textures and writes UDIM tiles to disk; Blender shows this reason at install. Blender's
+    validator (`blender_ext.py`, `pkg_manifest_validate_terse_description_or_error`) wants at most 64
+    characters with no trailing punctuation; this is 50.
+- **CHANGELOG:** fold the untagged `[1.0.2]` section and `[Unreleased]` into one `[1.1.0]` section,
+  dated at tagging. No user ever installed a 1.0.2, so a separate heading would only describe a version
+  that doesn't exist.
+
+### Phase 2 — N-panel restructure
+
+Today: a tab named **Poser FBX Importer** with seven top-level panels, mostly one button each, named
+for the importer although most of them are post-import tools. `feature/poser-library` adds three more
+panels (Materials, Morph Injection, Poser Library Shelf), so it only gets worse.
+
+New layout (tab name `_TAB` in `core/utils.py`):
+
+```
+Poser
+├─ Import            [Import Poser FBX]
+├─ Shape Keys        Legacy Daz3D ▾  [Consolidate Shape Keys]       (closed by default)
+├─ Rig Naming
+│   ├─ Bones          [Add .L/.R Suffixes]   Prefix [DEF-] [Add Prefix]
+│   └─ Vertex Groups  [Add .L/.R Suffixes]   Prefix [DEF-] [Add Prefix]
+└─ Textures          [Convert UVs to UDIM]
+```
+
+- **Tab name `Poser`.** Sidebar tabs are vertical text, so shorter reads better, and the add-on is
+  already listed as Poser Tools.
+- **Shape Keys is closed by default.** Consolidation runs on import; the panel is for re-runs and meshes
+  imported another way. The three-line `textwrap` block goes: the dropdown's tooltip already says the
+  same thing, and a label saying it re-runs the import step is enough.
+- **Four rename/prefix panels become one `Rig Naming` panel** with `Bones` and `Vertex Groups`
+  sub-panels (`bl_parent_id`), each prefix field on one row with its button. New file `ui/rigNaming.py`
+  replaces `ui/renameArmatureBones.py`, `ui/prefixArmatureBones.py`, `ui/renameWeightGroups.py`,
+  `ui/prefixWeightGroups.py`. The do-nothing mixin base classes in the old files (`RenameArmatureBones`,
+  `RenameWeightGroups`, `FixPoserShapekeys`) go with them.
+- **Panels always visible; buttons grey out through the existing `poll()`s**, with a one-line hint
+  ("Select an armature" / "Select a mesh") when the active object is the wrong type. Hiding a whole
+  panel on the wrong selection reads as "the tool disappeared".
+- **Blender's terms in UI text:** "Shape Keys", not "Shapekeys"; "Vertex Groups", not "Weight Groups";
+  title case on every label (`Rename weight groups` is lowercase today). Button text is overridden in
+  the panel (`layout.operator(..., text="Add .L/.R Suffixes")`), while each operator's `bl_label` stays
+  unique and descriptive so F3 search doesn't list two identical "Add .L/.R Suffixes".
+- **Panel idnames standardize on `VIEW3D_PT_poser_*`** (today a mix of `VIEW_3D_PT_…` and
+  `VIEW3D_PT_…`). The only side effect is that users' panel collapse state resets once.
+- **Kept as-is:** operator `bl_idname`s (`poser.*`, so keymaps and scripts don't break), the
+  `poser_shapekeys_addon` scene property group and its RNA property names (renaming them would drop
+  values saved in existing .blend files for no user-visible gain).
+- **`feature/poser-library`'s panels aren't touched here.** When `main` is next merged into that branch,
+  Morph Injection becomes a sub-panel of Shape Keys, Materials a sub-panel of Textures, and Poser
+  Library Shelf stays its own panel, closed by default. Expect a conflict in `ui/__init__.py` at that
+  merge.
+
+### Phase 3 — File → Import entry
+
+`TOPBAR_MT_file_import.append()` in `ui/__init__.py` (removed in `unregister()`), label
+`Poser FBX (.fbx)`, calling `poser.import_poser_fbx`. That's where people look for importers; the
+N-panel button stays as the in-workflow entry.
+
+Ruled out: a `FileHandler` for drag-and-drop. Blender's own FBX importer registers `IO_FH_fbx`, and
+with two handlers for one extension Blender asks which to use on every drop
+(`source/blender/editors/io/io_drop_import_file.cc` builds a popup when there's more than one). That
+would put a menu in front of every FBX drop, Poser or not, for every user.
+
+### Phase 4 — Import robustness
+
+`operators/importPoserFBX.py` enters Edit Mode for the armature corrections, and its `finally` only
+ends the progress bar. An exception in that stretch leaves the user in Edit Mode on a half-corrected
+armature. Wrap the Edit Mode section so `mode_set(mode='OBJECT')` always runs, and let the exception
+propagate (no swallowing; Blender reports it).
+
+Not in this phase: `armature.name = "Armature"` gives a second figure in the scene `Armature.001`. It
+stays `Armature` for 1.1.0. The planned Rigify / CloudRig conversion (issue #2) will rename it to
+`META-{FigureName}` (`suggest_primary_root()` already finds the figure name), since the imported
+armature becomes the meta-rig there; renaming it now would change it twice.
+
+### Phase 5 — User manual on GitHub Pages
+
+URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is enabled with
+"GitHub Actions" as the source (owner, 2026-12-01).
+
+- **Source in `manual/` at the repo root**, not `docs/`. `docs/` stays developer-facing (handoff docs);
+  moving those would churn paths referenced from CLAUDE.md on both `main` and `feature/poser-library`,
+  and publishing `docs/` as-is would put the handoff docs on the public site. `manual/` sits outside
+  `poser_tools/`, so it never ends up in the extension zip.
+- **Built with Jekyll and the Just the Docs theme** (sidebar nav and search, which a multi-page manual
+  needs), via `.github/workflows/docs.yml`: `actions/jekyll-build-pages` with `source: manual`, then
+  `actions/upload-pages-artifact` and `actions/deploy-pages`, on pushes to `main` that touch
+  `manual/**`. Same Actions-based Pages setup as the extensions repo.
+  - Why not Material for MkDocs: it went into maintenance mode in November 2025, with critical fixes
+    promised only through 2026-11-05 (a later date appears on one package mirror, unconfirmed).
+  - Why not Zensical (its MIT-licensed successor, reads `mkdocs.yml`): about a year old. Worth
+    revisiting; the Markdown pages carry over unchanged either way.
+  - Why not a GitHub wiki: a separate repo that PRs can't update, so it drifts from the code.
+  - Check Just the Docs' current release and that `jekyll-build-pages` supports it before writing
+    `_config.yml`.
+- **Pages:**
+  1. Home: what it does, requirements, install (extensions hub URL), link to the changelog.
+  2. Quick start: import → check → rename, five steps.
+  3. Import: the dialog options, what the importer fixes, conforming figures.
+  4. Shape Keys: what consolidation does and doesn't do (it's a heuristic, from FBX data alone), Legacy
+     Daz3D detection, JCM removal, the **Poser Shapekey Report**.
+  5. Rig Naming: bones and vertex groups, prefixes, why `.L`/`.R` matters (mirroring, Rigify, CloudRig).
+  6. Textures: UDIM conversion, dry run, texture formats, refused layouts, editing tiles afterwards.
+  7. Troubleshooting: the report text blocks, tested figures, how to file an issue with what's useful
+     (figure, Poser version, the report text).
+- **Screenshots** in `manual/assets/`, captured by the owner in Blender after Phase 2 lands (they show
+  the new tab). `docs/screenshot-01.png` shows the old one.
+- **README trimmed** to: what it does, install, a short quick start, link to the manual, tested
+  figures, link to issues. The disclaimer is replaced by a tested-figures line: Aiko 3, Hiro 3 and
+  LaFemme, the LaFemme line including the AnimeGirl and AnimeBoy morphs, plus an ask to report figures
+  that don't work. Kira isn't listed separately: it's a Hiro 3 morph.
+- **Repo homepage** set to the Pages URL (`gh repo edit --homepage`, with the owner's OK).
+- **CLAUDE.md** updated in the same commit: new tab and panel names in the Testing steps, `manual/` and
+  the docs workflow in Layout.
+
+### Phase 6 — Release
+
+1. Manual smoke test from CLAUDE.md on Blender 5.2.5 and 5.3, plus: the new tab and sub-panels, grey-out
+   hints, File → Import → Poser FBX. Cover every figure the README lists as tested; `Test_Poser_Assets/`
+   has no Hiro 3 export yet.
+2. `.venv/bin/python -m pytest tests/`.
+3. Merge the PR; check the Pages deploy and every manual link.
+4. Tag `v1.1.0`. The release workflow builds the zip and index and dispatches the extensions hub.
+5. Check the hub's `index.json` lists 1.1.0, and that Blender with the hub added offers the update.
+
+## Decisions (owner, 2026-12-01)
+
+1. **CHANGELOG:** `[1.0.2]` folds into `[1.1.0]`.
+2. **Tab name:** `Poser`.
+3. **Tested figures:** Aiko 3, Hiro 3, LaFemme (with the AnimeGirl and AnimeBoy morphs). Kira is a
+   Hiro 3 morph, not a figure of its own.
+4. **Armature name:** stays `Armature`; becomes `META-{FigureName}` with the Rigify / CloudRig
+   conversion (issue #2).
+5. **Docs tooling:** Jekyll + Just the Docs.
+6. **PR shape:** one PR, one commit per phase.
