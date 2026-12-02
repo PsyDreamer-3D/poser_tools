@@ -9,7 +9,7 @@ Blender marks left and right with a `.L` / `.R` suffix. Mirrored posing, symmetr
 Rigify and CloudRig all depend on it. Poser puts the side at the front instead. The **Rig Naming**
 panel converts the names, and can add a prefix to every one.
 
-<!-- SCREENSHOT: assets/rig-naming-panel.png — Rig Naming with its Bones and Vertex Groups sub-panels, armature selected -->
+![The Rig Naming panel with its Bones and Vertex Groups sub-panels; an armature is selected, so the Vertex Groups buttons are greyed out with the hint Select a mesh](assets/rig-naming-panel.png)
 
 ## Add .L/.R Suffixes
 

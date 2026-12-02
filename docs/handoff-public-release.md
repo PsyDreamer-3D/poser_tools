@@ -216,6 +216,15 @@ URL: **https://psydreamer-3d.github.io/poser_tools/** (project site). Pages is e
   | `udim-paint-across-seam.png` | Textures | A paint stroke crossing the face/neck seam |
 
   Replace each comment with `![alt text](assets/<file>)`.
+
+  Done 2026-12-01 by a scripted Blender run (factory settings, default theme, UI at 2× and saved at
+  half size, `Aiko3_Textured.fbx`): `shape-keys-panel.png`, `rig-naming-panel.png`,
+  `udim-uv-editor.png`. The UV shot shows the layout on the tile grid with no textures loaded,
+  because the Daz texture maps carry a copyright notice. `quick-start-before-after.png` is proposed
+  for removal: Blender's own importer, at default settings, brings Aiko 3 in lying down at 1/100
+  scale, so a fair comparison would need per-figure tuning of that importer. `import-dialog.png`,
+  `udim-dialog.png` and `udim-paint-across-seam.png` are the owner's (dialogs a script can't hold
+  open for the capture).
 - **README trimmed** to: what it does, install, a short quick start, link to the manual, tested
   figures, link to issues. The disclaimer is replaced by a tested-figures line: Aiko 3, Hiro 3 and
   LaFemme, the LaFemme line including the AnimeGirl and AnimeBoy morphs, plus an ask to report figures

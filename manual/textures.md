@@ -10,7 +10,7 @@ The head, body and limb maps all overlap in UV space, so in Texture Paint a brus
 from the face to the neck. **Convert UVs to UDIM** puts each map on its own UDIM tile, so one tiled
 image covers the whole figure.
 
-<!-- SCREENSHOT: assets/udim-uv-editor.png — UV Editor showing the UDIM map, head on 1001 and the body maps on the tiles to its right -->
+![Aiko 3's UVs after conversion, one texture map per UDIM tile: head on 1001, body on 1002, limbs on 1003 and 1004, eyes and the rest after](assets/udim-uv-editor.png)
 
 ## Converting
 
