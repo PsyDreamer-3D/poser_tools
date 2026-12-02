@@ -22,7 +22,10 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
         layout.label(text="Runs on import; use this to re-run it", icon='INFO')
         _draw_selection_hint(layout, context, 'MESH', "Select a figure mesh")
 
-        layout.prop(options, "legacy_daz_mode")
+        # Label on its own line: beside the dropdown it truncates to "Legacy D…"
+        # at the sidebar's default width.
+        layout.label(text="Legacy Daz3D Figure:")
+        layout.prop(options, "legacy_daz_mode", text="")
 
         row = layout.row()
         row.scale_y = 1.5
