@@ -58,6 +58,11 @@ before.
 
 ## Before and after
 
+- **Convert soon after import,** before you build your own shaders, node groups or Ucupaint layers.
+  A freshly imported figure's materials are simple, so the conversion knows exactly what to change,
+  and anything you build afterwards uses the `UDIM` map and tiled images from the start. A figure
+  you've already shaded can still be converted, but it may be refused until a few things are fixed
+  (see [When it refuses](#when-it-refuses)).
 - **Fix textures first if you can.** Poser's cornea transparency maps, for example, usually need
   inverting.
 - **Editing a texture afterwards:** edit its tile file (e.g. `aiko3_alpha.1005.png`), then choose

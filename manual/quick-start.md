@@ -22,6 +22,8 @@ From a Poser FBX to a Blender-ready rig in a few clicks.
 6. **Optional: UDIM.** For an older figure with overlapping texture maps (Victoria 3, Michael 3,
    Aiko 3), select the mesh, save the `.blend`, and click **Convert UVs to UDIM** in **Textures**.
    The first click is a dry run that only writes a plan; see [Textures]({% link textures.md %}).
+   Do it now, before you build your own shaders, node groups or Ucupaint layers, so they start out
+   on the UDIM map.
 
 Every step can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>, except files the UDIM conversion has
 already written to disk.
