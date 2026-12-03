@@ -51,7 +51,9 @@ _EXT_ALIASES = {".jpeg": ".jpg", ".tiff": ".tif"}
 @dataclass
 class ChannelImage:
     image: bpy.types.Image
-    nodes: list = field(default_factory=list)   # ShaderNodeTexImage refs
+    # (ShaderNodeTexImage, path): path is the chain of Group nodes, outermost
+    # first, the node sits inside; () for a node in the material's own tree.
+    nodes: list = field(default_factory=list)
 
 
 @dataclass
@@ -70,7 +72,13 @@ class UdimPlan:
     slot_tiles: dict = field(default_factory=dict)           # slot index -> tile
     skipped: list = field(default_factory=list)              # (slot, name, reason)
     material_channels: dict = field(default_factory=dict)    # mat name -> {ch: ChannelImage}
-    uv_map_nodes: list = field(default_factory=list)         # (Material, ShaderNodeUVMap)
+    # (Material, node, path) for each UV Map node, or Attribute node naming a
+    # UV map, that feeds a converted image's Vector input
+    uv_reads: list = field(default_factory=list)
+    ucupaint: list = field(default_factory=list)             # (material name, tree name)
+    # Errors that only matter when the operator rewires materials (Export
+    # Textures on): shared node groups it would change for other materials
+    rewire_errors: list = field(default_factory=list)
     head_material: str | None = None                         # material that put its map first
     warnings: list = field(default_factory=list)
     errors: list = field(default_factory=list)
@@ -84,26 +92,129 @@ class UdimPlan:
 
 
 # ------------------------------------------------------- material inspection
+#
+# Images are found by walking upstream from the material's active output, so
+# only images that actually render count: a material can carry a dead branch
+# (a second Material Output, an unconnected node), and one node group can
+# serve several materials through different outputs (an eye group with
+# Cornea / Eyes / Lacrimal outputs, each material wiring up one). Walks cross
+# node-group boundaries both ways, carrying the chain of Group nodes they're
+# inside as a *path*, since one group tree can sit in many places.
 
 def _is_shader_node(node) -> bool:
     return any(s.type == 'SHADER' for s in node.outputs)
 
 
-def classify_image_node(node, max_hops: int = 4) -> str:
+def _socket(sockets, identifier: str):
+    return next((s for s in sockets if s.identifier == identifier), None)
+
+
+def _group_output(tree):
+    outs = [n for n in tree.nodes if n.type == 'GROUP_OUTPUT']
+    return next((n for n in outs if n.is_active_output), outs[0] if outs else None)
+
+
+def is_ucupaint_tree(tree) -> bool:
+    """True for the root tree of a Ucupaint layer stack.
+
+    Ucupaint keeps its layers as `yp` properties on that tree and rebuilds the
+    nodes inside from them, so its image nodes and UV reads aren't ours to
+    rewire. Read through RNA when Ucupaint is enabled; otherwise through the
+    system properties, which keep the data while the add-on is off (a plain
+    `tree.get('yp')` doesn't see it on trees saved by Blender 5.x).
+    """
+    yp = getattr(tree, "yp", None)
+    if yp is not None:
+        return bool(getattr(yp, "is_ypaint_node", False))
+    props = tree.bl_system_properties_get()
+    yp = props.get("yp") if props is not None else None
+    return bool(yp is not None and yp.get("is_ypaint_node"))
+
+
+def _walk_upstream(sockets, path: tuple = (), max_hops: int | None = None):
+    """Yield (node, path) for each node feeding *sockets*, nearest first.
+
+    Follows links into node groups (through the group's active Group Output)
+    and back out (Group Input → the Group node's matching input); crossing a
+    boundary or a reroute doesn't count as a hop. Group nodes are yielded
+    too. Image Texture nodes and Ucupaint trees are yielded but not walked
+    past.
+    """
+    seen = set()
+    frontier = [(s, path) for s in sockets]
+    hops = 0
+    while frontier and (max_hops is None or hops < max_hops):
+        nxt = []
+        i = 0
+        while i < len(frontier):   # boundary crossings append to this same hop
+            sock, p = frontier[i]
+            i += 1
+            for link in sock.links:
+                if not link.is_valid or link.is_muted:
+                    continue
+                node, out = link.from_node, link.from_socket
+                key = (tuple(g.as_pointer() for g in p), node.as_pointer(), out.identifier)
+                if key in seen:
+                    continue
+                seen.add(key)
+                if node.type == 'GROUP_INPUT':
+                    parent_in = _socket(p[-1].inputs, out.identifier) if p else None
+                    if parent_in is not None:
+                        frontier.append((parent_in, p[:-1]))
+                    continue
+                if node.type == 'REROUTE':
+                    frontier.extend((s, p) for s in node.inputs)
+                    continue
+                yield node, p
+                if node.type == 'TEX_IMAGE':
+                    continue
+                if node.type == 'GROUP':
+                    tree = node.node_tree
+                    if tree is None or is_ucupaint_tree(tree):
+                        continue
+                    gout = _group_output(tree)
+                    inner = _socket(gout.inputs, out.identifier) if gout else None
+                    if inner is not None:
+                        frontier.append((inner, p + (node,)))
+                    continue
+                nxt.extend((s, p) for s in node.inputs if s.is_linked)
+        frontier = nxt
+        hops += 1
+
+
+def classify_image_node(node, path: tuple = (), max_hops: int = 4) -> str:
     """Name the channel an Image Texture feeds by walking its links downstream.
 
     Stops at the first shader input it reaches ('base_color', 'alpha',
-    'roughness', ...), or at Bump / Normal Map / Displacement nodes.
+    'roughness', ...), or at Bump / Normal Map / Displacement nodes. Leaves a
+    group through its active Group Output into the parent (*path* says which
+    Group node that is) and enters groups it feeds; neither counts as a hop.
     Returns 'misc' when nothing recognizable is reached.
     """
-    frontier = [s for s in node.outputs if s.is_linked]
+    frontier = [(s, path) for s in node.outputs if s.is_linked]
     for _ in range(max_hops):
         nxt = []
-        for sock in frontier:
+        i = 0
+        while i < len(frontier):
+            sock, p = frontier[i]
+            i += 1
             for link in sock.links:
                 if not link.is_valid or link.is_muted:
                     continue
                 to = link.to_node
+                if to.type == 'GROUP_OUTPUT':
+                    if p and to.is_active_output:
+                        out = _socket(p[-1].outputs, link.to_socket.identifier)
+                        if out is not None:
+                            frontier.append((out, p[:-1]))
+                    continue
+                if to.type == 'GROUP':
+                    if to.node_tree is not None and not is_ucupaint_tree(to.node_tree):
+                        for gin in (n for n in to.node_tree.nodes if n.type == 'GROUP_INPUT'):
+                            inner = _socket(gin.outputs, link.to_socket.identifier)
+                            if inner is not None:
+                                frontier.append((inner, p + (to,)))
+                    continue
                 if to.type == 'BUMP':
                     return "bump"
                 if to.type == 'NORMAL_MAP':
@@ -117,42 +228,77 @@ def classify_image_node(node, max_hops: int = 4) -> str:
                         return "emission"
                     ch = um.sanitize(link.to_socket.name)
                     return PRIMARY_CHANNEL if ch == "color" else ch
-                nxt.extend(s for s in to.outputs if s.is_linked)
+                nxt.extend((s, p) for s in to.outputs if s.is_linked)
         if not nxt:
             break
         frontier = nxt
     return "misc"
 
 
-def collect_material_images(mat, warnings: list) -> dict[str, ChannelImage]:
-    """Map channel -> ChannelImage for every Image Texture node in *mat*."""
+def _material_outputs(tree) -> list:
+    """The active Material Output for each render engine (one node, or one per
+    engine when a material keeps separate EEVEE and Cycles outputs)."""
+    outs = []
+    for target in ('EEVEE', 'CYCLES'):
+        node = tree.get_output_node(target)
+        if node is not None and node not in outs:
+            outs.append(node)
+    return outs
+
+
+def collect_material_images(mat, plan: "UdimPlan") -> dict[str, ChannelImage]:
+    """Map channel -> ChannelImage for every Image Texture that reaches *mat*'s
+    active output, including ones inside node groups."""
     result: dict[str, ChannelImage] = {}
     # Material.use_nodes is deprecated in 5.x (slated for removal in 6.0)
     if mat is None or mat.node_tree is None:
         return result
-    for node in mat.node_tree.nodes:
-        if node.type == 'GROUP' and node.node_tree and any(
-                n.type == 'TEX_IMAGE' for n in node.node_tree.nodes):
-            warnings.append(f"'{mat.name}': image textures inside node group "
-                            f"'{node.node_tree.name}' are not converted")
-        if node.type != 'TEX_IMAGE' or node.image is None:
+    found = []
+    for out in _material_outputs(mat.node_tree):
+        for node, path in _walk_upstream(out.inputs):
+            if node.type == 'GROUP' and node.node_tree and is_ucupaint_tree(node.node_tree):
+                if (mat.name, node.node_tree.name) not in plan.ucupaint:
+                    plan.ucupaint.append((mat.name, node.node_tree.name))
+            elif node.type == 'TEX_IMAGE' and node.image is not None:
+                found.append((node, path))
+
+    # Walk order depends on link order; sort by where each node sits so the
+    # `_2` channel suffixes below come out the same on every run.
+    order = {}
+
+    def position(item):
+        node, path = item
+        tree = node.id_data
+        if tree.as_pointer() not in order:
+            order[tree.as_pointer()] = {n.as_pointer(): i for i, n in enumerate(tree.nodes)}
+        return (len(path), tuple(g.name for g in path), order[tree.as_pointer()][node.as_pointer()])
+
+    seen = set()
+    for node, path in sorted(found, key=position):
+        key = (tuple(g.as_pointer() for g in path), node.as_pointer())
+        if key in seen:     # reached through two outputs (EEVEE and Cycles)
             continue
-        ch = classify_image_node(node)
+        seen.add(key)
+        ch = classify_image_node(node, path)
         existing = result.get(ch)
         if existing is None:
-            result[ch] = ChannelImage(node.image, [node])
+            result[ch] = ChannelImage(node.image, [(node, path)])
         elif image_key(existing.image) == image_key(node.image):
             # Same file, possibly a second datablock for it: one channel,
             # and both nodes get rewired to the same tiled image.
-            existing.nodes.append(node)
+            existing.nodes.append((node, path))
         else:
             # Second distinct image on the same channel (e.g. layered via Mix)
             n = 2
             while f"{ch}_{n}" in result:
                 n += 1
-            result[f"{ch}_{n}"] = ChannelImage(node.image, [node])
-            warnings.append(f"'{mat.name}': two images feed '{ch}'; "
-                            f"'{node.image.name}' exported as '{ch}_{n}'")
+            result[f"{ch}_{n}"] = ChannelImage(node.image, [(node, path)])
+            # Labeled by the group, not the material, so a group shared by a
+            # dozen skin materials gives one line, not twelve.
+            msg = (f"{node_label(mat, node, path)}: two images feed '{ch}'; "
+                   f"'{node.image.name}' exported as '{ch}_{n}'")
+            if msg not in plan.warnings:
+                plan.warnings.append(msg)
     return result
 
 
@@ -171,24 +317,6 @@ def image_ext(img) -> str:
     return _EXT_ALIASES.get(ext, ext)
 
 
-def _upstream_nodes(socket, max_hops: int = 4) -> list:
-    """Nodes feeding *socket*, nearest first, up to *max_hops* links back."""
-    found = []
-    frontier = [socket]
-    for _ in range(max_hops):
-        nxt = []
-        for sock in frontier:
-            for link in sock.links:
-                if not link.is_valid or link.is_muted or link.from_node in found:
-                    continue
-                found.append(link.from_node)
-                nxt.extend(s for s in link.from_node.inputs if s.is_linked)
-        if not nxt:
-            break
-        frontier = nxt
-    return found
-
-
 def _mapping_is_identity(node) -> bool:
     for name, identity in (("Location", 0.0), ("Rotation", 0.0), ("Scale", 1.0)):
         sock = node.inputs.get(name)
@@ -199,29 +327,43 @@ def _mapping_is_identity(node) -> bool:
     return True
 
 
-def inspect_texture_coordinates(mat, chans: dict, plan: "UdimPlan") -> None:
+def node_label(mat, node, path: tuple) -> str:
+    """'<material or group tree> / <node>' for the report."""
+    return f"{path[-1].node_tree.name if path else mat.name} / {node.name}"
+
+
+def inspect_texture_coordinates(mat, chans: dict, plan: "UdimPlan", uv_names) -> None:
     """Find what feeds each converted image's Vector input.
 
-    UV Map nodes are recorded so the operator can repoint them: one naming
-    the source map would keep sampling the overlapping 0–1 layout. A Mapping
-    node gets a warning: it transforms the tile offset along with the UVs,
-    so a scaled or moved texture can land on the wrong tile.
+    UV reads (a UV Map node, or an Attribute node naming one of *uv_names*)
+    are recorded so the operator can repoint them to the UDIM map: the image
+    becomes tiled, and any other map still holds the overlapping 0–1 layout.
+    A Mapping node gets a warning: it transforms the tile offset along with
+    the UVs, so a scaled or moved texture can land on the wrong tile.
     """
     seen = set()
     for ci in chans.values():
-        for tex in ci.nodes:
+        for tex, tex_path in ci.nodes:
             vec = tex.inputs.get("Vector")
             if vec is None or not vec.is_linked:
                 continue
-            for up in _upstream_nodes(vec):
-                if up.name in seen:
+            for up, path in _walk_upstream([vec], tex_path, max_hops=4):
+                key = (tuple(g.as_pointer() for g in path), up.as_pointer())
+                if key in seen:
                     continue
-                seen.add(up.name)
+                seen.add(key)
                 if up.type == 'UVMAP':
-                    plan.uv_map_nodes.append((mat, up))
+                    plan.uv_reads.append((mat, up, path))
+                elif up.type == 'ATTRIBUTE' and up.attribute_type == 'GEOMETRY':
+                    if up.attribute_name in uv_names:
+                        plan.uv_reads.append((mat, up, path))
+                    else:
+                        plan.warnings.append(
+                            f"{node_label(mat, up, path)}: Attribute node reads "
+                            f"'{up.attribute_name}', which isn't a UV map on this mesh; left as is")
                 elif up.type == 'MAPPING' and not _mapping_is_identity(up):
                     plan.warnings.append(
-                        f"'{mat.name}': Mapping node '{up.name}' transforms the UVs; "
+                        f"{node_label(mat, up, path)}: Mapping node transforms the UVs; "
                         f"the UDIM offset is transformed too, so check this material's tile")
 
 
@@ -238,7 +380,7 @@ def key_channel(chans: dict) -> str | None:
 def _material_channels(mat, plan: "UdimPlan") -> dict:
     chans = plan.material_channels.get(mat.name)
     if chans is None:
-        chans = collect_material_images(mat, plan.warnings)
+        chans = collect_material_images(mat, plan)
         plan.material_channels[mat.name] = chans
     return chans
 
@@ -259,6 +401,68 @@ def _head_key(obj, plan: "UdimPlan") -> str | None:
             plan.head_material = mat.name
             return image_key(primary.image)
     return None
+
+
+def _nested_trees(tree, cache: dict) -> set:
+    """Pointers of every node-group tree used inside *tree*, at any depth."""
+    ptr = tree.as_pointer()
+    if ptr not in cache:
+        cache[ptr] = set()   # placed first so a self-referencing group can't recurse forever
+        found = set()
+        for node in tree.nodes:
+            if node.type == 'GROUP' and node.node_tree is not None:
+                found.add(node.node_tree.as_pointer())
+                found |= _nested_trees(node.node_tree, cache)
+        cache[ptr] = found
+    return cache[ptr]
+
+
+def _check_shared_nodes(plan: UdimPlan) -> None:
+    """Find group nodes the conversion would rewire for more than this figure.
+
+    A node group is one datablock however many materials use it, so swapping
+    an image or repointing a UV read inside it changes every user. That's fine
+    when all users are converted together; any other user (another object's
+    material, like a tongue sharing the head group) would sample the tiled
+    image without having its UVs shifted. Recorded in plan.rewire_errors,
+    since nothing inside a group changes unless the operator rewires.
+
+    Also errors when one shared image node classifies to different channels
+    in different materials: it can only be pointed at one tiled image.
+    """
+    converted = {m.name for g in plan.groups for m in g.materials}
+    mutated = {}                           # tree pointer -> tree
+    channel_of = {}                        # node pointer -> (channel, material name)
+    for name in converted:
+        for ch, ci in plan.material_channels.get(name, {}).items():
+            for node, path in ci.nodes:
+                if path:
+                    mutated[path[-1].node_tree.as_pointer()] = path[-1].node_tree
+                prev = channel_of.setdefault(node.as_pointer(), (ch, name))
+                if prev[0] != ch and path:     # only a group node can be in two materials
+                    plan.rewire_errors.append(
+                        f"image node '{node.name}' in group '{path[-1].node_tree.name}' feeds "
+                        f"'{prev[0]}' in '{prev[1]}' but '{ch}' in '{name}'; it can only be "
+                        f"rewired to one tiled image (give one material its own copy of the group)")
+    for _mat, _node, path in plan.uv_reads:
+        if path:
+            mutated[path[-1].node_tree.as_pointer()] = path[-1].node_tree
+    if not mutated:
+        return
+
+    cache: dict = {}
+    users = {ptr: [] for ptr in mutated}
+    for mat in bpy.data.materials:
+        if mat.node_tree is None or mat.name in converted:
+            continue
+        for ptr in _nested_trees(mat.node_tree, cache) & users.keys():
+            users[ptr].append(mat.name)
+    for ptr, others in users.items():
+        if others:
+            plan.rewire_errors.append(
+                f"node group '{mutated[ptr].name}' is also used by {', '.join(sorted(others))}, "
+                f"which this conversion doesn't shift; rewiring the group would break "
+                f"their texturing (make the group single-user in those materials first)")
 
 
 def build_plan(obj, start_tile: int = um.UDIM_BASE) -> UdimPlan:
@@ -317,9 +521,12 @@ def build_plan(obj, start_tile: int = um.UDIM_BASE) -> UdimPlan:
 
     plan.groups.sort(key=lambda g: g.tile)   # head group first even if its slot came later
 
+    uv_names = {l.name for l in obj.data.uv_layers}
     for group in plan.groups:
         for mat in group.materials:
-            inspect_texture_coordinates(mat, plan.material_channels[mat.name], plan)
+            inspect_texture_coordinates(mat, plan.material_channels[mat.name], plan, uv_names)
+
+    _check_shared_nodes(plan)
 
     # Materials also used by other objects would be rewired for them too,
     # but their UVs would not be shifted.
@@ -547,6 +754,27 @@ def tiled_tiles_for_channel(plan: UdimPlan, channel: str) -> list[int]:
     return [g.tile for g in plan.groups if channel in g.channels]
 
 
+def check_channel_colorspaces(plan: UdimPlan) -> None:
+    """Warn when one channel's tiles come from images in different colorspaces.
+
+    A tiled image has one colorspace for every tile (channel_colorspace takes
+    the first). Layered shaders make this likely: the `_2`, `_3` sets collect
+    whatever second image each tile has, say body shadows (sRGB) on one tile
+    and a lip mask (Non-Color) on another.
+    """
+    for ch in plan.channels:
+        spaces = {}
+        for g in plan.groups:
+            img = g.channels.get(ch)
+            if img is not None:
+                spaces.setdefault(img.colorspace_settings.name, []).append(img.name)
+        if len(spaces) > 1:
+            plan.warnings.append(
+                f"channel '{ch}' mixes colorspaces "
+                + "; ".join(f"{cs}: {', '.join(names)}" for cs, names in sorted(spaces.items()))
+                + f"; the tiled image uses '{channel_colorspace(plan, ch)}' for all its tiles")
+
+
 def channel_colorspace(plan: UdimPlan, channel: str) -> str:
     for g in plan.groups:
         img = g.channels.get(channel)
@@ -556,19 +784,23 @@ def channel_colorspace(plan: UdimPlan, channel: str) -> str:
 
 
 def rewire_materials(plan: UdimPlan, tiled: dict[str, bpy.types.Image]) -> int:
-    """Point every converted Image Texture node at its channel's tiled image."""
-    count = 0
-    done = set()
+    """Point every converted Image Texture node at its channel's tiled image.
+
+    Returns the number of distinct nodes changed; a node inside a group that
+    several materials share is counted once.
+    """
+    done_mats = set()
+    done_nodes = set()
     for g in plan.groups:
         for mat in g.materials:
-            if mat.name in done:
+            if mat.name in done_mats:
                 continue
-            done.add(mat.name)
+            done_mats.add(mat.name)
             for ch, ci in plan.material_channels.get(mat.name, {}).items():
                 img = tiled.get(ch)
                 if img is None:
                     continue
-                for node in ci.nodes:
+                for node, _path in ci.nodes:
                     node.image = img
-                    count += 1
-    return count
+                    done_nodes.add(node.as_pointer())
+    return len(done_nodes)

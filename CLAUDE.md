@@ -107,7 +107,10 @@ Standard scaffold layout. Three things worth knowing:
   make one for the same file; transparency-only slots like lashes fall back to their transparency map, and
   untextured materials get a tile of their own, so nothing sits on another group's tile; the head's map, found by a `Head`/`Face` name token, goes on the
   first tile), shifts each group onto its own tile in a new `UDIM` map, exports every
-  texture channel as a UDIM set and points the image nodes at the tiled images. Materials aren't merged.
+  texture channel as a UDIM set and points the image nodes at the tiled images. Images are the ones that
+  reach the active Material Output, traced through node groups; every UV read feeding them (UV Map or
+  Attribute node) moves to the UDIM map; Ucupaint layer stacks and groups shared outside the conversion
+  are refused (owner, 2026-12-02). Materials aren't merged.
   The point is painting across seams on Millennium 3 figures, whose maps all overlap in 0–1. Everything
   that can fail (export, tiled-image load, UV-map creation) runs before the mesh or a material changes,
   so a failure leaves the .blend as it was; exported files stay on disk and the **Poser UDIM Report**

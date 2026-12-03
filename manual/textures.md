@@ -32,6 +32,12 @@ What you get:
 - the materials pointed at the new tiled images. Materials aren't merged, so lashes and eyes keep
   their own settings.
 
+Textures inside node groups count too, including a group shared by many materials. Only textures that
+actually reach the material's output are used: a second Material Output that isn't active, or a group
+output the material doesn't use, is ignored. Any UV map a converted texture reads, through a **UV Map**
+node or an **Attribute** node, is switched to the `UDIM` map, and the report lists what each one read
+before.
+
 <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the UV and material changes, but the exported files stay on disk.
 
 ## Options
@@ -69,6 +75,12 @@ The report says why. The common cases:
 - **It's already been converted**, even partly. Running it twice would shift the tiles again.
 - **UVs outside 0–1** that aren't a UDIM layout. Turn on **Ignore Out-of-Bounds UVs** if you're sure.
 - **Two materials on one tile use different files** for the same kind of texture.
+- **A material is painted with Ucupaint.** Ucupaint manages its own nodes, so this add-on doesn't
+  change them. Bake those materials, switch them to a plain shader output, or use Ucupaint's own UDIM
+  tools.
+- **A node group is shared with a material that isn't being converted**, such as a tongue on its own
+  object using the head's group. Converting would retexture the tongue with UVs that weren't moved. In
+  that material, click the number next to the group's name to give it its own copy, then convert.
 
 If anything fails during a real conversion, the `.blend` is left as it was. Files already exported
 stay on disk, and the report lists them.
