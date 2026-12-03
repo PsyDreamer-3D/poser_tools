@@ -5,6 +5,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.1.1] - 2026-12-02
+
+### Fixed
+- **Convert UVs to UDIM** now converts textures inside node groups, including a group shared by many materials and groups nested in groups. Before, a figure shaded through its own node groups was treated as having no textures at all: every material landed on a tile of its own and nothing was exported.
+- Every UV map a converted texture reads (through a **UV Map** node or an **Attribute** node) is switched to the `UDIM` map. Before, only UV Map nodes naming the source map were switched, so a texture reading a copy of it (for example a hand-made `UVMap_Body`) rendered the wrong part of the tiled image.
+
+### Changed
+- Only textures that reach the material's active output count. A second, inactive Material Output, or a node-group output the material doesn't use, no longer affects how the figure is tiled.
+- **Convert UVs to UDIM** refuses to run when a material renders through a Ucupaint layer stack (Ucupaint manages those nodes itself and has its own UDIM tools), or when a node group it would change is also used by a material that isn't being converted. The report names the materials involved.
+- The report warns when one exported texture set mixes colorspaces, and lists each layered-texture warning once per node group instead of once per material.
+- The manual now recommends converting soon after import, before building your own shaders, node groups or Ucupaint layers.
+
 ## [1.1.0] - 2026-12-01
 
 Includes everything planned for 1.0.2, which was never tagged or released.

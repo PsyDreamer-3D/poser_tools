@@ -148,6 +148,8 @@ class OT_ConvertToUdim_Operator(Operator):
         plan = udim.build_plan(obj, self.start_tile)
         channel_ext = (udim.channel_extensions(plan, self.texture_format)
                        if self.export_textures else {})
+        if self.export_textures:
+            udim.check_channel_colorspaces(plan)
 
         uv, loop_slots = udim.read_mesh_arrays(me, src_name)
         n_slots = len(obj.material_slots)
@@ -156,21 +158,24 @@ class OT_ConvertToUdim_Operator(Operator):
 
         self._describe_plan(plan, bad, n_slots, lines)
 
-        # UV Map nodes feeding converted images. An empty uv_map follows the
-        # render-active map; one naming the source map must be repointed or
-        # that material keeps sampling the overlapping 0–1 layout.
+        # Every UV read feeding a converted image moves to the UDIM map, whatever
+        # it read before: the image becomes tiled, and every other map still
+        # holds the overlapping 0–1 layout. That includes copies of the source
+        # map (a hand-split UVMap_Body / UVMap_Head reading the same layout)
+        # and an empty UV Map node, which follows the render-active map and so
+        # breaks with Make Active for Render off (owner, 2026-12-02).
         repoint = []
         if self.export_textures:
-            for mat, node in plan.uv_map_nodes:
-                if node.uv_map == src_name:
-                    repoint.append((mat, node))
-                elif node.uv_map not in ("", self.uv_map_name):
-                    plan.warnings.append(
-                        f"'{mat.name}': UV Map node '{node.name}' reads '{node.uv_map}', "
-                        f"not the source map; left as is")
+            seen = set()
+            for mat, node, path in plan.uv_reads:
+                current = node.uv_map if node.type == 'UVMAP' else node.attribute_name
+                if node.as_pointer() in seen or current == self.uv_map_name:
+                    continue
+                seen.add(node.as_pointer())
+                repoint.append((node, f"{udim.node_label(mat, node, path)}  (was '{current}')"))
             if repoint:
-                lines += ["", f"UV Map nodes to repoint to '{self.uv_map_name}':"]
-                lines += [f"  {mat.name} / {node.name}" for mat, node in repoint]
+                lines += ["", f"UV reads to repoint to '{self.uv_map_name}':"]
+                lines += [f"  {label}" for _node, label in repoint]
 
         out_dir = ""
         if self.export_textures:
@@ -195,6 +200,18 @@ class OT_ConvertToUdim_Operator(Operator):
                 f"to convert again, Ctrl+Z or restore the original materials first")
         elif not any(g.channels for g in plan.groups):   # untextured-only groups carry nothing to convert
             plan.errors.append("no material slot has an image texture")
+        if plan.ucupaint:
+            # Refused outright, not skipped per material: a skipped slot would sit
+            # on top of another tile, and rewiring inside the Ucupaint tree would
+            # be undone the next time Ucupaint rebuilds it from its layer data
+            # (owner, 2026-12-02). Ucupaint has its own UDIM support.
+            mats = sorted({m for m, _ in plan.ucupaint})
+            plan.errors.append(
+                f"{len(mats)} material(s) render through a Ucupaint layer stack, which manages its "
+                f"own nodes: {', '.join(mats)}. Bake them, switch their active output to a plain "
+                f"shader, or use Ucupaint's own UDIM tools")
+        if self.export_textures:
+            plan.errors += plan.rewire_errors
         if self.uv_map_name in me.uv_layers and not self.overwrite_uv_map:
             # Caught here, not only in write_udim_uv_map, so no textures get
             # exported for a conversion that can't finish.
@@ -266,12 +283,15 @@ class OT_ConvertToUdim_Operator(Operator):
 
         if self.export_textures:
             n_nodes = udim.rewire_materials(plan, tiled)
-            for _mat, node in repoint:
-                node.uv_map = self.uv_map_name
+            for node, _label in repoint:
+                if node.type == 'UVMAP':
+                    node.uv_map = self.uv_map_name
+                else:
+                    node.attribute_name = self.uv_map_name
             lines += ["", f"Rewired {n_nodes} image node(s) across "
                           f"{sum(len(g.materials) for g in plan.groups)} material(s)"]
             if repoint:
-                lines.append(f"Repointed {len(repoint)} UV Map node(s) to '{self.uv_map_name}'")
+                lines.append(f"Repointed {len(repoint)} UV read(s) to '{self.uv_map_name}'")
 
         if apply_warnings:
             lines += ["", "Warnings while applying:"] + [f"  {w}" for w in apply_warnings]

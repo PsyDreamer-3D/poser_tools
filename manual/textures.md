@@ -32,6 +32,12 @@ What you get:
 - the materials pointed at the new tiled images. Materials aren't merged, so lashes and eyes keep
   their own settings.
 
+Textures inside node groups count too, including a group shared by many materials. Only textures that
+actually reach the material's output are used: a second Material Output that isn't active, or a group
+output the material doesn't use, is ignored. Any UV map a converted texture reads, through a **UV Map**
+node or an **Attribute** node, is switched to the `UDIM` map, and the report lists what each one read
+before.
+
 <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the UV and material changes, but the exported files stay on disk.
 
 ## Options
@@ -52,6 +58,11 @@ What you get:
 
 ## Before and after
 
+- **Convert soon after import,** before you build your own shaders, node groups or Ucupaint layers.
+  A freshly imported figure's materials are simple, so the conversion knows exactly what to change,
+  and anything you build afterwards uses the `UDIM` map and tiled images from the start. A figure
+  you've already shaded can still be converted, but it may be refused until a few things are fixed
+  (see [When it refuses](#when-it-refuses)).
 - **Fix textures first if you can.** Poser's cornea transparency maps, for example, usually need
   inverting.
 - **Editing a texture afterwards:** edit its tile file (e.g. `aiko3_alpha.1005.png`), then choose
@@ -69,6 +80,12 @@ The report says why. The common cases:
 - **It's already been converted**, even partly. Running it twice would shift the tiles again.
 - **UVs outside 0–1** that aren't a UDIM layout. Turn on **Ignore Out-of-Bounds UVs** if you're sure.
 - **Two materials on one tile use different files** for the same kind of texture.
+- **A material is painted with Ucupaint.** Ucupaint manages its own nodes, so this add-on doesn't
+  change them. Bake those materials, switch them to a plain shader output, or use Ucupaint's own UDIM
+  tools.
+- **A node group is shared with a material that isn't being converted**, such as a tongue on its own
+  object using the head's group. Converting would retexture the tongue with UVs that weren't moved. In
+  that material, click the number next to the group's name to give it its own copy, then convert.
 
 If anything fails during a real conversion, the `.blend` is left as it was. Files already exported
 stay on disk, and the report lists them.

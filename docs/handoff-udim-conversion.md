@@ -28,13 +28,17 @@ add-on's N-panel tab. Active mesh, Object Mode.
    The head's map goes on `start_tile` (default 1001); the other groups follow in slot order.
 2. **Writes a new UV map** (`UDIM` by default) with each group shifted by whole tiles. The source map,
    vertex count/order, topology and shape keys are untouched.
-3. **Exports every texture channel as a UDIM set**: `<prefix>_<channel>.<tile>.<ext>`. Channels are found
+3. **Exports every texture channel as a UDIM set**: `<prefix>_<channel>.<tile>.<ext>`. A material's
+   images are the ones that reach its active Material Output, found by walking upstream through node
+   groups (in through Group Output, back out through Group Input), so dead branches and a shared group's
+   unused outputs don't count. Channels are found
    by walking each Image Texture's links downstream (`base_color`, `alpha`, `roughness`, `bump`, `normal`,
    `mask` for Poser-style Mix Shader transparency, `misc` fallback). **Texture Format** picks the file
    format: **PNG** (default), **JPEG** or **TIFF** converts any texture not already in that format;
    **Same as Source** copies each file byte for byte.
 4. **Loads each set as a tiled Image** (colorspace copied from the source) and points the original Image
-   Texture nodes at it. UV Map nodes that named the source map are repointed to the UDIM map.
+   Texture nodes at it, inside node groups too. Every UV read feeding a converted image (a UV Map node,
+   or an Attribute node naming a UV map) is repointed to the UDIM map, whatever map it named before.
 5. **Does not merge materials.** Lashes and eyes keep their own shader and blend settings.
 
 Dry run is the default: the plan goes to the **Poser UDIM Report** text block and nothing changes.
@@ -52,7 +56,7 @@ Dry run is the default: the plan goes to the **Poser UDIM Report** text block an
 ## Order of operations (apply)
 
 plan → error checks → export files → load tiled images → **write UV map** → set it active/render →
-rewire image nodes and UV Map nodes → report.
+rewire image nodes and UV reads → report.
 
 Everything that can fail runs before the mesh or any material changes. On a failure the operator
 removes the tiled images it already loaded, writes the report with an `ABORTED …` line, and cancels: the
@@ -79,10 +83,16 @@ them under `Written:`.
 | Source UVs outside 0–1 otherwise (eps 1e-4) | Error unless **Ignore Out-of-Bounds UVs** |
 | Material shared with another mesh object | Warning (rewiring would break the other object) |
 | `material_index` ≥ slot count | Clamped to the last slot, matching Blender's render behavior |
-| Image textures inside node groups | Not converted; warning |
+| Image textures inside node groups | Converted like top-level ones; the walk enters groups at any depth and leaves through Group Input / Group Output, and the report names nodes as `<group> / <node>` |
+| Image or branch that doesn't reach the active Material Output (second output, unused group output, unconnected node) | Ignored: not grouped, exported or rewired |
+| Node group rewired here is also used by a material outside this conversion (e.g. the tongue on its own object sharing the head group) | Error with **Export Textures** on: rewiring the group would break the other material, whose UVs aren't shifted; make the group single-user there first |
+| One image node in a shared group feeds different channels in different materials | Error with **Export Textures** on: the node can only point at one tiled image |
+| Material renders through a Ucupaint layer stack (root tree with Ucupaint's `yp.is_ypaint_node`, read through RNA or, with Ucupaint off, the tree's system properties) | Error for the whole run, listing the materials (see Decisions) |
+| Two images in one channel of a material (layered shader) | Second one exported as `<channel>_2`, etc.; warning, once per group node |
+| One channel's tiles come from images in different colorspaces | Warning: the tiled image uses the first image's colorspace for every tile |
 | Mapping node with a non-identity transform feeding a converted image | Warning: the tile offset is transformed too |
-| UV Map node naming the source map | Repointed to the UDIM map; listed in the report |
-| UV Map node naming some other map | Left as is; warning |
+| UV read (UV Map node, or Attribute node naming a UV map) feeding a converted image | Repointed to the UDIM map whatever it named (source map, a copy such as `UVMap_Body`, or empty); listed in the report with its old value |
+| Attribute node feeding a converted image that names something other than a UV map on this mesh | Left as is; warning |
 | Colorspace missing from the OCIO config | Warning; image left on the default |
 | Output file already exists | Overwritten; marked `(overwrote)` in the report |
 | Stale tile on disk from an earlier conversion | Removed from the tiled image; warning to delete the file |
@@ -164,6 +174,31 @@ them under `Written:`.
   weights to follow the head, and head morphs won't move it (as with a parented prop). The join route
   hasn't been tried on a real figure and prop. A painter that handles several meshes (e.g. Substance
   Painter) works without joining, using the exported tiles.
+- **Images inside node groups are converted; Ucupaint layer stacks are refused** (owner, 2026-12-02).
+  v1 only read a material's top-level nodes and warned about groups, so a figure shaded through
+  hand-built groups (the owner's `Aiko3-Full-Rigged.blend`: `Aiko3_Body` shared by 12 materials,
+  `Aiko3_Head` by 7, `Aiko3_Eyes` by 9) came out with every slot "no textures; UVs only" on a tile of
+  its own. Images are now found by walking upstream from the active output, which also settles two cases
+  a plain scan of the tree got wrong: a group with several outputs (`Aiko3_Eyes`: Cornea / Eyes /
+  Lacrimal, each eye material wiring one) and a material with a second, inactive Material Output.
+  A group is one datablock for all its users, so rewiring it is refused when a material outside the
+  conversion uses it (the tongue, on its own object, shared `Aiko3_Head`). Ucupaint was ruled out for
+  rewiring: it stores its layers as `yp` properties on its root tree and rebuilds the nodes from them
+  (`check_uv_nodes`, `reconnect_layer_nodes` in Ucupaint 3.0), so changes made inside it would be
+  fighting another add-on's state, and Ucupaint already has its own UDIM tools. Skipping those
+  materials instead would leave their faces on top of another tile, so the whole run is refused.
+  Detection reads the `yp` data, not tree names: on that file the trees named `Ucupaint …` are live
+  stacks, but a tree's name proves nothing either way. With Ucupaint disabled the data is still there
+  through `bl_system_properties_get()`; `tree.get('yp')` misses it on trees saved by 5.x.
+- **Every UV read feeding a converted image is repointed to the UDIM map** (owner, 2026-12-02). v1
+  repointed only UV Map nodes naming the source map and warned about any other, but the image is tiled
+  either way, so a read left on another map sampled the overlapping 0–1 layout against tiled textures.
+  The case was hand-split copies of the source map read through Attribute nodes (`UVMap_Body`,
+  `UVMap_Head`, each identical to `DiffuseUV` on its own materials' faces). The converter already
+  assumes every image in a converted material follows the source layout, so moving every read is
+  consistent with that. Considered and not chosen: refusing until the user rewires by hand, and
+  repointing only maps that match the source on the material's faces (it would have refused SkinHand,
+  where 224 loops of `UVMap_Body` sit at (0,0)).
 - **`scripts/build_standalone.py` isn't coming back.** The standalone Text Editor script made during
   prototyping names it as its generator, but it was never in this repository (no branch, PR or commit
   mentions it); it came from the out-of-repo prototyping session. For local testing, the symlinked
@@ -204,6 +239,26 @@ them under `Written:`.
   eyebrows, eye surface, tearline), detected as an existing UDIM layout (head group on 1001, torso 1002, limbs 1003, eyes 1004, lashes' transparency map 1005) and
   refused, both as a dry run and
   as an apply with **Ignore Out-of-Bounds UVs** on. No files written; UV maps, vertices and shape keys unchanged.
+
+- Owner's `Aiko3-Full-Rigged.blend` (hand-built node groups, three UV maps, Ucupaint), headless on 5.3.0
+  (2026-12-02), source map `DiffuseUV`:
+  - As saved: refused, listing the 7 Ucupaint-active materials and `Aiko3_Head` being shared with
+    `Figure_Tongue`; the same with Ucupaint 3.0.2 enabled and with it disabled. Before this change the
+    same file gave 19 one-material tiles and "no material slot has an image texture".
+  - Prepared in memory, never saved (hand-built outputs made active, Nipples given `Aiko3_Body`, the
+    tongue given its own copy of `Aiko3_Head`), then applied: 19 slots → 2 tiles (head 1001, body
+    1002), 10 image nodes rewired inside the two groups, 6 Attribute reads repointed from
+    `UVMap_Body`/`UVMap_Head` to `UDIM`; the tongue's copy and `Aiko3_Eyes` untouched; every shift a
+    whole tile. Cycles before vs after (512², 16 samples, fixed seed, whole figure): mean difference
+    0, 5 pixels over two 8-bit steps (max 6), all at the fingertips. That fits the 224 `(0,0)` loops of
+    `UVMap_Body` on SkinHand now sampling the real layout.
+  - `GEO-A3_Eyes` (all 9 materials on the 3-output `Aiko3_Eyes` group), dry run: each material keyed by
+    the output it wires (corneas by `A3_Cornea` alpha on one tile, eye surfaces by `A3_Eyes`, lacrimal
+    by `A3_Lacrimal`).
+  - Synthetic: UV Map node outside a group feeding an image inside it, the image leaving through Group
+    Output to Base Color. Classified `base_color`, UV read found back out through Group Input; applied,
+    the node reads `UDIM` and the image inside the group is the tiled set.
+  - `Aiko3_Textured.fbx` dry-run report byte-identical to before the change; apply still rewires 62 nodes.
 
 ## Open questions
 
