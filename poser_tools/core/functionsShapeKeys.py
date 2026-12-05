@@ -289,7 +289,8 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
     Returns a summary dict:
         consolidated      – FBM names that absorbed one or more children
         working_kept      – childless non-empty keys left untouched
-        empty_skipped     – childless empty keys that were muted
+        empty_removed     – keys deleted because they and all their children
+                            match the basis (see the comment where it's filled)
         promoted          – orphan children promoted to standalone parents
         renamed           – {old_name: new_name} for promoted-orphan prefix strips
         children_deleted  – child key names removed after merging
@@ -302,7 +303,7 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
     result = {
         "consolidated": [],
         "working_kept": [],
-        "empty_skipped": [],
+        "empty_removed": [],
         "promoted": [],
         "renamed": {},
         "children_deleted": [],
@@ -360,16 +361,32 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
 
         log.append("Converting shape keys...")
         shapekeys_processed = []
+        empty_log = []
 
         for morph in fbm_shapekeys:
             has_children = len(fbm_shapekeys[morph]['children']) > 0
             fbm_empty = is_shapekey_empty(morph, shapekeys, basis_co)
 
-            if not has_children and fbm_empty:
-                log.append(f'  {morph}: empty and childless — muted')
-                result["empty_skipped"].append(morph)
-                shapekeys[morph].mute = True
-            elif not has_children and not fbm_empty:
+            # A dial with no geometry anywhere in its group can't do anything
+            # in Blender, so it's deleted (like JCMs). Poser's FBX export writes a
+            # visible dial with no deltas of its own as an empty one-vertex stub
+            # and skips `hidden 1` morph channels entirely, so these are: dials
+            # whose shape lives in hidden per-body-part morphs (most DAZ
+            # Millennium 4 full-body and head morphs), and control dials that
+            # drive bones (LaFemme's Grasp/Spread, Hiro 3's ScaleHand). The shape
+            # behind the first kind isn't in the file at all; the report says so.
+            group_empty = fbm_empty and all(
+                np.array_equal(all_child_coords[ch], basis_co)
+                for ch in fbm_shapekeys[morph]['children']
+            )
+
+            if group_empty:
+                child_names = list(fbm_shapekeys[morph]['children'])
+                result["empty_removed"].append(morph)
+                empty_log.append(f"  {morph} (+{len(child_names)} child)" if child_names else f"  {morph}")
+                for name in (morph, *child_names):
+                    remove_shapekey(obj, shapekeys[name])
+            elif not has_children:
                 log.append(f'  {morph}: working shape key — kept as-is')
                 result["working_kept"].append(morph)
                 shapekeys_processed.append(morph)
@@ -415,6 +432,15 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
                 result["renamed"][morph] = new_name
                 shapekeys[morph].name = new_name
 
+        if result["empty_removed"]:
+            log.append(
+                f"Removed {len(result['empty_removed'])} empty morph(s): no geometry in the FBX. "
+                "Poser doesn't export morphs marked hidden, so a dial that only drives hidden "
+                "per-body-part morphs (most DAZ Millennium 4 full-body and head morphs) arrives "
+                "empty, as does a dial that drives bones rather than a shape:"
+            )
+            log.extend(empty_log)
+
     finally:
         wm.progress_end()
 
@@ -446,7 +472,7 @@ def format_consolidation_summary(report):
     summary = (
         f"Consolidated {len(report['consolidated'])} morph(s), "
         f"kept {len(report['working_kept'])} working, "
-        f"skipped {len(report['empty_skipped'])} empty"
+        f"removed {len(report['empty_removed'])} empty"
     )
     if report['promoted']:
         summary += f", promoted {len(report['promoted'])} orphan(s)"
