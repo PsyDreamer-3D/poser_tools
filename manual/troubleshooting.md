@@ -33,6 +33,15 @@ becomes its rest pose. Export again from the figure's default pose, or untick **
 Rest** to get its zero pose. The zero pose gives Victoria 4 and Michael 4 pointed feet, and Aiko 4
 and Hiro 4 smaller eyes.
 
+### The figure looks right in Poser, but its shape is off in Blender
+With **Use Poser Pose as Rest** on, the bones land where Poser has them, but the skin around bent
+joints is worked out from the FBX's skin weights, which only approximate how Poser bends a figure.
+On Hiro 4 that pinches the groin, twists the ankles and leaves the upper teeth behind the lips.
+Export an OBJ beside the FBX to get Poser's exact shape; see
+[Match Poser's shape exactly]({% link import.md %}#match-posers-shape-exactly-export-an-obj-too).
+If the whole figure is in a pose it shouldn't have, that's the export pose instead; see the entry
+above.
+
 ### "Poser pose not applied"
 The importer couldn't apply Poser's pose, so the figure came in at its zero pose. The **Poser Import
 Report** text block has the details; please [report it](#reporting-a-problem) with that text.

@@ -37,7 +37,16 @@ the main one.
 **Use Poser Pose as Rest** has to work out the posed shape from the FBX's skin weights, and those
 are only an approximation of how Poser bends a figure. Most of the figure comes out exact, but
 around bent joints it can be off: on Hiro 4 the groin pinches and the ankles twist by up to 2 cm,
-and the upper teeth and gums don't follow the jaw forward. Poser can tell you the real shape:
+and the upper teeth and gums don't follow the jaw forward.
+
+**When you need it:** when the figure's shape in Blender doesn't match Poser around bent joints. The
+bones are in the right place; it's the skin around them that's off. Daz3D's Millennium 4 figures
+(Victoria 4, Michael 4, Aiko 4, Hiro 4) are the main case, since their default pose bends the feet
+and moves the eyes and jaw. So far only Hiro 4 has been measured. A figure whose default pose bends a
+joint slightly, like LaFemme's knees, may benefit too. A figure Poser exports in its zero pose
+doesn't need one: the import says so and leaves the OBJ unused.
+
+Poser can tell you the real shape:
 
 1. Right after exporting the FBX, without changing anything in the scene, export the same figure
    with **File → Export → Wavefront OBJ**. Save it in the FBX's folder under the FBX's name:
