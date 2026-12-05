@@ -6,6 +6,8 @@ from collections import defaultdict
 import bpy
 import numpy as np
 
+from .morph_names import has_millennium4_names, is_jsm_name, slice_target
+
 # Bump when the shape of the poser_shapekey_merges record on obj.data changes.
 _MERGE_RECORD_VERSION = 1
 
@@ -183,11 +185,16 @@ def get_parent_name(sh_name, _is_daz=False):
 
 
 def detect_legacy_daz(shapekeys):
-    """Sniff the raw (pre-consolidation) shape-key names for the M3/M4-era
+    """Sniff the raw (pre-consolidation) shape-key names for the Millennium 3-era
     Daz 'p'/'PBM' naming convention, instead of requiring the user to know
     which figure an FBX came from -- the FBX carries no figure identity, but
     the morph names themselves are a reliable enough signal.
+
+    Millennium 4 names veto it: their PBM morphs are whole morphs, not children
+    (see core/morph_names.py).
     """
+    if has_millennium4_names(sh.name for sh in shapekeys):
+        return False
     matches = sum(
         1 for sh in shapekeys
         if sh.name != "Basis" and (_P_PREFIX_RE.match(sh.name) or _PBM_RE.match(sh.name))
@@ -209,7 +216,8 @@ def resolve_legacy_daz(mode, shapekeys, log=None):
 
     is_daz = detect_legacy_daz(shapekeys)
     if log is not None:
-        log.append(f"Legacy Daz3D naming: auto-detected {'yes' if is_daz else 'no'}.")
+        reason = " (Millennium 4 morph names)" if has_millennium4_names(sh.name for sh in shapekeys) else ""
+        log.append(f"Legacy Daz3D naming: auto-detected {'yes' if is_daz else 'no'}{reason}.")
     return is_daz
 
 
@@ -280,6 +288,98 @@ def accumulate_fbm_shapekey(master_shapekeys, morph, shapekeys, basis_co, child_
     return overlap
 
 
+def bake_and_remove_jsm_shapekeys(obj, shapekeys, log):
+    """Fold every JSM key's current value into the Basis, then delete all JSM keys.
+
+    JSMs are Millennium 4's joint-driven correctives. Like JCMs, nothing in Blender
+    drives them, but Poser exports them at the value the displayed pose gives them:
+    on Hiro 4, 22 are non-zero (feet 0.44, thighs 0.02-0.06), moving 130 verts by
+    up to 2.9 mm. Deleting them outright would lose that, so their mix is added to
+    the Basis and to every other key (keys store absolute positions; adding it to
+    all of them keeps each key's own delta) and to the mesh vertices. With that
+    folded in the figure still matches Poser's no-morphs export.
+
+    Returns ({baked name: value}, [removed names]).
+    """
+    jsm_names = [sh.name for sh in shapekeys if is_jsm_name(sh.name)]
+    if not jsm_names:
+        return {}, []
+
+    n = len(obj.data.vertices) * 3
+    delta = np.zeros(n, dtype=np.float64)
+    baked = {}
+    key_co = np.empty(n, dtype=np.float32)
+    rel_co = np.empty(n, dtype=np.float32)
+    for name in jsm_names:
+        sh = shapekeys[name]
+        value = 0.0 if sh.mute else sh.value
+        if value == 0.0:
+            continue
+        sh.data.foreach_get("co", key_co)
+        sh.relative_key.data.foreach_get("co", rel_co)
+        delta += value * (key_co.astype(np.float64) - rel_co)
+        baked[name] = value
+
+    if baked:
+        for sh in shapekeys:
+            if is_jsm_name(sh.name):
+                continue
+            sh.data.foreach_get("co", key_co)
+            sh.data.foreach_set("co", (key_co + delta).astype(np.float32))
+        obj.data.vertices.foreach_get("co", key_co)
+        obj.data.vertices.foreach_set("co", (key_co + delta).astype(np.float32))
+        obj.data.update()
+        log.append(f"Baked {len(baked)} JSM morph(s) into the Basis at their Poser values:")
+        for name, value in baked.items():
+            log.append(f"  {name} = {value:g}")
+
+    log.append(f"Removed {len(jsm_names)} JSM morph(s).")
+    for name in jsm_names:
+        obj.shape_key_remove(shapekeys[name])
+    return baked, jsm_names
+
+
+def merge_millennium4_slices(obj, shapekeys, basis_co, log):
+    """Merge each PHM/FHM slice key into the visible head key it belongs to.
+
+    After the parent/child pass, a Millennium 4 head morph is still two keys: the
+    visible head part under its label ("MouthLaugh") and the hidden parts under the
+    internal name ("PHMH4MouthLaugh"); see core/morph_names.py. They move disjoint
+    vertices, so the slice's displacement is added to the head key and the slice key
+    deleted. The head key keeps its own value.
+
+    Returns ({slice name: head key name}, {head key name: overlap}).
+    """
+    names = {sh.name for sh in shapekeys}
+    merged, overlaps = {}, {}
+    n = len(basis_co)
+    for name in sorted(names):
+        target = slice_target(name, names)
+        # `names` is a snapshot; a key merged away earlier in this loop is gone from
+        # `shapekeys`, so check there too.
+        if target is None or target in merged or target not in shapekeys:
+            continue
+        slice_key, target_key = shapekeys[name], shapekeys[target]
+        slice_co = np.empty(n, dtype=np.float32)
+        target_co = np.empty(n, dtype=np.float32)
+        slice_key.data.foreach_get("co", slice_co)
+        target_key.data.foreach_get("co", target_co)
+
+        overlap = _detect_child_overlap({target: target_co, name: slice_co}, basis_co)
+        if overlap:
+            overlaps[target] = overlap
+            log.append(f'  WARNING: "{name}" and "{target}" both move {overlap["vert_count"]} vert(s); summed')
+        if abs(slice_key.value - target_key.value) > 1e-6:
+            log.append(f'  note: "{name}" was at {slice_key.value:g}, "{target}" at {target_key.value:g}; '
+                       f'kept {target_key.value:g}')
+
+        target_key.data.foreach_set("co", target_co + (slice_co - basis_co))
+        obj.shape_key_remove(slice_key)
+        merged[name] = target
+        log.append(f'  merged "{name}" into "{target}"')
+    return merged, overlaps
+
+
 def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
     """Merge Poser's split parent/child morphs into single shape keys.
 
@@ -295,6 +395,9 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
         renamed           – {old_name: new_name} for promoted-orphan prefix strips
         children_deleted  – child key names removed after merging
         jcm_removed       – JCM (joint-corrective) key names deleted from the mesh
+        jsm_baked         – {JSM name: value} folded into the Basis before deletion
+        jsm_removed       – JSM (Millennium 4 joint-corrective) key names deleted
+        slices_merged     – {PHM/FHM slice key: visible head key it was merged into}
         overlaps          – {fbm: {vert_count, pairs}} where >1 child moved a vertex
         merge_record      – the dict also serialised to obj.data['poser_shapekey_merges']
         log               – full itemized text, one entry per line, for _write_report()
@@ -308,6 +411,9 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
         "renamed": {},
         "children_deleted": [],
         "jcm_removed": [],
+        "jsm_baked": {},
+        "jsm_removed": [],
+        "slices_merged": {},
         "overlaps": {},
         "merge_record": {},
         "log": log,
@@ -327,6 +433,8 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
             log.append(f"  {name}")
         for name in jcm_names:
             obj.shape_key_remove(shapekeys[name])
+
+    result["jsm_baked"], result["jsm_removed"] = bake_and_remove_jsm_shapekeys(obj, shapekeys, log)
 
     fbm_shapekeys = build_fbm_shapekey_list(shapekeys, _is_daz, log)
     result["promoted"] = [m for m, d in fbm_shapekeys.items() if d.get("is_promoted_orphan")]
@@ -432,6 +540,10 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
                 result["renamed"][morph] = new_name
                 shapekeys[morph].name = new_name
 
+        merged, slice_overlaps = merge_millennium4_slices(obj, shapekeys, basis_co, log)
+        result["slices_merged"] = merged
+        result["overlaps"].update(slice_overlaps)
+
         if result["empty_removed"]:
             log.append(
                 f"Removed {len(result['empty_removed'])} empty morph(s): no geometry in the FBX. "
@@ -455,6 +567,13 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
             "children": list(fbm_shapekeys[morph]["children"]),
             "promoted_orphan": bool(fbm_shapekeys[morph].get("is_promoted_orphan")),
         }
+    original_name = {new: old for old, new in result["renamed"].items()}
+    for slice_name, target in result["slices_merged"].items():
+        entry = merges.setdefault(target, {"children": [], "promoted_orphan": False})
+        slice_morph = original_name.get(slice_name, slice_name)
+        entry["children"].append(slice_name)
+        if slice_morph in fbm_shapekeys:
+            entry["children"].extend(fbm_shapekeys[slice_morph]["children"])
     merge_record = {
         "version": _MERGE_RECORD_VERSION,
         "merges": merges,
@@ -478,4 +597,8 @@ def format_consolidation_summary(report):
         summary += f", promoted {len(report['promoted'])} orphan(s)"
     if report['jcm_removed']:
         summary += f", removed {len(report['jcm_removed'])} JCM"
+    if report['jsm_removed']:
+        summary += f", removed {len(report['jsm_removed'])} JSM ({len(report['jsm_baked'])} baked into Basis)"
+    if report['slices_merged']:
+        summary += f", merged {len(report['slices_merged'])} head-morph slice(s)"
     return summary
