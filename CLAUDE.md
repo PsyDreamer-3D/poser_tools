@@ -106,6 +106,23 @@ Standard scaffold layout. Four things worth knowing:
   imports unbaked with a warning and a **Poser Import Report** text block, while a failure mid-write
   cancels the import. If Import Animation is ever fixed, its frame-0 keys would apply the pose a
   second time on top of the baked rest, so the curves would need re-basing.
+- **Poser's posed OBJ, when given, replaces the skinned rest mesh** (owner, 2026-12-05; scene
+  property `posed_obj_path`, sidebar Import panel). The bake's bones are right (toes, eyes, head under
+  0.4 mm against Poser's OBJ on Hiro 4), but Poser's FBX weights are a coarse stand-in for its joint
+  zones: skinning put the groin 22 mm off, the ankles 21 mm (foot vertices weighted to the shin), and
+  upper-jaw vertices weighted fully to `Head` missed the jaw's 11.7 mm move. Poser's OBJ export is
+  the posed mesh in FBX vertex order minus the FBX's loose seam vertices (Hiro 4: 67,619 of 69,759),
+  so `plan_pose_bake()` maps it onto the face vertices, ×262.128 (Poser units → FBX cm), and
+  subtracts each dialed shape key's skinned delta × value, since the OBJ has the morphs applied and
+  the keys would apply them again. Result on Hiro 4: 0.001 mm from Poser after consolidation and the
+  JSM bake. Guard: a median ≤ 0.05 mm and ≥ 80 % of vertices within 1 mm of the skinned estimate, or
+  the OBJ is ignored with a warning (`Hiro4_Realistic.obj` against the default FBX: 11.4 mm median,
+  refused). A small pose change between the two exports passes; the **Poser Import Report** lists the
+  difference per bone so it shows. One mesh only (the one whose face-vertex count matches): conforming
+  items keep the estimate. Shape-key deltas and normals stay skinned. Ruled out: rebuilding Poser's
+  joint-zone deformation from the CR2's joint parameters (same reasoning as weight-mapped rigging,
+  below), and moving only the jaw rigidly (fixes the teeth, not the legs). Blender-side posing still
+  uses the FBX weights.
 - **A few importer steps stay on `bpy.ops`** — `object.mode_set` (edit-bone access has no data-API
   equivalent), `armature.separate` (no way to split an armature via `bpy.data`), and one
   `object.transform_apply` on the fresh multi-object import selection. Each is commented in place.
@@ -279,7 +296,11 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `Hiro4`, `Stylized1` kept, `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
    morph names)` in the report, no right-eye distortion from the eyebrow slice, and with **Use Poser
    Pose as Rest** off the mesh matches the figure's no-morphs export (0.149 mm on
-   `H4_Morphs_Unhidden_H4Only-v2.fbx`). The same import with **Figure CR2** cleared: a warning that the
+   `H4_Morphs_Unhidden_H4Only-v2.fbx`). With **Poser Pose OBJ** set to the matching OBJ
+   (`Hiro4.obj` for `Hiro4_2026-12-05@1249.fbx`): an Info line that the rest shape came from the
+   OBJ, no groin pinch, upper teeth inside the lips, and a per-bone list in the **Poser Import
+   Report**; `Hiro4_Realistic.obj` instead gives a warning and the skinned shape. The same import
+   with **Figure CR2** cleared: a warning that the
    figure needs its CR2, `Realistic`/`Hiro4` and the pieces left as they are, and the panel says so;
    set the panel's **Figure CR2** and press **Consolidate Shape Keys** to get the keys above.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already

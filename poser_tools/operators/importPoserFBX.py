@@ -107,6 +107,12 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         header.label(text="Armature")
         if body:
             body.prop(self, "use_poser_pose")
+            # Set in the sidebar, like the CR2: this dialog can't host a file field.
+            obj_path = context.scene.poser_shapekeys_addon.posed_obj_path
+            sub = body.column()
+            sub.enabled = self.use_poser_pose
+            sub.label(text=f"Pose OBJ: {bpy.path.basename(obj_path)}" if obj_path
+                      else "Pose OBJ: none (skin-weight estimate)", icon='FILE' if obj_path else 'INFO')
             body.prop(self, "ignore_leaf_bones")
             body.prop(self, "force_connect_children")
             body.prop(self, "automatic_bone_orientation")
@@ -131,7 +137,32 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             else:
                 sub.label(text="None: set it in the Poser tab", icon='INFO')
 
+    def _report_posed_obj(self, context, posed_obj):
+        """Status line plus a Poser Import Report listing how far Poser's OBJ was from the estimate."""
+        from ..core.utils import _write_report
+        status = posed_obj["status"]
+        if status == "used":
+            msg = (f"Rest shape taken from Poser's OBJ: {posed_obj['over_1mm']} vertices moved more than "
+                   f"1 mm from the skin-weight estimate, up to {posed_obj['max_mm']:.1f} mm")
+            self.report({'INFO'}, msg)
+        elif status == "unused":
+            msg = f"Poser Pose OBJ not needed: {posed_obj['message']}"
+            self.report({'INFO'}, msg)
+        else:
+            msg = (f"Poser Pose OBJ not used, rest shape estimated from skin weights: "
+                   f"{posed_obj['message']}")
+            self.report({'WARNING'}, f"{msg} (see the 'Poser Import Report' text block)")
+        lines = [msg, ""]
+        if posed_obj.get("parts"):
+            # A small pose change between the OBJ and the FBX passes the match check;
+            # this list is where it would show (one body part far off, the rest near 0).
+            lines.append("Largest difference between the OBJ and the skin-weight estimate, by bone:")
+            lines += [f"  {name}: {mm:.2f} mm" for name, mm in posed_obj["parts"] if mm >= 0.1]
+        _write_report(context, "Poser Import Report", lines)
+
     def _report_pose_bake(self, context, pose_bake):
+        if pose_bake.error is None and pose_bake.posed_obj is not None:
+            self._report_posed_obj(context, pose_bake.posed_obj)
         if pose_bake.error is not None:
             from ..core.utils import _write_report
             _write_report(context, "Poser Import Report", [
@@ -189,7 +220,9 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             wm.progress_update(0)
             # Bakes Poser's displayed pose into the parsed file before the importer
             # builds anything; see core/fbx_rest_pose.py for why it's needed.
-            with poser_pose_baked(self.use_poser_pose) as pose_bake:
+            obj_path = context.scene.poser_shapekeys_addon.posed_obj_path
+            with poser_pose_baked(self.use_poser_pose,
+                                  bpy.path.abspath(obj_path) if obj_path else "") as pose_bake:
                 result = import_fbx.load(
                     self, context,
                     filepath=self.filepath,

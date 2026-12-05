@@ -106,3 +106,59 @@ def test_curve_key_wins_and_missing_curves_fall_back_to_node_defaults():
 
 def test_non_limb_models_are_ignored():
     assert 20 not in rp.frame0_values(tree())
+
+
+# --- Poser's posed OBJ as the rest mesh ---
+
+def test_obj_reader_keeps_file_order_and_skips_other_lines(tmp_path):
+    obj = tmp_path / "fig.obj"
+    obj.write_text("# Poser\nmtllib fig.mtl\nv 1 2 3\nvt 0.5 0.5\nvn 0 1 0\ng hip\nv -1 0.5 2e-3\nf 1 2 1\n")
+    np.testing.assert_allclose(rp.read_obj_vertices(str(obj)), [[1, 2, 3], [-1, 0.5, 0.002]])
+
+
+def test_obj_reader_rejects_empty_and_malformed_files(tmp_path):
+    empty = tmp_path / "empty.obj"
+    empty.write_text("# nothing\n")
+    with pytest.raises(ValueError, match="no vertices"):
+        rp.read_obj_vertices(str(empty))
+    bad = tmp_path / "bad.obj"
+    bad.write_text("v 1 2\n")
+    with pytest.raises(ValueError, match="line 1"):
+        rp.read_obj_vertices(str(bad))
+
+
+def test_rest_from_posed_takes_each_dialed_morph_off_once():
+    posed = np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [2.0, 2.0, 2.0]])
+    shapes = [
+        ([1, 2], [[0.0, 1.0, 0.0], [0.0, 2.0, 0.0]], 1.0),
+        ([2], [[1.0, 0.0, 0.0]], 0.5),
+        ([0], [[9.0, 9.0, 9.0]], 0.0),          # undialed: no effect
+    ]
+    rest = rp.rest_from_posed(posed, shapes)
+    np.testing.assert_allclose(rest, [[0, 0, 0], [1, 0, 1], [1.5, 0, 2]])
+    np.testing.assert_allclose(posed[1], [1, 1, 1])   # input untouched
+
+
+def test_posed_obj_is_accepted_when_only_joint_zones_differ():
+    rng = np.random.default_rng(1)
+    predicted = rng.normal(size=(1000, 3)) * 50
+    candidate = predicted.copy()
+    candidate[:100] += [2.0, 0.0, 0.0]         # 10 % moved 2 cm, as at Hiro 4's groin
+    assert rp.posed_obj_mismatch(candidate, predicted) is None
+
+
+def test_posed_obj_is_refused_for_another_scale_or_order():
+    rng = np.random.default_rng(2)
+    predicted = rng.normal(size=(1000, 3)) * 50
+    assert "export scale" in rp.posed_obj_mismatch(predicted * 1.01, predicted)
+    assert rp.posed_obj_mismatch(predicted[::-1], predicted) is not None
+
+
+def test_dominant_cluster_picks_the_heaviest_bone():
+    clusters = [([0, 1], [0.7, 0.2], None), ([1, 2], [0.8, 0.1], None)]
+    np.testing.assert_array_equal(rp.dominant_cluster(4, clusters), [0, 1, 1, -1])
+
+
+def test_face_vertices_decodes_polygon_ends_and_skips_loose_vertices():
+    # Two triangles over vertices 0, 1, 3, 4; vertex 2 is loose. Ends are -(i + 1).
+    np.testing.assert_array_equal(rp.face_vertices([0, 1, -4, 1, 3, -5]), [0, 1, 3, 4])

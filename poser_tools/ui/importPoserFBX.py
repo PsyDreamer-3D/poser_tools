@@ -19,11 +19,13 @@ class ImportPoserFBX_Panel(bpy.types.Panel):
             layout.label(text="FBX Importer unavailable", icon="ERROR")
             return
 
-        # The import reads the CR2 from here: the import dialog can't host a file field
-        # (see operators/importPoserFBX.py). The Shape Key Consolidation panel draws the same
-        # property for re-runs.
+        # The import reads the CR2 and the pose OBJ from here: the import dialog can't host a
+        # file field (see operators/importPoserFBX.py). The Shape Key Consolidation panel draws
+        # the CR2 property too, for re-runs.
         layout.label(text="Figure CR2 (Millennium 4):")
         layout.prop(context.scene.poser_shapekeys_addon, "cr2_path", text="")
+        layout.label(text="Poser Pose OBJ (optional):")
+        layout.prop(context.scene.poser_shapekeys_addon, "posed_obj_path", text="")
 
         op_row = layout.row(align=True)
         op_row.scale_y = 1.5

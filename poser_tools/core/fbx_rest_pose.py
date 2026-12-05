@@ -77,6 +77,96 @@ def apply_normal(matrices, normals):
     return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
 
 
+# --- Poser's posed OBJ as the rest mesh ----------------------------------------
+#
+# Skinning with the FBX's weights is only an estimate of Poser's pose: Poser
+# deforms with joint zones the FBX export reduces to coarse weights (Hiro 4's
+# groin and ankle come out up to 22 mm off, and upper-jaw vertices weighted
+# fully to the head miss the jaw's 11.7 mm move). Poser's own OBJ export is the
+# posed mesh, in the same vertex order as its FBX, so when the user supplies one
+# it replaces the skinned vertices. Measured against Hiro4.obj, 2026-12-05.
+
+# 1 Poser native unit = 8.6 ft = 262.128 cm, the FBX's unit.
+POSER_UNIT_CM = 262.128
+# The OBJ must agree with the skinned estimate almost everywhere: skinning is
+# exact away from joints (toes, eyes, head: under 0.4 mm on Hiro 4), so a wrong
+# figure, vertex order or export scale fails both tests. Hiro 4 passes with a
+# median of 0.003 cm and 91 % of vertices within 0.1 cm. Units are FBX cm.
+_OBJ_MEDIAN_MAX = 0.005
+_OBJ_NEAR = 0.1
+_OBJ_NEAR_SHARE_MIN = 0.8
+
+
+def read_obj_vertices(path):
+    """The ``v`` positions of a Wavefront OBJ, in file order, as an (N, 3) array.
+
+    Raises OSError if the file can't be read and ValueError if it has no
+    vertices or a malformed ``v`` line.
+    """
+    coords = []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line_no, line in enumerate(fh, 1):
+            if not line.startswith("v "):
+                continue
+            parts = line.split()
+            try:
+                coords.append((float(parts[1]), float(parts[2]), float(parts[3])))
+            except (IndexError, ValueError):
+                raise ValueError(f"line {line_no} isn't a vertex: {line.strip()[:60]!r}") from None
+    if not coords:
+        raise ValueError("no vertices in the file")
+    return np.array(coords, dtype=np.float64)
+
+
+def rest_from_posed(posed, shapes):
+    """The rest mesh that, with each shape key at its value, gives *posed*.
+
+    *shapes* yields ``(indexes, deltas, value)``. Poser's OBJ has every dialed
+    morph applied and the imported shape keys apply them again, so each one's
+    contribution comes off here.
+    """
+    rest = np.array(posed, dtype=np.float64)
+    for indexes, deltas, value in shapes:
+        if value:
+            np.add.at(rest, np.asarray(indexes, dtype=np.int64), -value * np.asarray(deltas, dtype=np.float64))
+    return rest
+
+
+def posed_obj_mismatch(candidate, predicted):
+    """None if the OBJ's positions line up with the skinned estimate, else why not."""
+    dist = np.linalg.norm(candidate - predicted, axis=1)
+    median = float(np.median(dist))
+    near = float(np.mean(dist <= _OBJ_NEAR))
+    if median <= _OBJ_MEDIAN_MAX and near >= _OBJ_NEAR_SHARE_MIN:
+        return None
+    return (f"it doesn't line up with this FBX (median vertex {median * 10:.2f} mm off, "
+            f"{near:.0%} within 1 mm): a different figure, pose or export scale")
+
+
+def face_vertices(polygon_vertex_index):
+    """Sorted indexes of the vertices some face uses, from an FBX PolygonVertexIndex array.
+
+    Poser's FBX also carries loose seam vertices (Hiro 4: 2,140 of 69,759) that
+    its OBJ export leaves out; the OBJ lists the face vertices, in FBX order.
+    """
+    pvi = np.asarray(polygon_vertex_index, dtype=np.int64)
+    # A polygon's last index is stored as -(index + 1).
+    return np.unique(np.where(pvi < 0, -pvi - 1, pvi))
+
+
+def dominant_cluster(n_verts, clusters):
+    """Per vertex, the index into *clusters* with the largest weight; -1 if none."""
+    best = np.full(n_verts, -1, dtype=np.int64)
+    best_w = np.zeros(n_verts)
+    for i, (indexes, weights, _matrix) in enumerate(clusters):
+        indexes = np.asarray(indexes, dtype=np.int64)
+        weights = np.asarray(weights, dtype=np.float64)
+        better = weights > best_w[indexes]
+        best[indexes[better]] = i
+        best_w[indexes[better]] = weights[better]
+    return best
+
+
 # --- FBX tree access ----------------------------------------------------------
 
 def _first(elem, elem_id):
@@ -161,8 +251,14 @@ class PoseBakePlan:
     summary: dict = field(default_factory=dict)
 
 
-def plan_pose_bake(root):
-    """Compute the bake for a parsed Poser FBX. Raises on anything unexpected; the tree is untouched."""
+def plan_pose_bake(root, posed_obj=None):
+    """Compute the bake for a parsed Poser FBX. Raises on anything unexpected; the tree is untouched.
+
+    *posed_obj*, Poser's OBJ export of the same pose (``read_obj_vertices()``,
+    Poser units), replaces the skinned vertices of the first mesh whose vertex
+    count, or count of face vertices, it matches, if it lines up with the
+    estimate; the outcome is in ``summary["posed_obj"]``.
+    """
     import math
     from mathutils import Euler, Matrix
     from ..vendor.io_scene_fbx import import_fbx
@@ -220,10 +316,13 @@ def plan_pose_bake(root):
 
     plan = PoseBakePlan(summary={
         "bones_moved": sorted(moved), "bones_scaled": sorted(scaled),
-        "meshes": 0, "shape_keys": 0, "skipped": [],
+        "meshes": 0, "shape_keys": 0, "skipped": [], "posed_obj": None,
     })
     if not moved:
         # Nothing to bake. Leaving the tree alone also keeps binds exactly as exported.
+        if posed_obj is not None:
+            plan.summary["posed_obj"] = {"status": "unused", "parts": [],
+                                         "message": "the figure is in its zero pose, so the FBX's mesh is already exact"}
         return plan
 
     # Poser's own binds are pure translations, and the importer orients leaf
@@ -255,6 +354,7 @@ def plan_pose_bake(root):
         for prop, values in new_values.items():
             plan.lcl_writes.append((by_id[mid], prop, values))
 
+    mesh_counts = []    # vertex counts of the skinned meshes, for the posed-OBJ report
     for geom_id, geom in by_id.items():
         if geom.id != b"Geometry" or geom.props[2] != b"Mesh":
             continue
@@ -264,8 +364,10 @@ def plan_pose_bake(root):
             continue
         vertices_elem = _first(geom, b"Vertices")
         vertices = np.asarray(vertices_elem.props[0], dtype=np.float64).reshape(-1, 3)
+        mesh_counts.append(len(vertices))
 
         clusters = []
+        cluster_bones = []      # bone uuid per entry of clusters, for the posed-OBJ report
         for skin_id in skins:
             for cluster_id in graph.children.get(skin_id, ()):
                 cluster = by_id[cluster_id]
@@ -284,6 +386,7 @@ def plan_pose_bake(root):
                 indexes, weights = _first(cluster, b"Indexes"), _first(cluster, b"Weights")
                 if indexes is not None and weights is not None:
                     clusters.append((indexes.props[0], weights.props[0], deform_mesh))
+                    cluster_bones.append(bone_id)
                 rebound = new_world[bone_id]
                 if link_elem is not None:
                     plan.array_writes.append((link_elem, matrix4_to_array(rebound)))
@@ -293,7 +396,7 @@ def plan_pose_bake(root):
                     plan.summary["skipped"].append(f"cluster '{_name(cluster)}' has no Transform")
 
         skin = blend_skin_matrices(len(vertices), clusters)
-        plan.array_writes.append((vertices_elem, apply_affine(skin, vertices).ravel()))
+        skinned = apply_affine(skin, vertices)
 
         for layer in geom.elems:
             if layer.id != b"LayerElementNormal":
@@ -311,10 +414,14 @@ def plan_pose_bake(root):
 
         # Shape keys: Geometry(Shape) -> BlendShapeChannel -> BlendShape -> this Geometry.
         # Shape Normals aren't touched: the importer never reads them.
+        dialed = []     # (indexes, posed deltas, value) for rest_from_posed()
         for blend_id in graph.children.get(geom_id, ()):
             if by_id[blend_id].id != b"Deformer" or by_id[blend_id].props[2] != b"BlendShape":
                 continue
             for channel_id in graph.children.get(blend_id, ()):
+                # Read as the importer reads it: a missing DeformPercent means fully on.
+                percent = _first(by_id[channel_id], b"DeformPercent")
+                value = float(percent.props[0]) / 100.0 if percent is not None else 1.0
                 for shape_id in graph.children.get(channel_id, ()):
                     shape = by_id[shape_id]
                     if shape.id != b"Geometry" or shape.props[2] != b"Shape":
@@ -324,8 +431,49 @@ def plan_pose_bake(root):
                         continue
                     idx = np.asarray(shape_indexes.props[0], dtype=np.int64)
                     deltas = np.asarray(shape_vertices.props[0], dtype=np.float64).reshape(-1, 3)
-                    plan.array_writes.append((shape_vertices, apply_linear(skin[idx], deltas).ravel()))
+                    posed_deltas = apply_linear(skin[idx], deltas)
+                    plan.array_writes.append((shape_vertices, posed_deltas.ravel()))
+                    dialed.append((idx, posed_deltas, value))
                     plan.summary["shape_keys"] += 1
+
+        new_vertices = skinned
+        obj_rows = None     # which of this mesh's vertices the OBJ's rows are
+        if posed_obj is not None and plan.summary["posed_obj"] is None:
+            if len(posed_obj) == len(vertices):
+                obj_rows = np.arange(len(vertices))
+            else:
+                pvi = _first(geom, b"PolygonVertexIndex")
+                used = face_vertices(pvi.props[0]) if pvi is not None else np.empty(0, dtype=np.int64)
+                if len(used) == len(posed_obj):
+                    obj_rows = used
+                mesh_counts[-1] = f"{len(vertices)} ({len(used)} in faces)"
+        if obj_rows is not None:
+            model_id = next((m for m, kids in graph.children.items()
+                             if geom_id in kids and by_id[m].id == b"Model"), None)
+            mesh_world = np.array(static[model_id]) if model_id is not None else np.eye(4)
+            world = np.asarray(posed_obj) * POSER_UNIT_CM
+            local = (world - mesh_world[:3, 3]) @ np.linalg.inv(mesh_world[:3, :3]).T
+            # Compare like with like: the OBJ has the dialed morphs applied.
+            predicted = rest_from_posed(skinned, ((i, -d, v) for i, d, v in dialed))
+            dist = np.linalg.norm(local - predicted[obj_rows], axis=1)
+            parts = {}
+            for c, d in zip(dominant_cluster(len(vertices), clusters)[obj_rows], dist):
+                name = _name(by_id[cluster_bones[c]]) if c >= 0 else "(unweighted)"
+                parts[name] = max(parts.get(name, 0.0), float(d))
+            report = {"mesh": _name(geom), "verts": len(obj_rows),
+                      "parts": sorted(((n, d * 10) for n, d in parts.items()), key=lambda x: -x[1])}
+            why = posed_obj_mismatch(local, predicted[obj_rows])
+            if why is None:
+                # Vertices the OBJ doesn't list (loose ones, deleted after import) keep the estimate.
+                posed_full = predicted.copy()
+                posed_full[obj_rows] = local
+                new_vertices = rest_from_posed(posed_full, dialed)
+                report.update(status="used", max_mm=float(dist.max()) * 10,
+                              over_1mm=int((dist > _OBJ_NEAR).sum()))
+            else:
+                report.update(status="refused", message=why)
+            plan.summary["posed_obj"] = report
+        plan.array_writes.append((vertices_elem, new_vertices.ravel()))
         plan.summary["meshes"] += 1
 
     objects = _first(root, b"Objects")
@@ -338,6 +486,11 @@ def plan_pose_bake(root):
             node, matrix = _first(pose_node, b"Node"), _first(pose_node, b"Matrix")
             if node is not None and matrix is not None and node.props[0] in limbs:
                 plan.array_writes.append((matrix, matrix4_to_array(new_world[node.props[0]])))
+    if posed_obj is not None and plan.summary["posed_obj"] is None:
+        plan.summary["posed_obj"] = {
+            "status": "refused", "parts": [],
+            "message": f"no skinned mesh has its {len(posed_obj)} vertices "
+                       f"(this FBX's: {', '.join(str(n) for n in mesh_counts) or 'none'})"}
     return plan
 
 
@@ -367,11 +520,18 @@ class PoseBakeResult:
     summary: dict = None
     error: Exception = None
     traceback: str = ""
+    # What happened to the posed OBJ, None if none was given; set even when it couldn't
+    # be read: {"status": "used"/"refused"/"unused", "message"/"max_mm"..., "parts": [...]}.
+    posed_obj: dict = None
 
 
 @contextlib.contextmanager
-def poser_pose_baked(enabled):
+def poser_pose_baked(enabled, posed_obj_path=""):
     """While active, every vendored ``parse_fbx.parse`` call bakes Poser's pose into the parsed tree.
+
+    *posed_obj_path* is an optional OBJ Poser exported in the same pose; see
+    plan_pose_bake(). One that can't be read is reported in ``result.posed_obj``
+    and the bake goes ahead with skinning alone.
 
     The vendored importer's load() parses the file itself, and editing the
     vendored copy to add a hook was ruled out (owner, 2026-12-04: it stays as
@@ -390,18 +550,27 @@ def poser_pose_baked(enabled):
         yield result
         return
 
+    posed_obj = None
+    if posed_obj_path:
+        try:
+            posed_obj = read_obj_vertices(posed_obj_path)
+        except (OSError, ValueError) as exc:
+            result.posed_obj = {"status": "refused", "parts": [], "message": f"couldn't read it: {exc}"}
+
     from ..vendor.io_scene_fbx import parse_fbx
     original_parse = parse_fbx.parse
 
     def parse_and_bake(*args, **kwargs):
         root, version = original_parse(*args, **kwargs)
         try:
-            plan = plan_pose_bake(root)
+            plan = plan_pose_bake(root, posed_obj)
         except Exception as exc:
             result.error = exc
             result.traceback = traceback.format_exc()
             return root, version
         result.summary = apply_pose_bake(plan)
+        if plan.summary.get("posed_obj") is not None:
+            result.posed_obj = plan.summary["posed_obj"]
         return root, version
 
     parse_fbx.parse = parse_and_bake

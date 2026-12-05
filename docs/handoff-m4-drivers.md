@@ -126,7 +126,8 @@ this repo's GPL-3.0-or-later; credit if code is borrowed), active as of April 20
   1,196 of `upperJaw`'s 4,869 verts trail by up to 11.8 mm (the teeth/gum stretch; Poser moves the
   actor rigidly, linear-blend skinning with the FBX weights only partly moves verts weighted toward
   `head`), and the thigh/foot/hip are off by up to 22/21/15 mm (the groin pinch). Not a driver
-  problem, but drivers on the jaw would inherit it. On hold (owner, 2026-12-05).
+  problem. Fixed for the rest pose by the optional posed OBJ (`CLAUDE.md`, "Poser's posed OBJ");
+  a jaw driver on top would still move those head-weighted gum vertices only partly.
 - **The runtime has to be on disk.** No CR2 chain, no links. The FBX path keeps working without it.
 - **Euler order.** Each actor lists its rotation channels in order (`rThigh`: yrot, zrot, xrot).
   That's presumably the Euler order the driver variable needs. Unverified.

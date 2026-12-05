@@ -32,6 +32,28 @@ than the current one. After loading the file it fixes the things Poser exports g
 The main armature is named `Armature`. Conforming figures' armatures are hidden; their meshes follow
 the main one.
 
+## Match Poser's shape exactly: export an OBJ too
+
+**Use Poser Pose as Rest** has to work out the posed shape from the FBX's skin weights, and those
+are only an approximation of how Poser bends a figure. Most of the figure comes out exact, but
+around bent joints it can be off: on Hiro 4 the groin pinches and the ankles twist by up to 2 cm,
+and the upper teeth and gums don't follow the jaw forward. Poser can tell you the real shape:
+
+1. Right after exporting the FBX, without changing anything in the scene, export the same figure
+   with **File → Export → Wavefront OBJ**.
+2. In Blender, set **Poser Pose OBJ** in the **Poser** tab's **Import** panel to that file, then
+   import the FBX. The import dialog shows the file under **Use Poser Pose as Rest**.
+
+The import then takes the figure's rest shape from the OBJ. The status bar says how much that
+changed, and the **Poser Import Report** text block lists the difference by bone. An OBJ that doesn't
+match the FBX (another figure, pose or export scale) is ignored with a warning, and the shape is
+worked out from the skin weights as before. A small pose change between the two exports can slip
+past that check, so export them back to back. Only the figure's own mesh uses the OBJ: hair and
+clothing still come from the skin weights.
+
+Posing the figure in Blender afterwards still uses the FBX's skin weights, so bending a joint far
+from Poser's default pose can show the same kind of pinching.
+
 ## Exporting Millennium 4 figures
 
 Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,
@@ -84,6 +106,7 @@ vertices.
 | Import Animation | Off | Imports animation in the FBX. Usually not wanted for a figure. |
 | Custom Normals | Off | Uses the FBX's normals instead of letting Blender compute them. |
 | Use Poser Pose as Rest | On | Imports the figure in the pose Poser shows: flat feet on Victoria 4 and Michael 4, stylized eyes on Aiko 4 and Hiro 4. Turn off for the figure's zero pose. |
+| Pose OBJ | None | Shows the Poser OBJ the import will take the rest shape from. Set it in the **Poser** tab's **Import** panel. See [Match Poser's shape exactly](#match-posers-shape-exactly-export-an-obj-too). |
 | Ignore Leaf Bones | Off | Skips the last bone of each chain. |
 | Force Connect Children | On | Connects child bones to their parent. |
 | Automatic Bone Orientation | On | Points each bone toward its child. |
