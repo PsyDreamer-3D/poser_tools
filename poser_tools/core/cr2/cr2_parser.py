@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Adapted from PsyDreamer-3D/cr2_importer (unmaintained); see
 # docs/handoff-shapekey-improvements.md Phase 5 for why this moved here and
-# what changed (the internal_name space-token fix in _parse_channel()).
+# what changed (the internal_name space-token fix in _parse_channel()). Moved onto the main line
+# from feature/poser-library for Millennium 4 consolidation, which added readScript following,
+# channel merging, every valueOp kind, `hidden` and skip_deltas (Phase 7 of the same doc).
 """
 cr2_parser.py
 -------------
@@ -63,6 +65,21 @@ CHANNEL_TYPES: frozenset = TRANSFORM_CHANNELS | _CHANNEL_EXTRAS
 # Data structures
 # ---------------------------------------------------------------------------
 
+# ERC operations. Each keyword is followed by three lines: the figure (its name, often "Figure 1",
+# or a bare "Figure" in DAZ's Millennium 4 files), the source actor ("BODY:1") and the source
+# channel. Only valueOpDeltaAdd carries a factor (deltaAddDelta); valueOpKey is followed by a
+# beginValueKeys … endValueKeys table.
+_VALUE_OPS: dict = {
+    'valueOpDeltaAdd': 'deltaAdd',
+    'valueOpTimes': 'times',
+    'valueOpMinus': 'minus',
+    'valueOpPlus': 'plus',
+    'valueOpDivideBy': 'divideBy',
+    'valueOpDivideInto': 'divideInto',
+    'valueOpKey': 'key',
+}
+
+
 @dataclass
 class ValueOperation:
     """A single ERC value operation linking one channel to another."""
@@ -81,9 +98,13 @@ class Channel:
     kind: str = ""
     display_name: str = ""
     default_val: float = 0.0
-    keyed_val: Optional[float] = None   # first k-frame value from keys block; None if absent
+    keyed_val: Optional[float] = None   # first k-frame value of the last keys block; None if absent
+    hidden: Optional[bool] = None       # 'hidden 0/1'; None if the channel never says
     value_operations: list = field(default_factory=list)
     deltas: list = field(default_factory=list)
+    # From 'indexes', or the parsed 'd' lines when there's no count. Set even when
+    # parse_file(skip_deltas=True) drops the deltas themselves.
+    delta_count: int = 0
     uses_binary_morph: bool = False  # 'useBinaryMorph 1' -- real deltas exist, but in an
                                       # external .pmd file, not inline here (see
                                       # docs/handoff-morph-injection.md Phase 4). Without this,
@@ -128,6 +149,10 @@ class Actor:
     origin: tuple = (0.0, 0.0, 0.0)
     endpoint: tuple = (0.0, 0.0, 0.0)
     smart_parent: str = ""  # Poser bone name from 'smartparent' token (:N suffix stripped)
+    # internal_name -> Channel in `channels`. DAZ's Millennium 4 figures declare one channel in
+    # several files (an empty slot, then its ERC links, then the injected label and deltas), so
+    # a channel seen again updates the first one instead of appearing twice.
+    channel_map: dict = field(default_factory=dict, repr=False, compare=False)
 
 
 @dataclass
@@ -183,6 +208,10 @@ class Figure:
     actor_map: dict = field(default_factory=dict)
     raw_weight_maps: dict = field(default_factory=dict)
     materials: dict = field(default_factory=dict)
+    # parse_file(follow_scripts=True) only: files read through readScript, and the colon-paths
+    # that didn't resolve to a file (each with the file that referenced it).
+    scripts_read: list = field(default_factory=list)
+    unresolved_scripts: list = field(default_factory=list)
 
     @property
     def is_weight_mapped(self) -> bool:
@@ -226,14 +255,36 @@ class CR2Tokenizer:
     )
 
     @classmethod
-    def tokenize(cls, text: str) -> list:
+    def tokenize(cls, text: str, skip_deltas: bool = False) -> list:
+        """Split CR2 text into tokens.
+
+        skip_deltas drops morph delta lines ('d idx dx dy dz'). A Millennium 4 figure's
+        readScript chain carries millions of them; callers that only need channel names,
+        labels and links don't need to tokenize them.
+        """
         tokens = []
+        op_lines_left = 0
         for line in text.splitlines():
             comment_idx = line.find('#')
             if comment_idx >= 0:
                 line = line[:comment_idx]
             line = line.strip()
             if not line:
+                continue
+
+            if skip_deltas and line[0] == 'd' and len(line) > 1 and line[1] in (' ', '\t'):
+                continue
+
+            # The three lines after a valueOp keyword (figure, actor, channel) are each one
+            # token, whole: the figure line is "Figure 1" in most files but a bare "Figure"
+            # in DAZ's, and a channel name can contain spaces.
+            if op_lines_left:
+                tokens.append(line)
+                op_lines_left -= 1
+                continue
+            if line in _VALUE_OPS:
+                tokens.append(line)
+                op_lines_left = 3
                 continue
 
             # Special case: the 'name' keyword takes the REST of the line as
@@ -336,14 +387,95 @@ class CR2Parser:
     # ------------------------------------------------------------------
 
     @classmethod
-    def parse_file(cls, filepath: str) -> Figure:
-        from .poser_io import read_poser_file
-        text = read_poser_file(filepath)
-        return cls.parse_text(text, source_file=filepath)
+    def parse_file(cls, filepath: str, follow_scripts: bool = False,
+                   skip_deltas: bool = False) -> Figure:
+        """Parse a CR2/PZ2-family file.
+
+        follow_scripts splices in every `readScript ":Runtime:…"` target, resolved against
+        the Runtime folder `filepath` sits in. DAZ's Millennium 4 CR2s (Victoria 4, Michael 4,
+        Aiko 4, Hiro 4) are mostly readScript lines: channels, ERC links, dial groups and the
+        injected morph deltas all live in `!DAZ/…` files. Targets that don't resolve are
+        listed in figure.unresolved_scripts, not raised.
+
+        skip_deltas: see CR2Tokenizer.tokenize(). Channel.delta_count is still set.
+        """
+        if not follow_scripts:
+            from .poser_io import read_poser_file
+            text = read_poser_file(filepath)
+            figure = cls.parse_text(text, source_file=filepath, skip_deltas=skip_deltas)
+            return figure
+
+        scripts_read, unresolved = [], []
+        tokens = cls._tokenize_with_scripts(filepath, skip_deltas, scripts_read, unresolved,
+                                            dir_cache={}, active=[])
+        parser = cls(tokens)
+        figure = parser._parse_root()
+        figure.source_file = filepath
+        figure.scripts_read = scripts_read
+        figure.unresolved_scripts = unresolved
+        return figure
+
+    # Guards a readScript cycle; real chains nest three or four files deep.
+    _MAX_SCRIPT_DEPTH = 16
 
     @classmethod
-    def parse_text(cls, text: str, source_file: str = "") -> Figure:
-        tokens = CR2Tokenizer.tokenize(text)
+    def _tokenize_with_scripts(cls, path, skip_deltas, scripts_read, unresolved,
+                               dir_cache, active) -> list:
+        from .poser_io import read_poser_file
+        from .poser_paths import resolve_poser_path
+
+        tokens = CR2Tokenizer.tokenize(read_poser_file(path), skip_deltas=skip_deltas)
+        if active:
+            tokens = cls._strip_script_wrapper(tokens)
+        active = active + [os.path.normcase(os.path.abspath(path))]
+
+        out = []
+        i = 0
+        while i < len(tokens):
+            tok = tokens[i]
+            if tok == 'readScript' and i + 1 < len(tokens):
+                target = tokens[i + 1]
+                i += 2
+                resolved = resolve_poser_path(target, path, dir_cache=dir_cache)
+                if resolved is None:
+                    unresolved.append((target, path))
+                    continue
+                key = os.path.normcase(resolved)
+                if key in active or len(active) >= cls._MAX_SCRIPT_DEPTH:
+                    unresolved.append((target, path))
+                    continue
+                scripts_read.append(resolved)
+                out.extend(cls._tokenize_with_scripts(resolved, skip_deltas, scripts_read,
+                                                      unresolved, dir_cache, active))
+                continue
+            out.append(tok)
+            i += 1
+        return out
+
+    @staticmethod
+    def _strip_script_wrapper(tokens: list) -> list:
+        """Drop an included file's outer braces and version block.
+
+        A readScript target is a whole PZ2 file, `{ version { number 6 } … }`, spliced in where
+        the readScript line was: inside an actor's `channels { }`, inside `groups { }`, or at
+        the top level. Its own outer braces would close the enclosing block early.
+        """
+        if len(tokens) >= 2 and tokens[0] == '{' and tokens[-1] == '}':
+            tokens = tokens[1:-1]
+        if len(tokens) >= 2 and tokens[0] == 'version' and tokens[1] == '{':
+            depth = 0
+            for j in range(1, len(tokens)):
+                if tokens[j] == '{':
+                    depth += 1
+                elif tokens[j] == '}':
+                    depth -= 1
+                    if depth == 0:
+                        return tokens[j + 1:]
+        return tokens
+
+    @classmethod
+    def parse_text(cls, text: str, source_file: str = "", skip_deltas: bool = False) -> Figure:
+        tokens = CR2Tokenizer.tokenize(text, skip_deltas=skip_deltas)
         parser = cls(tokens)
         figure = parser._parse_root()
         figure.source_file = source_file
@@ -714,7 +846,7 @@ class CR2Parser:
                 # Some CR2 files place channel blocks directly inside the actor
                 # body rather than nesting them under a 'channels { }' block.
                 # Parse them the same way _parse_channels_block would.
-                actor.channels.append(self._parse_channel())
+                self._parse_channel(actor)
 
             elif tok == '{':
                 self.skip_block()
@@ -864,7 +996,7 @@ class CR2Parser:
                        'twistX', 'twistY', 'twistZ'):
                 actor.joint_channels.append(self._parse_joint_channel())
             elif tok in CHANNEL_TYPES:
-                actor.channels.append(self._parse_channel())
+                self._parse_channel(actor)
             elif tok in ('sphereZone', 'capsuleZone',
                          'sphericalFalloffZone', 'capsuleFalloffZone', 'jointZone'):
                 self.consume()
@@ -876,7 +1008,14 @@ class CR2Parser:
 
         self.maybe('}')
 
-    def _parse_channel(self) -> Channel:
+    def _parse_channel(self, actor: Optional[Actor] = None) -> Channel:
+        """Parse one channel block, into `actor`'s existing channel of the same name if any.
+
+        A channel seen again (Millennium 4: an empty slot, then its ERC links, then the
+        injected label and deltas) updates the first: what the new block states wins (label,
+        hidden, initValue, keys, deltas), links are added. Unnamed channels (bare 'scale')
+        are never merged.
+        """
         kind = self.consume()
         if self.peek() == '{':
             # Some channels (e.g. bare 'scale') have no internal name token
@@ -894,7 +1033,16 @@ class CR2Parser:
             while self.peek() is not None and self.peek() != '{':
                 parts.append(self.consume())
             internal_name = ' '.join(parts)
-        ch = Channel(internal_name=internal_name, kind=kind)
+
+        ch = actor.channel_map.get(internal_name) if (actor is not None and internal_name) else None
+        if ch is None:
+            ch = Channel(internal_name=internal_name, kind=kind)
+            if actor is not None:
+                actor.channels.append(ch)
+                if internal_name:
+                    actor.channel_map[internal_name] = ch
+        else:
+            ch.kind = kind
 
         if self.peek() != '{':
             return ch
@@ -908,19 +1056,23 @@ class CR2Parser:
                 self.consume(); val = self.consume()
                 if not self.is_getstring(val): ch.display_name = val
             elif tok == 'initValue': self.consume(); ch.default_val = self.consume_float()
-            elif tok in ('value', 'hidden', 'forceLimits', 'min', 'max',
+            elif tok == 'hidden':
+                self.consume(); ch.hidden = bool(int(self.consume_float()))
+            elif tok in ('value', 'forceLimits', 'min', 'max',
                          'trackable', 'static'): self.consume(); self.consume()
             elif tok == 'keys':
                 self.consume()
                 if self.peek() == '{':
                     self.expect('{')
+                    first_key = True
                     while self.peek() not in ('}', None):
                         if self.peek() == 'k':
                             self.consume()              # 'k'
                             self.consume()              # frame number (discarded)
                             val = self.consume_float()  # position/value
-                            if ch.keyed_val is None:    # first key only
+                            if first_key:               # first key of the latest block
                                 ch.keyed_val = val
+                                first_key = False
                         else:
                             self.consume()              # skip 'static', interpolation flags, etc.
                     self.maybe('}')
@@ -929,14 +1081,21 @@ class CR2Parser:
                 if self.peek() == '{': self.skip_block()
             elif tok == 'interpStyleLocked':
                 self.consume(); self.consume()
-            elif tok == 'valueOpDeltaAdd':
-                ch.value_operations.append(self._parse_valueop_delta_add())
-            elif tok in ('indexes', 'numbDeltas'): self.consume(); self.consume()
+            elif tok in _VALUE_OPS:
+                ch.value_operations.append(self._parse_value_op())
+            elif tok == 'indexes':
+                # 'indexes' is how many 'd' lines follow; 'numbDeltas' is the body part's
+                # vertex count, not a delta count.
+                self.consume(); ch.delta_count = int(self.consume_float())
+            elif tok == 'numbDeltas': self.consume(); self.consume()
             elif tok == 'useBinaryMorph':
                 self.consume(); ch.uses_binary_morph = bool(int(self.consume_float()))
             elif tok == 'deltas':
                 self.consume()
-                if self.peek() == '{': ch.deltas = self._parse_morph_deltas()
+                if self.peek() == '{':
+                    ch.deltas = self._parse_morph_deltas()
+                    if ch.deltas:
+                        ch.delta_count = len(ch.deltas)
             elif tok in ('enabled', 'masterSynched', 'trackingScaleMult'): self.consume(); self.consume()
             elif tok == 'staticValue': self.consume(); self.consume_float()
             elif tok == 'blendType': self.consume(); self.consume()
@@ -949,27 +1108,34 @@ class CR2Parser:
         self.maybe('}')
         return ch
 
-    def _parse_valueop_delta_add(self) -> ValueOperation:
-        self.consume()  # 'valueOpDeltaAdd'
-        vo = ValueOperation(op_type='deltaAdd')
-        STOP = {'valueOpDeltaAdd', 'valueOpScaleAdd', 'valueOpKey', 'valueOpPlus',
-                'name', 'initValue', 'hidden', 'forceLimits', 'min', 'max',
-                'keys', 'interpStyleLocked', 'trackingScale', 'indexes',
-                'numbDeltas', 'deltas', 'enabled', 'masterSynched',
-                'staticValue', 'blendType', 'targetExtendedInfo',
-                'groupNode', '}', '{', None}
-        if self.peek() == 'Figure':
-            self.consume(); vo.target_figure = self.consume()
-        if self.peek() not in STOP:
-            vo.target_actor = self.consume().split(':')[0]
-        if self.peek() not in STOP:
-            vo.target_channel = self.consume()
-        while self.peek() not in STOP:
+    def _parse_value_op(self) -> ValueOperation:
+        """One ERC operation. CR2Tokenizer emits its figure, actor and channel lines as one
+        token each, so names with spaces ("Figure 1", "Toes Grasp") arrive whole."""
+        vo = ValueOperation(op_type=_VALUE_OPS[self.consume()])
+        if self.peek() in ('{', '}', None):
+            return vo
+        vo.target_figure = self.consume()
+        if self.peek() in ('{', '}', None):
+            return vo
+        vo.target_actor = self.consume().split(':')[0]
+        if self.peek() in ('{', '}', None):
+            return vo
+        vo.target_channel = self.consume()
+        while True:
             tok = self.peek()
-            if tok == 'strength': self.consume(); self.consume_float()
-            elif tok == 'deltaAddDelta': self.consume(); vo.delta = self.consume_float()
-            else: break
-        return vo
+            if tok == 'deltaAddDelta':
+                self.consume(); vo.delta = self.consume_float()
+            elif tok == 'strength':
+                self.consume(); self.consume_float()
+            elif tok == 'beginValueKeys':
+                # valueOpKey's table: 'valueKey <in> <out>' pairs until endValueKeys.
+                self.consume()
+                while self.peek() not in ('endValueKeys', None):
+                    if self.consume() == 'valueKey':
+                        vo.k.append((self.consume_float(), self.consume_float()))
+                self.maybe('endValueKeys')
+            else:
+                return vo
 
     def _parse_morph_deltas(self) -> list:
         deltas = []

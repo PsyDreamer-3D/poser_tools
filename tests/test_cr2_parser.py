@@ -3,7 +3,9 @@
 
 Covers the internal_name space-token fix (docs/handoff-shapekey-improvements.md
 Phase 5): CR2Parser._parse_channel() used to truncate and drop the body of any
-targetGeom channel whose internal_name contains a space.
+targetGeom channel whose internal_name contains a space. And, for Phase 7, DAZ
+Millennium 4 readScript chains: spliced files, channels merged across files,
+bare `Figure` link lines, Times/Minus links and skip_deltas.
 """
 
 import os
@@ -251,3 +253,202 @@ def test_a_bare_file_line_in_a_shader_node_does_not_end_the_material_early():
     figure = CR2Parser.parse_text(_mat_file(first, _mat("barrel")))
     assert list(figure.materials) == ["scope", "barrel"]
     assert figure.materials["scope"].shader_tree.nodes
+
+
+# --- Millennium 4 readScript chains (docs/handoff-shapekey-improvements.md Phase 7) ---
+
+def _write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
+
+
+def _pz2(body: str) -> str:
+    # The wrapper every DAZ readScript target has: outer braces plus a version block.
+    return f"{{\nversion\n\t{{\n\tnumber 6\n\t}}\n{body}\n}}\n"
+
+
+@pytest.fixture
+def mini_runtime(tmp_path):
+    """A CR2 whose head channel slot, links and injected deltas each live in their own
+    readScript file, laid out like DAZ's !DAZ/Michael 4/ tree (folder case differs from
+    the colon-paths on purpose)."""
+    rt = tmp_path / "Content" / "Runtime"
+    _write(rt / "libraries" / "!DAZ" / "Fig" / "headChnnls.pz2", _pz2("""
+\t{
+\t// This file calls all _Chnnls poses in the 'head' sub-directory.
+\t}
+\t\ttargetGeom FHMRealistic
+\t\t\t{
+\t\t\tname EMPTY-FHMRealistic
+\t\t\thidden 1
+\t\t\tindexes 0
+\t\t\tnumbDeltas 0
+\t\t\tdeltas
+\t\t\t\t{
+\t\t\t\t}
+\t\t\t}
+"""))
+    _write(rt / "libraries" / "!DAZ" / "Fig" / "FigERC.pz2", _pz2("""
+actor neck:1
+\t{
+\tchannels
+\t\t{
+\t\ttargetGeom FHMRealistic
+\t\t\t{
+\t\t\tvalueOpDeltaAdd
+\t\t\t\tFigure
+\t\t\t\thead:1
+\t\t\t\tFHMRealistic
+\t\t\tdeltaAddDelta 1
+\t\t\t}
+\t\ttargetGeom JSMNeckBend
+\t\t\t{
+\t\t\tvalueOpDeltaAdd
+\t\t\t\tFigure 1
+\t\t\t\tneck:1
+\t\t\t\txrot
+\t\t\tdeltaAddDelta -0.0222222
+\t\t\tvalueOpTimes
+\t\t\t\tFigure
+\t\t\t\tneck:1
+\t\t\t\tJSMOther
+\t\t\tvalueOpMinus
+\t\t\t\tFigure
+\t\t\t\tneck:1
+\t\t\t\tToes Grasp
+\t\t\t}
+\t\t}
+\t}
+"""))
+    _write(rt / "libraries" / "!DAZ" / "Fig" / "Deltas" / "InjDeltas.FHMRealistic.pz2", _pz2("""
+actor head:1
+{
+channels
+\t{
+\ttargetGeom FHMRealistic
+\t\t{
+\t\tname Realistic
+\t\thidden 0
+\t\tindexes 2
+\t\tnumbDeltas 15078
+\t\tdeltas
+\t\t\t{
+\t\t\td 3 0 9.0e-06 0
+\t\t\td 4 0 7.0e-06 0
+\t\t\t}
+\t\t}
+\t}
+}
+"""))
+    cr2 = _write(rt / "Libraries" / "Character" / "Fig.cr2", """{
+version
+\t{
+\tnumber 6
+\t}
+actor head:1
+\t{
+\tchannels
+\t\t{
+\t\treadScript ":Runtime:libraries:!DAZ:Fig:headChnnls.pz2"
+\t\t}
+\t}
+actor neck:1
+\t{
+\tchannels
+\t\t{
+\t\ttargetGeom FHMRealistic
+\t\t\t{
+\t\t\tname FHMRealistic
+\t\t\thidden 1
+\t\t\t}
+\t\t}
+\t}
+readScript ":Runtime:libraries:!DAZ:Fig:FigERC.pz2"
+readScript ":Runtime:libraries:!DAZ:Fig:Deltas:InjDeltas.FHMRealistic.pz2"
+readScript ":Runtime:libraries:!DAZ:Fig:Missing.pz2"
+}
+""")
+    return cr2
+
+
+def test_read_script_chain_merges_one_channel_across_files(mini_runtime):
+    fig = CR2Parser.parse_file(str(mini_runtime), follow_scripts=True)
+    head = fig.get_actor("head")
+    assert [c.internal_name for c in head.channels] == ["FHMRealistic"]
+    ch = head.channel_map["FHMRealistic"]
+    # The slot said EMPTY/hidden/0 deltas; the later injection's label, flag and deltas win.
+    assert (ch.display_name, ch.hidden, ch.delta_count) == ("Realistic", False, 2)
+    assert len(ch.deltas) == 2
+    assert len(fig.scripts_read) == 3
+    assert [p for p, _ in fig.unresolved_scripts] == [":Runtime:libraries:!DAZ:Fig:Missing.pz2"]
+
+
+def test_read_script_links_parse_bare_and_numbered_figure_lines(mini_runtime):
+    fig = CR2Parser.parse_file(str(mini_runtime), follow_scripts=True)
+    neck = fig.get_actor("neck")
+    slice_ops = neck.channel_map["FHMRealistic"].value_operations
+    assert [(o.op_type, o.target_figure, o.target_actor, o.target_channel, o.delta)
+            for o in slice_ops] == [("deltaAdd", "Figure", "head", "FHMRealistic", 1.0)]
+    # The neck's own block (label, hidden) and the ERC block (links) merged into one channel.
+    assert neck.channel_map["FHMRealistic"].hidden is True
+    jsm = neck.channel_map["JSMNeckBend"].value_operations
+    assert [(o.op_type, o.target_figure, o.target_actor, o.target_channel) for o in jsm] == [
+        ("deltaAdd", "Figure 1", "neck", "xrot"),
+        ("times", "Figure", "neck", "JSMOther"),
+        ("minus", "Figure", "neck", "Toes Grasp"),
+    ]
+    assert jsm[0].delta == pytest.approx(-0.0222222)
+
+
+def test_skip_deltas_keeps_counts_but_not_deltas(mini_runtime):
+    fig = CR2Parser.parse_file(str(mini_runtime), follow_scripts=True, skip_deltas=True)
+    ch = fig.get_actor("head").channel_map["FHMRealistic"]
+    assert ch.deltas == []
+    assert ch.delta_count == 2
+
+
+def test_without_follow_scripts_read_script_lines_are_ignored(mini_runtime):
+    fig = CR2Parser.parse_file(str(mini_runtime))
+    assert fig.get_actor("head").channels == []
+    assert fig.scripts_read == [] and fig.unresolved_scripts == []
+
+
+def test_read_script_cycle_is_reported_not_followed(tmp_path):
+    rt = tmp_path / "Runtime"
+    _write(rt / "libraries" / "a.pz2", _pz2('readScript ":Runtime:libraries:a.pz2"'))
+    cr2 = _write(rt / "fig.cr2", '{\nreadScript ":Runtime:libraries:a.pz2"\n}\n')
+    fig = CR2Parser.parse_file(str(cr2), follow_scripts=True)
+    assert len(fig.scripts_read) == 1
+    assert [p for p, _ in fig.unresolved_scripts] == [":Runtime:libraries:a.pz2"]
+
+
+# Real DAZ Millennium 4 runtime: not in Test_Poser_Assets/ (a full content-library tree on an
+# external drive); skipped when absent.
+MIL4_HIRO4 = ("/run/media/jess-green/236a91c9-2598-40dd-b968-9c0f0be8a903/Artwork/Poser Content/"
+              "Mil4_Figures/Runtime/Libraries/Character/DAZ People/Hiro 4.cr2")
+
+
+@pytest.fixture(scope="module")
+def hiro4():
+    if not os.path.isfile(MIL4_HIRO4):
+        pytest.skip("Mil4_Figures runtime not mounted")
+    return CR2Parser.parse_file(MIL4_HIRO4, follow_scripts=True, skip_deltas=True)
+
+
+def test_hiro4_chain_resolves_completely(hiro4):
+    assert hiro4.unresolved_scripts == []
+    assert len(hiro4.scripts_read) > 900
+
+
+def test_hiro4_body_and_head_dials_share_the_realistic_label(hiro4):
+    head = hiro4.get_actor("head").channel_map["FHMH4Realistic"]
+    body = hiro4.get_actor("BODY").channel_map["FBMH4HiroRealistic"]
+    assert (head.display_name, head.hidden, head.delta_count) == ("Realistic", False, 11891)
+    assert (body.kind, body.display_name, body.delta_count) == ("valueParm", "Realistic", 0)
+
+
+def test_hiro4_foot_corrective_link(hiro4):
+    ops = hiro4.get_actor("lFoot").channel_map["JSMlFtBUp"].value_operations
+    assert [(o.op_type, o.target_actor, o.target_channel) for o in ops] == [("deltaAdd", "lFoot", "xrot")]
+    assert ops[0].delta == pytest.approx(-0.0222222)
