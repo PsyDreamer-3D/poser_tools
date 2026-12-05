@@ -15,8 +15,8 @@ the seams.
 
 ## What it does
 
-- **[Import]({% link import.md %})** a Poser FBX with the armature, materials and mesh cleaned up:
-  camera-target bone fixed, neck centered, bone rolls recalculated, seam vertices removed, Poser's
+- **[Import]({% link import.md %})** a Poser FBX in the pose Poser shows, with the armature,
+  materials and mesh cleaned up: camera-target bone fixed, neck centered, bone rolls recalculated, seam vertices removed, Poser's
   material order restored, and conforming hair and clothing split into their own armatures.
 - **[Shape keys]({% link shape-keys.md %})**: Poser's split morphs become one slider each, and
   joint-corrective morphs that can't work in Blender are removed. This runs during import.
@@ -47,8 +47,8 @@ New to it? Start with the [quick start]({% link quick-start.md %}).
 
 ## Tested figures
 
-Aiko 3, Hiro 3 and LaFemme (including the AnimeGirl and AnimeBoy morphs). Other Poser figures should
-work too. If one doesn't, please
+Aiko 3, Hiro 3, Victoria 4, Michael 4, Aiko 4, Hiro 4 and LaFemme (including the AnimeGirl and
+AnimeBoy morphs). Other Poser figures should work too. If one doesn't, please
 [open an issue](https://github.com/PsyDreamer-3D/poser_tools/issues); the
 [troubleshooting page]({% link troubleshooting.md %}) says what to include.
 

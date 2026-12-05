@@ -10,6 +10,7 @@ nav_order: 8
 The add-on explains itself in text blocks, not in the system console. Open a **Text Editor** area and
 pick one from its list:
 
+- **Poser Import Report**: why Poser's pose couldn't be applied, when the import warns about it.
 - **Poser Shapekey Report**: what shape-key consolidation merged, kept, renamed and removed.
 - **Poser UDIM Report**: the UDIM plan, the files written, and any warnings.
 
@@ -24,6 +25,16 @@ armature active, the mesh buttons a mesh.
 ### The Poser tab isn't in the sidebar
 Check the add-on is enabled in **Edit → Preferences → Add-ons**, and that you're on Blender 5.2 or
 later.
+
+### The figure's rest pose has bent knees, raised arms or another pose
+With **Use Poser Pose as Rest** on (the default), the pose the figure was in when you exported it
+becomes its rest pose. Export again from the figure's default pose, or untick **Use Poser Pose as
+Rest** to get its zero pose. The zero pose gives Victoria 4 and Michael 4 pointed feet, and Aiko 4
+and Hiro 4 smaller eyes.
+
+### "Poser pose not applied"
+The importer couldn't apply Poser's pose, so the figure came in at its zero pose. The **Poser Import
+Report** text block has the details; please [report it](#reporting-a-problem) with that text.
 
 ### My shape keys weren't merged
 Check the import dialog had **Consolidate Shape Keys** on. If it was off, select the mesh and click
@@ -69,4 +80,5 @@ Please [open an issue](https://github.com/PsyDreamer-3D/poser_tools/issues) with
 - what you did and what went wrong;
 - the contents of the relevant report text block, if there is one.
 
-Tested so far with Aiko 3, Hiro 3 and LaFemme. Reports about other figures are especially welcome.
+Tested so far with Aiko 3, Hiro 3, Victoria 4, Michael 4, Aiko 4, Hiro 4 and LaFemme. Reports about
+other figures are especially welcome.

@@ -7,8 +7,9 @@ nav_order: 3
 
 From a Poser FBX to a Blender-ready rig in a few clicks.
 
-1. **Export from Poser.** Export your figure as FBX. Hair and clothing conformed to the figure can come
-   along in the same file.
+1. **Export from Poser.** Export your figure as FBX from its default pose: the pose it's in becomes
+   its rest pose in Blender. Hair and clothing conformed to the figure can come along in the same
+   file.
 2. **Import it.** In Blender, open the sidebar (<kbd>N</kbd>), go to the **Poser** tab and click
    **Import Poser FBX** (or use **File → Import → Poser FBX (.fbx)**). Pick the `.fbx`. The defaults
    are right for most figures.
