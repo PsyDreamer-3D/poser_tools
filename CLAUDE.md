@@ -10,7 +10,7 @@ PsyDreamer-3D set of add-ons; this file plus the skill are the guidance until on
 
 ## Layout
 
-Standard scaffold layout. Three things worth knowing:
+Standard scaffold layout. Four things worth knowing:
 
 - Legacy `bl_info` in `__init__.py` coexists with `blender_manifest.toml`. It isn't load-bearing —
   don't remove it, don't add to it beyond what `scripts/bump_version.py` already touches.
@@ -25,6 +25,9 @@ Standard scaffold layout. Three things worth knowing:
   are `<!-- SCREENSHOT: assets/… -->` comments, invisible on the site until an image replaces them.
   Local build: `cd manual && bundle install && bundle exec jekyll serve` (needs Ruby 3.3 with its
   headers, `ruby-dev` on Ubuntu, for the native `json` gem).
+- `poser_scripts/` holds PoserPython scripts users run in Poser before exporting, linked from the
+  manual and README. They're not part of the extension: the release zip is built from `poser_tools/`
+  only. Keep them Python 2 and 3 compatible (Poser 11 and earlier embed Python 2).
 
 ## Key design decisions
 
@@ -126,8 +129,30 @@ Standard scaffold layout. Three things worth knowing:
   dialed-in one only partly applies: Hiro 4's head morph keeps its head deltas, but its hidden neck,
   chest, eye and eyebrow slaves, and the whole body morph, aren't in the file. The rest are control
   dials that drive bones (LaFemme's Grasp/Spread, Hiro 3's ScaleHand). The FBX can't recover the
-  missing shapes; the deltas exist only in the runtime's `.pz2` files, a job for the poser-library
-  morph injection, not consolidation.
+  missing shapes; the fix is on the Poser side, below.
+- **M4 hidden morphs are recovered by unhiding them in Poser before export, not by injection in
+  Blender** (owner, 2026-12-04). `poser_scripts/unhide_morphs_for_fbx.py` unhides every hidden
+  morph-target dial on the figure's visible body parts, skipping Daz3D's empty slots (`-`,
+  `EMPTY-…`). Each body part's slice then exports with its driven value (1.0 for a dialed-in
+  morph), and consolidation merges the `.NNN` slices into one key. Measured on Hiro 4 (zero pose,
+  against Poser's `NoMorphs` export): `Test_Poser_Assets/H4_Morphs_Unhidden_H4Only-v2.fbx`, exported
+  after this script, gives 0.149 mm worst vertex and 0 verts over 1 mm, raw or consolidated, versus
+  40.99 mm and 28,677 verts without unhiding. Consolidated, that's 324 shape keys, none empty.
+  That beat a Blender-side spike injecting the runtime's `InjDeltas` files through the poser-library
+  injection (2.92 mm, 146 verts): the export also carries the rotation-driven JSM correctives at
+  their default-pose values, and it needs no runtime files. The spike also needed three
+  poser-library fixes (correspondence must refit translation; a `.pz2` with both `readScript` and
+  its own deltas loses the deltas; OBJ geometry the FBX lacks lands on neighbors). Those are real
+  bugs there regardless, left for `feature/poser-library` to fix.
+  Two script rules come from measurement. Unhiding the empty slots too gave 8,578 shape keys, 7,617
+  of them empty, and a ~30 min, 38 GB import. And body parts switched off (`off` in the CR2, Hiro 4's
+  `eyeBrow`) are skipped: Poser leaves their geometry out of the FBX but writes their unhidden
+  slices onto another part's vertices (the eyebrow slice of `FHMH4HiroBase` hit 879 right-eye verts,
+  30 mm). The script's PoserPython calls (`Hidden`, `SetHidden`, `IsMorphTarget`, `Visible`) come
+  from forum examples, not the Methods Manual; it is verified by running it in Poser. Naming isn't
+  fixed up: the body morph arrives as `FBMH4HiroBody` (its internal name, which the slices carry),
+  and a head morph as two keys, the FBX's visible head part under the label (`Hiro4`) and the
+  neck/eye/chest slices as `FHMH4HiroBase`.
 - **Blender 5.1.2 crashes multi-figure FBX imports, and the add-on doesn't work around it.** Blender
   bug #156097 in `BM_mesh_bm_from_me()` (behind both `bm.from_mesh()` and entering Edit Mode)
   corrupts a mesh's UV / shape-key CustomData, so the 2nd or 3rd figure's `remove_loose_verts()`
@@ -203,6 +228,9 @@ whose tree bake needs Blender and is checked headless against `Test_Poser_Assets
    into single sliders, no `.001`-suffixed, `JCM…` or empty keys left, a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
+   An M4 figure exported after `poser_scripts/unhide_morphs_for_fbx.py`: one full-body key
+   (`FBMH4HiroBody` on Hiro 4) at its Poser value, no right-eye distortion from the eyebrow slice,
+   and with **Use Poser Pose as Rest** off the mesh matches the figure's no-morphs export.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.
