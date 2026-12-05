@@ -113,9 +113,20 @@ this repo's GPL-3.0-or-later; credit if code is borrowed), active as of April 20
   and jaw where the export put them. Rebuilding it means pose-bone drivers relative to the baked
   rest: scale `(1 + Σ δᵢ·vᵢ) / (1 + Σ δᵢ·vᵢ,export)`, location `Σ δᵢ·(vᵢ − vᵢ,export)` converted to
   Blender units and mapped onto the bone's local axes (same axis-map problem as the rotations).
-  The export's dial values are the FBX's shape-key values. Whether Poser adds scale deltas to 1 this
-  way is inferred from the 1.75× match, not tested with a second dial. Generator for the numbers:
-  `fhmjoints.py` in the session scratchpad, not committed.
+  The export's dial values are the FBX's shape-key values. Checked against Poser's own OBJ exports
+  (`Test_Poser_Assets/Hiro4.obj`, `Hiro4_Realistic.obj`; same vertex order as the FBX): at the
+  default pose the baked eyes, lower jaw and head match Poser to 0.07 mm, and with `Realistic` at 1
+  and `Hiro4` at 0 Poser's eyes are 1.05× and 7.4 mm forward (6.9 mm `ztran` plus scaling about the
+  eye origin, which sits 9.7 mm behind the eye's centre), its jaw 2.15 mm back. So scale deltas add
+  to 1 and apply about the actor origin, and the formulas above hold. Two traps: the 62 mm eyes are
+  right (`7_EyeSurface` is a transparent shell in Poser that Blender renders milky), and in Poser
+  setting `Hiro4` to 0 zeroed the BODY dial `FBMH4HiroBody` too (shared label). Generator for the
+  numbers: `fhmjoints.py` and `objcmp.py` in the session scratchpad, not committed.
+- **The pose bake moves the upper jaw and bends the legs differently from Poser.** Same OBJ check:
+  1,196 of `upperJaw`'s 4,869 verts trail by up to 11.8 mm (the teeth/gum stretch; Poser moves the
+  actor rigidly, linear-blend skinning with the FBX weights only partly moves verts weighted toward
+  `head`), and the thigh/foot/hip are off by up to 22/21/15 mm (the groin pinch). Not a driver
+  problem, but drivers on the jaw would inherit it. On hold (owner, 2026-12-05).
 - **The runtime has to be on disk.** No CR2 chain, no links. The FBX path keeps working without it.
 - **Euler order.** Each actor lists its rotation channels in order (`rThigh`: yrot, zrot, xrot).
   That's presumably the Euler order the driver variable needs. Unverified.
