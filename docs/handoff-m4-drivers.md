@@ -211,6 +211,10 @@ Findings for the implementation:
 - **Rest-frame assumption.** Poser's translation is in the parent's frame. Every head-chain rotation
   is 0 in Hiro 4's default pose, so the spike treated that frame as world. A figure exported with
   the head turned would need the parent's export rotation in the conversion.
+- **Aiko 4 and Victoria 4, checked by eye** (owner, 2026-12-05, in Blender against Poser): Aiko 4
+  with `FHMA4Realistic` and with `FHMA4Stylized` dialed in looked the same as in Poser, and
+  Victoria 4 imported without problems. No OBJ comparison, so no numbers. `FHMA4Stylized`'s +6°
+  jaw `xrot` isn't driven and didn't show, so the rotation work stays with steps 2-4.
 - **Not an eye/jaw problem:** neck, chest, hip and thighs differ from the `Realistic` export by up
   to 16-18 mm even with `FBMH4HiroBody` at 0 (35 mm at 1). Setting `Hiro4` to 0 in Poser changes
   more body dials than the one the FBX names; left for a separate look.

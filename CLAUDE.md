@@ -145,7 +145,9 @@ Standard scaffold layout. Four things worth knowing:
   OBJ's `g` groups (`mesh["poser_posed_obj_path"]`) or else the largest weight, which misses 260.
   That's an edit to one rigid part's weights, not weight-mapped rigging. Scope is what the spike
   measured: FHM `deltaAdd` into eye scale/translation and jaw translation. Left out and reported:
-  A4/V4's jaw `xrot` (needs the rotation axis map, spike steps 2-4) and any non-FHM source. PHM
+  A4/V4's jaw `xrot` (needs the rotation axis map, spike steps 2-4; on Aiko 4 it's `FHMA4Stylized`'s
+  +6°, which the owner didn't see when comparing Stylized and Realistic against Poser by eye) and
+  any non-FHM source. PHM
   expression dials also move the eyes, but with them an eye driver needs ~20 terms and Blender
   silently cuts a driver expression at 255 characters (checked on 5.3); the builder refuses a longer
   one rather than let it be cut. Assumes the head chain was unrotated at export, as in every M4
