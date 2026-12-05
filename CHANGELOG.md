@@ -22,6 +22,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Millennium 4 figures need their `.cr2`, set in the new **Figure CR2** field in the **Poser** tab's **Import** panel (also drawn in the **Shape Key Consolidation** panel). The import dialog shows which file it will use; it can't hold the field itself, since Blender won't open a file browser from inside one. From it, a head morph's neck, eye and chest pieces (`PHMH4MouthLaugh`) merge into the head's shape key (`MouthLaugh`), including the character's own head shape (`FHMH4HiroBase`, labelled `Hiro4`). Where Daz3D gave a body dial and a head morph one label, the head morph's key takes its internal name: on Hiro 4, `Realistic` becomes `FHMH4Realistic`, so it's no longer mistaken for the body dial. Without the CR2 the figure imports with those steps skipped and a warning; the panel finishes the job once it's set.
 - Shape-key consolidation now removes empty shape keys instead of muting and keeping them, and the **Poser Shapekey Report** lists them with the reason. Poser's FBX export leaves out morphs marked hidden, so on Millennium 4 figures most full-body and head morph dials (Stylized, Built, the brow and mouth controls, …) arrived with nothing in them: 58–69 dead sliders per figure. Bone-driving dials such as LaFemme's Grasp and Spread go too.
 
+### Removed
+- The **Import Animation** import option. It crashed the import on every supported Blender, and a still figure's FBX holds only one frame, the pose **Use Poser Pose as Rest** now applies. For Poser animation, export BVH from Poser and use Blender's **File → Import → Motion Capture (.bvh)**. Scripts that pass `use_anim` to `poser.import_poser_fbx` need to drop it.
+
 ## [1.1.1] - 2026-12-02
 
 ### Fixed
