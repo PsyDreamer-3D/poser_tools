@@ -10,6 +10,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - A Poser script, `poser_scripts/unhide_morphs_for_fbx.py`, to run before exporting a Millennium 4 figure. Poser's FBX export leaves out hidden morphs, and Victoria 4, Michael 4, Aiko 4 and Hiro 4 keep most full-body and head morphs in hidden per-body-part pieces. With the script, Hiro 4 arrives matching Poser to within 0.15 mm instead of up to 41 mm out. The manual's Import page has the steps.
 
+- Poser's posed OBJ as the rest shape. Export the figure from Poser as an OBJ right after the FBX, under the same name in the same folder (`Hiro4.obj` beside `Hiro4.fbx`), and **Use Poser Pose as Rest** takes the rest shape from it instead of estimating it from the FBX's skin weights. The estimate pinches Hiro 4's groin, twists the ankles by up to 2 cm and leaves the upper teeth and gums behind the jaw; the OBJ matches Poser exactly. An OBJ saved elsewhere or under another name can be set as **Poser Pose OBJ** in the **Poser** tab's **Import** panel. An OBJ that doesn't match the FBX is ignored with a warning.
+
 ### Fixed
 - Victoria 4 and Michael 4 (and Aiko 4 and Hiro 4, built on them) no longer import with their feet pointed down and their toes under the floor. Poser exports these figures in their zero pose and keeps the pose it displays separately; the importer now applies that pose to the rest pose, so the figure arrives as it looks in Poser.
 - Aiko 4 and Hiro 4 keep their stylized eyes. Their 1.75× eye scale and moved eye and jaw joints are part of that same pose, and were being dropped, leaving Victoria 4's and Michael 4's eyes in the sockets.

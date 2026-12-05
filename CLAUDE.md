@@ -105,6 +105,29 @@ Standard scaffold layout. Four things worth knowing:
   errors are caught there (load() would otherwise report them as "Couldn't open file") and the figure
   imports unbaked with a warning and a **Poser Import Report** text block, while a failure mid-write
   cancels the import.
+- **Poser's posed OBJ, when given, replaces the skinned rest mesh** (owner, 2026-12-05). The import
+  takes the OBJ saved beside the FBX under the same name (`Hiro4.obj` for `Hiro4.fbx`,
+  `sibling_obj_path()`), or the scene's `posed_obj_path` (sidebar Import panel) when that's set. The
+  lookup exists because the owner found setting a field per import too much on top of the extra
+  Poser export. The bake's bones are right (toes, eyes, head under
+  0.4 mm against Poser's OBJ on Hiro 4), but Poser's FBX weights are a coarse stand-in for its joint
+  zones: skinning put the groin 22 mm off, the ankles 21 mm (foot vertices weighted to the shin), and
+  upper-jaw vertices weighted fully to `Head` missed the jaw's 11.7 mm move. Poser's OBJ export is
+  the posed mesh in FBX vertex order minus the FBX's loose seam vertices (Hiro 4: 67,619 of 69,759),
+  so `plan_pose_bake()` maps it onto the face vertices, ×262.128 (Poser units → FBX cm), and
+  subtracts each dialed shape key's skinned delta × value, since the OBJ has the morphs applied and
+  the keys would apply them again. Result on Hiro 4: 0.001 mm from Poser after consolidation and the
+  JSM bake. Guard: a median ≤ 0.05 mm and ≥ 80 % of vertices within 1 mm of the skinned estimate, or
+  the OBJ is ignored with a warning (`Hiro4_Realistic.obj` against the default FBX: 11.4 mm median,
+  refused). A small pose change between the two exports passes; the **Poser Import Report** lists the
+  difference per bone so it shows. One mesh only (the one whose face-vertex count matches): conforming
+  items keep the estimate. Shape-key deltas and normals stay skinned. Ruled out: rebuilding Poser's
+  joint-zone deformation from the CR2's joint parameters (same reasoning as weight-mapped rigging,
+  below), and moving only the jaw rigidly (fixes the teeth, not the legs). Also ruled out as a
+  replacement for the export: the runtime base mesh the CR2's `figureResFile` names
+  (`blMilMan_m4b.obj` for Hiro 4, a Michael 4 morph, so there's no Hiro 4 OBJ in the runtime). It's
+  the zero pose with no morphs; its groups match the FBX's vertices by position (~97 %), which could
+  drive a rigid jaw fix but not the posed shape. Blender-side posing still uses the FBX weights.
 - **Import Animation was removed; the operator always passes `use_anim=False`** (owner, 2026-12-04).
   The vendored animation path calls `action.fcurves.new()`, gone with Blender 5's slotted actions, so
   it crashed on every supported Blender. Blender 5.3's bundled `io_scene_fbx` fixes that in four lines
@@ -294,7 +317,11 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `Hiro4`, `Stylized1` kept, `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
    morph names)` in the report, no right-eye distortion from the eyebrow slice, and with **Use Poser
    Pose as Rest** off the mesh matches the figure's no-morphs export (0.149 mm on
-   `H4_Morphs_Unhidden_H4Only-v2.fbx`). The same import with **Figure CR2** cleared: a warning that the
+   `H4_Morphs_Unhidden_H4Only-v2.fbx`). Importing `Hiro4.fbx` with **Poser Pose OBJ** empty picks
+   up `Hiro4.obj` beside it; **Poser Pose OBJ** set to an OBJ of another name (`Hiro4.obj` for
+   `Hiro4_2026-12-05@1249.fbx`) overrides that. Either way: an Info line naming the OBJ the rest shape came from, no groin pinch, upper teeth inside the lips, and a per-bone list in the **Poser Import
+   Report**; `Hiro4_Realistic.obj` instead gives a warning and the skinned shape. The same import
+   with **Figure CR2** cleared: a warning that the
    figure needs its CR2, `Realistic`/`Hiro4` and the pieces left as they are, and the panel says so;
    set the panel's **Figure CR2** and press **Consolidate Shape Keys** to get the keys above.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already

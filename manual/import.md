@@ -32,6 +32,38 @@ than the current one. After loading the file it fixes the things Poser exports g
 The main armature is named `Armature`. Conforming figures' armatures are hidden; their meshes follow
 the main one.
 
+## Match Poser's shape exactly: export an OBJ too
+
+**Use Poser Pose as Rest** has to work out the posed shape from the FBX's skin weights, and those
+are only an approximation of how Poser bends a figure. Most of the figure comes out exact, but
+around bent joints it can be off: on Hiro 4 the groin pinches and the ankles twist by up to 2 cm,
+and the upper teeth and gums don't follow the jaw forward. Poser can tell you the real shape:
+
+1. Right after exporting the FBX, without changing anything in the scene, export the same figure
+   with **File → Export → Wavefront OBJ**. Save it in the FBX's folder under the FBX's name:
+   `Hiro4.obj` beside `Hiro4.fbx`. Include only the figure, not its hair, clothing or props: the
+   import finds the figure's mesh by its vertex count.
+2. Poser's default **Export Options** work. These were tested: **Export object groups for each body
+   part**, **Weld body part seams** and **Include body part names in polygon groups** ticked, the
+   rest unticked, **Export Scale Percentage** 100. Keep the scale at 100: at any other scale the OBJ
+   doesn't line up with the FBX and is ignored.
+3. Import the FBX as usual. The import dialog says it will look for the OBJ under **Use Poser Pose
+   as Rest**.
+
+An OBJ saved elsewhere or under another name can be set as **Poser Pose OBJ** in the **Poser** tab's
+**Import** panel instead; that field wins over a same-name OBJ beside the FBX. It stays set for the
+whole .blend, so clear it before importing another figure.
+
+With an OBJ found, the import takes the figure's rest shape from it. The status bar says how much
+that changed, and the **Poser Import Report** text block lists the difference by bone. An OBJ that
+doesn't match the FBX (another figure, pose or export scale) is ignored with a warning, and the
+shape is worked out from the skin weights as before. A small pose change between the two exports can
+slip past that check, so export them back to back. Only the figure's own mesh uses the OBJ: hair and
+clothing still come from the skin weights.
+
+Posing the figure in Blender afterwards still uses the FBX's skin weights, so bending a joint far
+from Poser's default pose can show the same kind of pinching.
+
 ## Exporting Millennium 4 figures
 
 Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,
@@ -83,6 +115,7 @@ vertices.
 |---|---|---|
 | Custom Normals | Off | Uses the FBX's normals instead of letting Blender compute them. |
 | Use Poser Pose as Rest | On | Imports the figure in the pose Poser shows: flat feet on Victoria 4 and Michael 4, stylized eyes on Aiko 4 and Hiro 4. Turn off for the figure's zero pose. |
+| Pose OBJ | Beside the FBX | Shows where the import looks for Poser's OBJ: a same-name `.obj` beside the FBX, or the file set as **Poser Pose OBJ** in the **Poser** tab's **Import** panel. See [Match Poser's shape exactly](#match-posers-shape-exactly-export-an-obj-too). |
 | Ignore Leaf Bones | Off | Skips the last bone of each chain. |
 | Force Connect Children | On | Connects child bones to their parent. |
 | Automatic Bone Orientation | On | Points each bone toward its child. |
