@@ -22,7 +22,9 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
     cr2_path: StringProperty(
         name="Figure CR2",
         description="Required for Daz3D Millennium 4 figures (V4/M4/A4/H4): the figure's .cr2, "
-                    "in its Runtime folder. Empty uses the CR2 the mesh was imported with",
+                    "in its Runtime folder. Used by Import Poser FBX and by Consolidate Shape Keys "
+                    "(where empty means the CR2 the mesh was imported with). Change it when "
+                    "importing a different Millennium 4 figure",
         subtype='FILE_PATH',
         default="",
     )

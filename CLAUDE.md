@@ -146,7 +146,10 @@ Standard scaffold layout. Four things worth knowing:
   `PHMBrow…` keys into Hiro 4's own brow morphs. No CR2 (or one that can't be read): the M4 pass is
   skipped with a warning and `obj["poser_m4_cr2_pending"]` is set; the re-run button with a CR2
   then runs only that pass (`finish_millennium4_names()`), giving the same keys and merge record.
-  The path is kept on the mesh as `poser_cr2_path`. The merge record keeps the body dial's empty
+  The path is kept on the mesh as `poser_cr2_path`. The field is the scene's
+  `poser_shapekeys_addon.cr2_path`, drawn in the sidebar's Import panel, not an import-operator
+  property: the import dialog is a file browser and can't open a second one for a `FILE_PATH`
+  field. The merge record keeps the body dial's empty
   stub (`Realistic.002`) among the head key's children: the re-run works from the stored record and
   can't tell a stub from a real child, and both paths must write the same record.
 - **The CR2 parser (`core/cr2/`) came from `feature/poser-library`** (1e5941e, verbatim, then
@@ -269,14 +272,14 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    into single sliders, no `.001`-suffixed, `JCM…` or empty keys left, a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
-   An M4 figure exported after `poser_scripts/unhide_morphs_for_fbx.py`, with **Figure CR2** set to
-   its `.cr2` (Hiro 4: `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`): one full-body key
+   An M4 figure exported after `poser_scripts/unhide_morphs_for_fbx.py`, with **Figure CR2** in the
+   **Import** panel set to its `.cr2` (the import dialog shows that file's name under Shape Keys) (Hiro 4: `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`): one full-body key
    (`FBMH4HiroBody` on Hiro 4) at its Poser value, no `JSM…` keys, no `PHMH4…`/`FHMH4…` piece beside
    its head key (`MouthLaugh`), `FHMH4Realistic` and `FHMH4HiroBase` instead of `Realistic` and
    `Hiro4`, `Stylized1` kept, `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
    morph names)` in the report, no right-eye distortion from the eyebrow slice, and with **Use Poser
    Pose as Rest** off the mesh matches the figure's no-morphs export (0.149 mm on
-   `H4_Morphs_Unhidden_H4Only-v2.fbx`). The same import with **Figure CR2** empty: a warning that the
+   `H4_Morphs_Unhidden_H4Only-v2.fbx`). The same import with **Figure CR2** cleared: a warning that the
    figure needs its CR2, `Realistic`/`Hiro4` and the pieces left as they are, and the panel says so;
    set the panel's **Figure CR2** and press **Consolidate Shape Keys** to get the keys above.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already

@@ -339,7 +339,14 @@ Replaces PR #47's prefix-stripping slice merge (`slice_target()`). Branch `feat/
   (a merged piece's own entry folds into the head key's; renamed keys are re-keyed and composed
   into `renamed`). `consolidate_poser_shapekeys(..., m4_names=None)` runs it after the generic
   pass; `finish_millennium4_names()` is the re-run path on an already-consolidated mesh.
-- Import dialog and re-run panel: a **Figure CR2** field. The import reads it once, only if a mesh
+- A **Figure CR2** field (`scene.poser_shapekeys_addon.cr2_path`), drawn in the sidebar's Import
+  and Shape Key Consolidation panels; the import dialog only shows the file name. It was first an
+  operator property in the dialog, but that dialog is Blender's file browser and a `FILE_PATH`
+  field there can't open a second one (owner's GUI test, 2026-12-05: "Cannot activate a file
+  selector dialog, one already open"). Ruled out: a plain paste-only string (no browsing), a second
+  file browser after import (the pending re-run already covers that), finding the CR2 from the FBX
+  (it carries no figure identity). The scene-wide field persists between imports, so a second M4
+  figure needs it changed; the manual says so. The import reads it once, only if a mesh
   has M4 names, and stores it on the mesh as `poser_cr2_path`. A CR2 that can't be read is a
   warning plus a report line; the import carries on as if none was given.
 

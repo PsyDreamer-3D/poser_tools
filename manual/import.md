@@ -53,11 +53,13 @@ A Hiro 4 exported this way matches Poser's own fully-morphed export to within 0.
 ### Point the import at the figure's CR2
 
 A Millennium 4 figure also needs its `.cr2`, the file Poser loads it from (Hiro 4's is
-`Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`). Paste its path into **Figure CR2** under
-**Shape Keys** in the import dialog. The CR2 says which shape keys are pieces of the same head
-morph, and which dial a shared label belongs to. The FBX records neither, and guessing from the names
-merged morphs that don't belong together. The CR2 is only read if the FBX has Millennium 4 morph
-names, so it's safe to leave set.
+`Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`). Set **Figure CR2** in the **Poser** tab's
+**Import** panel before clicking **Import Poser FBX**; the import dialog shows which file it will
+use under **Shape Keys**. The CR2 says which shape keys are pieces of the same head morph, and which
+dial a shared label belongs to. The FBX records neither, and guessing from the names merged morphs
+that don't belong together. The CR2 is only read if the FBX has Millennium 4 morph names, so it's
+safe to leave set for other figures. It stays set for the whole .blend, though: change it before
+importing a different Millennium 4 figure, or that figure gets the wrong CR2.
 
 A full-body morph comes in under its internal name (`FBMH4HiroBody`), not the dial's label. A head
 morph's pieces are merged into one shape key under the dial's label (`MouthLaugh`, `Stylized1`).
@@ -89,7 +91,7 @@ vertices.
 | Separate Figures | On | Splits conforming hair and clothing into their own armatures. |
 | Consolidate Shape Keys | On | Merges Poser's split morphs right after import. Turn off to get the raw shape keys. |
 | Legacy Daz3D Figure | Auto-Detect | How shape keys are grouped for Millennium 3 / 4 figures. See [Shape keys]({% link shape-keys.md %}#legacy-daz3d-figures). |
-| Figure CR2 | Empty | The figure's `.cr2`. Needed for Millennium 4 figures (Victoria 4, Michael 4, Aiko 4, Hiro 4); ignored for others. See [Point the import at the figure's CR2](#point-the-import-at-the-figures-cr2). |
+| Figure CR2 | None | Shows the `.cr2` the import will use. Set it in the **Poser** tab's **Import** panel, not here. Needed for Millennium 4 figures (Victoria 4, Michael 4, Aiko 4, Hiro 4); ignored for others. See [Point the import at the figure's CR2](#point-the-import-at-the-figures-cr2). |
 
 If something goes wrong partway through the armature fixes, Blender is returned to Object Mode and
 the error is shown. Please [report it]({% link troubleshooting.md %}#reporting-a-problem).

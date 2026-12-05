@@ -87,13 +87,10 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         items=_LEGACY_DAZ_MODE_ITEMS,
         default='AUTO',
     )
-    cr2_path: StringProperty(
-        name="Figure CR2",
-        description="Required for Daz3D Millennium 4 figures (V4/M4/A4/H4): the figure's .cr2, "
-                    "in its Runtime folder. Read only when the import has Millennium 4 morph names",
-        subtype='FILE_PATH',
-        default="",
-    )
+    # No CR2 property here: this dialog is itself Blender's file browser, and a FILE_PATH
+    # field drawn in it can't open a second one ("Cannot activate a file selector dialog,
+    # one already open"). The CR2 is the scene's poser_shapekeys_addon.cr2_path, set in
+    # the sidebar; the dialog only shows which file that is.
 
     def draw(self, context):
         # No property split: at the file browser's default width the split's
@@ -127,8 +124,12 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             sub.enabled = self.consolidate_shapekeys
             sub.label(text="Legacy Daz3D Figure:")
             sub.prop(self, "legacy_daz_mode", text="")
+            cr2_path = context.scene.poser_shapekeys_addon.cr2_path
             sub.label(text="Figure CR2 (Millennium 4):")
-            sub.prop(self, "cr2_path", text="")
+            if cr2_path:
+                sub.label(text=bpy.path.basename(cr2_path), icon='FILE')
+            else:
+                sub.label(text="None: set it in the Poser tab", icon='INFO')
 
     def _report_pose_bake(self, context, pose_bake):
         if pose_bake.error is not None:
@@ -321,7 +322,8 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             done = 0
             any_warning = False
             pending = 0
-            cr2_path = bpy.path.abspath(self.cr2_path) if self.cr2_path else ""
+            scene_cr2 = context.scene.poser_shapekeys_addon.cr2_path
+            cr2_path = bpy.path.abspath(scene_cr2) if scene_cr2 else ""
             m4_names = None
             cr2_tried = False
             for obj in mesh_objects:
