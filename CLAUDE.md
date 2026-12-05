@@ -229,7 +229,8 @@ pairing and label collisions from the CR2 (Phase 7), all resolved. Read it befor
 the way it is.
 
 `docs/handoff-m4-drivers.md` — planned spike: rebuilding Millennium 4 morph links (JSM/JCM first,
-then MCM and control dials) as Blender drivers from the CR2 chain, with a prefix-by-prefix trace of
+then MCM, control dials and the eye/jaw transforms head dials drive) as Blender drivers from the
+CR2 chain, with a prefix-by-prefix trace of
 what drives what and the Diffeomorphic DAZ Importer as prior art.
 
 ## Branching

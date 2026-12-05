@@ -29,9 +29,9 @@ are described from CR2 behavior only. Counts are Hiro 4's.
 
 | Prefix | Structure | Driven by | Drives | Driver needed? |
 |---|---|---|---|---|
-| FBM full body | BODY dial + hidden same-name slices on ~51 parts | its BODY dial | 1 MCM | No: slices merge on import |
+| FBM full body | BODY dial + hidden same-name slices on ~51 parts | its BODY dial | 1 MCM; on Aiko 4, `FBMMale` also scales 12 body parts | No for the shape (slices merge on import). Yes for part scales, same as FHM |
 | PBM partial body | as FBM, one region (hands, neck…) | its BODY dial | 1 MCM | No |
-| FHM full head | visible head key + slices on chest/neck/eyeBrow/eyes | its head channel | eye/jaw joint moves (70), MCMs | No for the shape. Its joint moves are baked by Use Poser Pose as Rest |
+| FHM full head | visible head key + slices on chest/neck/eyeBrow/eyes | its head channel | eye scale and moves, jaw moves (70), MCMs | No for the shape. **Yes for the eye/jaw transforms**: the pose bake captures them only at the export's dial values (below) |
 | PHM partial head | 145 visible, 34 hidden-only | expression dials (`PHMHappy`…), visemes, eye `xrot` | other PHMs, MCMs, CTRL | Yes for the eyelid-follows-eye and expression links |
 | JCM joint-controlled | hidden; M4 thumbs/hands (103), V4 limbs (26) | joint rotation, or JCM × JCM | other JCMs | **Yes: first** |
 | JSM (no source for the name) | hidden; M4 torso/limbs (219) | joint rotation, JSM × JSM, JSM − JSM | other JSMs | **Yes: first** |
@@ -69,7 +69,9 @@ this repo's GPL-3.0-or-later; credit if code is borrowed), active as of April 20
 - **Hidden sliders.** Dials with no shape become custom properties that drive keys. That's the
   pattern for CTRL/VSM/expression dials.
 - **ERC that moves joints** needs workarounds there (`ercMethod`, ERC bones) because Blender can't
-  morph an armature's rest pose. Our FHM joint moves are already baked into the rest pose.
+  morph an armature's rest pose. Our FHM joint moves are baked into the rest pose only at the
+  export's dial values; changing a head dial in Blender needs pose-bone drivers on top of that rest
+  (see Constraints).
 
 ## Constraints found so far
 
@@ -90,6 +92,30 @@ this repo's GPL-3.0-or-later; credit if code is borrowed), active as of April 20
 
   Step 3 below tests this. The foot `xrot` = 0 export has the foot JSMs at 0, so comparing it to
   the default-pose export separates the rotation's effect from the correctives'.
+- **Head dials move the eyes and jaw through bone channels, not shape** (owner, 2026-12-05: in Poser
+  the FHM head dials resize and move the eyes; in Blender they don't). Every FHM dial `deltaAdd`s
+  into `lEye`/`rEye` `scale` and `xtran`/`ytran`/`ztran`, and `upperJaw`/`lowerJaw` translations.
+  Hiro 4, in Poser units:
+
+  | Dial | Eye scale | Eye ztran | Jaw ztran |
+  |---|---|---|---|
+  | `FHMH4HiroBase` (Hiro4, default 1) | +0.75 | +0.0016 | +0.0045 |
+  | `FHMH4Realistic` | +0.05 | +0.0026 | −0.0008 |
+  | `FHMH4American1` | +0.85 | +0.0013 | +0.0048 |
+  | `FHMH4American2` | +0.62 | +0.0028 | +0.0035 |
+  | `FHMH4Stylized1` | +0.80 | +0.0009 | +0.0037 |
+  | `FHMH4Stylized2` | +0.10 | −0.0024 | −0.0029 |
+
+  The eyes also move in x (mirrored left/right) and y. Aiko 4 is the same shape of data, and
+  `FHMA4Stylized` also turns both jaws `xrot` +6°. A shape key can't carry any of it. Use Poser
+  Pose as Rest bakes the result at the export's dial values (`HiroBase` 1 → eyes 1 + 0.75 = 1.75×,
+  the A4/H4 eye fix in `CLAUDE.md`), so a head dial changed afterwards in Blender leaves the eyes
+  and jaw where the export put them. Rebuilding it means pose-bone drivers relative to the baked
+  rest: scale `(1 + Σ δᵢ·vᵢ) / (1 + Σ δᵢ·vᵢ,export)`, location `Σ δᵢ·(vᵢ − vᵢ,export)` converted to
+  Blender units and mapped onto the bone's local axes (same axis-map problem as the rotations).
+  The export's dial values are the FBX's shape-key values. Whether Poser adds scale deltas to 1 this
+  way is inferred from the 1.75× match, not tested with a second dial. Generator for the numbers:
+  `fhmjoints.py` in the session scratchpad, not committed.
 - **The runtime has to be on disk.** No CR2 chain, no links. The FBX path keeps working without it.
 - **Euler order.** Each actor lists its rotation channels in order (`rThigh`: yrot, zrot, xrot).
   That's presumably the Euler order the driver variable needs. Unverified.
@@ -100,8 +126,9 @@ this repo's GPL-3.0-or-later; credit if code is borrowed), active as of April 20
 ## Spike steps
 
 1. **Ground truth.** The owner exports Hiro 4 from Poser, with the unhide script, three ways:
-   default pose; `lFoot` `xrot` = −40 (twice the default); `lFoot` `xrot` = 0. Ground truth comes
-   from Poser, not from our own math.
+   default pose; `lFoot` `xrot` = −40 (twice the default); `lFoot` `xrot` = 0. For the eye/jaw
+   step, a fourth: default pose with the head dial `Realistic` at 1 and `Hiro4` at 0. Ground truth
+   comes from Poser, not from our own math.
 2. **One pair, pose bake off.** In headless Blender:
    - import with Use Poser Pose as Rest off, and keep `JSMlFtBUp` (scratch-skip the bake);
    - add a driver from the `lFoot` bone, through a hand-built axis map, scaled by −0.0222222 and
@@ -115,7 +142,11 @@ this repo's GPL-3.0-or-later; credit if code is borrowed), active as of April 20
    (owner's hypothesis above).
 4. **Generalize the axis map** from bone rest matrices for every JSM/JCM driver bone on Hiro 4, and
    check one combined corrective (a JSM × JSM `Times` pair) the same way.
-5. **Write up go/no-go**, with numbers. Only on a go, scope MCM and then the control dials
+5. **Eye/jaw transforms.** On the default-pose import, drive `lEye`/`rEye` scale and location and
+   the jaw locations from the FHM keys with the formulas above, set `FHMH4HiroBase` 0 and
+   `FHMH4Realistic` 1, and compare the eye and jaw vertices against the `Realistic` export. This
+   also tests the additive-scale inference.
+6. **Write up go/no-go**, with numbers. Only on a go, scope MCM and then the control dials
    (custom properties, CTRL bone drivers) as their own phases.
 
 ## Open questions for the owner
