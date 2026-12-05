@@ -1,6 +1,7 @@
 # Millennium 4 morph drivers — spike plan
 
-**Status: planned, not started** (owner, 2026-12-05). A spike decides go/no-go before any UI or
+**Status: step 5 (eye/jaw transforms) spiked, go** (2026-12-05; results under "Eye/jaw spike
+result" below). Steps 2-4 (joint correctives) not started. A spike decides go/no-go before any UI or
 operator work. Read `../CLAUDE.md` first; `handoff-shapekey-improvements.md` covers consolidation.
 
 ## Why this exists
@@ -158,8 +159,61 @@ this repo's GPL-3.0-or-later; credit if code is borrowed), active as of April 20
    the jaw locations from the FHM keys with the formulas above, set `FHMH4HiroBase` 0 and
    `FHMH4Realistic` 1, and compare the eye and jaw vertices against the `Realistic` export. This
    also tests the additive-scale inference.
+   **Done; go.** See "Eye/jaw spike result".
 6. **Write up go/no-go**, with numbers. Only on a go, scope MCM and then the control dials
    (custom properties, CTRL bone drivers) as their own phases.
+
+## Eye/jaw spike result (step 5, 2026-12-05)
+
+Owner's report: moving a head dial in Blender leaves the eyes and jaw where the export put them.
+Spike: `eyejaw_spike.py` in the session notes folder (headless, not committed).
+
+**Setup.** `Hiro4_2026-12-05@1249.fbx` (unhidden, Hiro4 at 1) imported with its CR2 and `Hiro4.obj`
+as the rest shape, so the rest is exact. Drivers on `lEye`/`rEye` scale and location and
+`upperJaw`/`lowerJaw` location, built from every FHM `deltaAdd` into those channels (Hiro 4: six
+dials into eye scale/x/y/z, five or six into each jaw's y/z; none into rotations). Each driver is
+`SCRIPTED`, its variables `SINGLE_PROP` on the mesh's `Key` datablock
+(`key_blocks["FHMH4Realistic"].value`):
+
+- scale: `(1 + Σ δ·v) / (1 + Σ δ·v_export)`, the same on all three axes;
+- location: `Σ c·(v − v_export)`, where `c` is the dial's Poser translation delta mapped to Blender
+  axes (x, −z, y), times 2.62128 m per Poser unit, then into the bone's rest frame with
+  `(armature.matrix_world.to_3x3() @ bone.matrix_local.to_3x3()).inverted()`.
+
+Then `FHMH4HiroBase` 0 and `FHMH4Realistic` 1, against Poser's `Hiro4_Realistic.obj` (Realistic 1,
+Hiro4 0), same vertex indices:
+
+| Part | Shape keys only (max / mean) | With drivers | Drivers + rigid upperJaw weights |
+|---|---|---|---|
+| lEye / rEye (2,099 each) | 23.13 / 14.4 mm | 0.02 / 0.02 mm | 0.02 / 0.02 mm |
+| upperJaw (4,869) | 13.96 / 14.0 mm | 13.96 / 1.2 mm (1,223 > 1 mm) | 0.01 / 0.01 mm |
+| lowerJaw (5,478) | 13.96 / 14.0 mm | 0.01 / 0.004 mm | 0.01 / 0.004 mm |
+| tongue01 (220) | 13.96 / 14.0 mm | 0.01 / 0.004 mm | 0.01 / 0.004 mm |
+| head (15,078) | 0.52 / 0.005 mm | unchanged | unchanged |
+
+At the export's own values the drivers are identity: 0.0006 mm from `Hiro4.obj`. That confirms the
+additive scale (deltas add to 1) and scaling about the bone head. The bone head is Poser's *current*
+actor origin, not the CR2's zero-pose one: the eye heads sit 10 mm from the CR2 origins because
+`FHMH4HiroBase` moves them, and that's the point Poser scales about.
+
+Findings for the implementation:
+
+- **Upper jaw needs rigid weights.** 1,372 of the `upperJaw` part's vertices carry some `Head` weight
+  in Poser's FBX (e.g. 0.97/0.03), so a translated jaw bone leaves the gums behind (the same weights
+  the posed OBJ already works around for the rest shape). Poser moves the actor rigidly; giving
+  those vertices full `upperJaw` weight matches it to 0.01 mm and changes nothing at rest. Exact
+  membership comes from the posed OBJ's `g` groups; without an OBJ, from the runtime base mesh
+  matched by position (~97 %, `plan-posed-obj-rest.md` in the notes) or the dominant weight. Not
+  decided; it is a weight edit on one rigid part, not weight-mapped rigging.
+- **Key names aren't the FHM names.** `FHMH4American1`/`2` and `Stylized1`/`2` arrive under their
+  labels (`American1`…), so the driver builder needs consolidation's internal-name → final-key map
+  (the merge record, or `millennium4_cr2_names()`), not a name lookup.
+- **Rest-frame assumption.** Poser's translation is in the parent's frame. Every head-chain rotation
+  is 0 in Hiro 4's default pose, so the spike treated that frame as world. A figure exported with
+  the head turned would need the parent's export rotation in the conversion.
+- **Not an eye/jaw problem:** neck, chest, hip and thighs differ from the `Realistic` export by up
+  to 16-18 mm even with `FBMH4HiroBody` at 0 (35 mm at 1). Setting `Hiro4` to 0 in Poser changes
+  more body dials than the one the FBX names; left for a separate look.
 
 ## Open questions for the owner
 
