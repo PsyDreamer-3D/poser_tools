@@ -19,6 +19,14 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
         default='AUTO',
     )
 
+    cr2_path: StringProperty(
+        name="Figure CR2",
+        description="Required for Daz3D Millennium 4 figures (V4/M4/A4/H4): the figure's .cr2, "
+                    "in its Runtime folder. Empty uses the CR2 the mesh was imported with",
+        subtype='FILE_PATH',
+        default="",
+    )
+
     weight_group_prefix: StringProperty(
         name="Vertex Group Prefix",
         description="Prefix to add to every vertex group name",

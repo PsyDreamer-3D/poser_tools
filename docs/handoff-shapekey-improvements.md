@@ -1,6 +1,7 @@
 # Shape-Key Handling Improvements — record
 
-Phases 1–6 are resolved (five shipped, Phase 5 ruled out); Phase 7 is planned. This is a record of what was
+Phases 1–7 are resolved (six shipped, Phase 5 ruled out except for Millennium 4, which Phase 7
+built on). This is a record of what was
 done and why — the per-phase sections and the decisions log are the reference for anyone touching
 `core/functionsShapeKeys.py`. Read `../CLAUDE.md` first for layout and design notes.
 
@@ -222,6 +223,13 @@ future "apply Poser pose" operator that genuinely needs canonical names).
 
 Spike scripts: `scratchpad/spike_cr2_names.py` (not committed).
 
+**Exception: Millennium 4 (Phase 7).** Blocker 1 doesn't hold for DAZ's Millennium 4 figures
+(Victoria 4, Michael 4, Aiko 4, Hiro 4): their CR2 is mostly `readScript` lines that pull in every
+morph channel, label, ERC link and delta from `!DAZ/…` files in the same Runtime. Blocker 3 was
+fixed for that case (the parser follows `readScript` and reads M4's ERC syntax). Blocker 2 doesn't
+arise: the pass only needs labels and internal names, both of which the M4 FBX uses verbatim. For
+every other figure the ruling stands.
+
 ---
 
 ## Phase 6 — Auto-detect legacy Daz3D naming — **DONE**
@@ -269,62 +277,100 @@ Forcing `OFF` on Aiko3 as a sanity check undercounts as expected (64 merges / 34
 
 ---
 
-## Phase 7 — Millennium 4 head/body label collisions — **PLANNED** (spike next)
+## Phase 7 — Millennium 4 names from the CR2 — **DONE**
 
-Builds on PR #47 (`merge_millennium4_slices()`, `core/morph_names.py`).
+Replaces PR #47's prefix-stripping slice merge (`slice_target()`). Branch `feat/m4-cr2-naming`.
 
-**Problem.** The owner saw the `Realistic` shape key on Hiro 4 change the face, where Poser's body
-Realistic dial doesn't. Tracing the CR2 chain (2026-12-05, `Mil4_Figures/Runtime`) showed DAZ gave
-two different dials the same label on the character add-ons, always a body (FBM) dial against a
-head (FHM) channel:
+**Problem.** Two things the FBX can't show:
 
-| Figure | Shared label | Body dial | Head channel |
-|---|---|---|---|
-| Hiro 4 | `Hiro4` | `FBMH4HiroBody` | `FHMH4HiroBase` |
-| Hiro 4 | `Realistic` | `FBMH4HiroRealistic` | `FHMH4Realistic` |
-| Aiko 4 | `Aiko4` | `FBMA4AikoBody` | `FHMA4AikoBase` |
-| Aiko 4 | `Realistic` | `FBMA4Realistic` | `FHMA4Realistic` |
-| Aiko 4 | `Stylized` | `FBMA4Stylized` | `FHMA4Stylized` |
+1. **Label collisions.** The owner saw the `Realistic` shape key on Hiro 4 change the face, where
+   Poser's body Realistic dial doesn't. Tracing the CR2 chain (2026-12-05, `Mil4_Figures/Runtime`)
+   showed DAZ gave a body dial and a head channel the same label on the character add-ons:
 
-Michael 4 and Victoria 4.2 base have none; no PHM label collides on any of the four.
+   | Figure | Shared label | Body dial | Head channel |
+   |---|---|---|---|
+   | Hiro 4 | `Hiro4` | `FBMH4HiroBody` | `FHMH4HiroBase` |
+   | Hiro 4 | `Realistic` | `FBMH4HiroRealistic` | `FHMH4Realistic` |
+   | Aiko 4 | `Aiko4` | `FBMA4AikoBody` | `FHMA4AikoBase` |
+   | Aiko 4 | `Realistic` | `FBMA4Realistic` | `FHMA4Realistic` |
+   | Aiko 4 | `Stylized` | `FBMA4Stylized` | `FHMA4Stylized` |
 
-In the unhidden Hiro 4 export (`H4_Morphs_Unhidden_H4Only-v2.fbx`) the raw keys are `Realistic`
-(the body dial's stub on the hidden `bodyMorphs` actor, 0 verts), `Realistic.001` (the head
-channel, 11,848 head verts) and `Realistic.002` (stub). The parent/child pass merges them into
-`Realistic` and the slice pass adds `FHMH4Realistic`, so `Realistic` is the head dial; the body
-dial arrives as `FBMH4HiroRealistic` (at most 0.89 mm on 431 head/eye verts, probably neck-seam
-blending — not checked). The data is right; the name points at the wrong dial.
+   Michael 4 and Victoria 4.2 have none. In `H4_Morphs_Unhidden_H4Only-v2.fbx` the key `Realistic`
+   is the head channel (11,891 head deltas); the body dial's stub is empty, and its hidden pieces
+   arrive as `FBMH4HiroRealistic`. The data was right; the name pointed at the wrong dial.
+2. **Which keys are pieces of which.** A head morph is a visible head channel under its label plus
+   hidden channels on other parts under its internal name. #47 paired them by stripping
+   `PHM`/`FHM` and a figure code. That missed `FHMH4HiroBase` (its head part is labelled `Hiro4`)
+   and **wrongly merged six unrelated pairs**: `PHMBrowInnerUpL` is a base-M4 hidden brow morph on
+   the head, driven by the `BrowInnerUp-DownL` dial, while the `BrowInnerUpL` key is Hiro 4's own
+   `PHMH4BrowInnerUpL`. Same for the other five `PHMBrow…` keys.
 
-**Proposal.**
-1. **Every FHM merge takes its internal name.** When `merge_millennium4_slices()` folds an FHM slice
-   into its plain-named key, rename the key to the FHM name (`Realistic` → `FHMH4Realistic`,
-   `Stylized1` → `FHMH4Stylized1`) and log it in the merge record's `renamed`. All FHM keys, not only
-   colliding ones: the FBX can't show which labels collide (the body stub arrives empty and is
-   removed), so a collision-only rule needs the CR2. The cost is that `American1`/`Stylized1` lose
-   their short labels too. It matches how body morphs already arrive (`FBMH4HiroRealistic`).
-2. **Optional: pair the character's own head base.** `FHM<code><Name>Base` → `<Name><generation>`
-   (`FHMH4HiroBase` → `Hiro4`, `FHMA4AikoBase` → `Aiko4`) would merge those slices into the head key,
-   then rule 1 names it `FHMH4HiroBase`. It rests on exactly two DAZ products; keep it narrow or leave
-   the two keys apart as now.
-3. **PHM merges keep the dial name** (`MouthLaugh`): no collisions, and that's the label users see in
-   Poser's Expressions group.
-4. **Merge record:** the empty body stubs merged into the head key in the parent/child pass are
-   listed as its children. Drop them from the record in the same change.
+**Owner's decisions (2026-12-05).**
+- **Millennium 4 figures require the CR2.** A user who exported the figure to FBX has it.
+- **Without one,** the import still runs the generic pass, skips the M4 pass, warns, and sets
+  `obj["poser_m4_cr2_pending"]`. The re-run button finishes the job once a CR2 is set.
+- **Only real collisions are renamed**, to the internal name of the dial with geometry
+  (`Realistic` → `FHMH4Realistic`, `Hiro4` → `FHMH4HiroBase`). `Stylized1`, `American1` and the
+  PHM dials keep their Poser labels. The earlier proposal (rename every FHM key, add a `Base` rule)
+  was dropped: it guessed from names what the CR2 states.
+- **The CR2 decides the pairing.** `slice_target()` and its prefix rule are gone.
+- **No merge-record version bump.** Its shape is unchanged; renames go in `renamed` as before.
+- **Unchanged:** the JSM bake, JCM deletion and the M4 legacy-detection veto stay name-based until
+  the driver spike (`handoff-m4-drivers.md`).
+- **The CR2 parser moved over from `feature/poser-library`** (verbatim first, then fixed), since
+  it'll need the same fixes there.
 
-**Spike steps.**
-1. Prototype rules 1–2 in a scratch script against the raw Hiro 4 v2 import; check the key list and
-   that the 0.149 mm NoMorphs comparison (pose bake off) is unchanged — this is a rename, so any
-   geometry change is a bug.
-2. Owner exports Aiko 4 with `poser_scripts/unhide_morphs_for_fbx.py` (no unhidden A4 export exists
-   yet), to check its three collisions and the `FHMA4…` names, which carry no `Aiko` in most cases.
-3. Re-run the Aiko 3 / LaFemme before-and-after comparison: no FHM keys there, so no change expected.
+**What shipped.**
+- `core/cr2/` (from `feature/poser-library` 1e5941e), then fixed for M4 chains:
+  `parse_file(follow_scripts=True)` splices `readScript` targets in, resolved case-insensitively
+  against the CR2's Runtime, with missing ones in `figure.unresolved_scripts`; repeated channels
+  merge (slot, then ERC, then delta injection); `valueOpTimes`/`Minus`/… are parsed; a bare
+  `Figure` target (no number) is handled; `hidden` and `delta_count` (from `indexes`, not
+  `numbDeltas`, which is the actor's vertex count) are stored; `skip_deltas` skips `d` lines.
+  Checked against the scratch tracer on all four figures: same labels, hidden flags, delta
+  presence and links; 0 unresolved scripts; ~1 s and ~45 MB per figure.
+- `core/morph_names.py`: `millennium4_cr2_names(figure)` returns `slice_targets` (N → L where a
+  visible targetGeom N with deltas is labelled L ≠ N and hidden N channels with deltas sit on other
+  actors), `collision_renames` (a label on more than one visible dial where exactly one has
+  geometry), `ambiguous_labels` (several with geometry: reported, left alone), `known_names`, and
+  `unresolved_scripts`. `read_millennium4_cr2(path)` wraps the parse and raises `CR2ReadError`.
+- `core/functionsShapeKeys.py`: `apply_millennium4_cr2_names()` merges pieces, renames
+  collisions, logs keys the CR2 doesn't name and unresolved scripts, and updates the merge record
+  (a merged piece's own entry folds into the head key's; renamed keys are re-keyed and composed
+  into `renamed`). `consolidate_poser_shapekeys(..., m4_names=None)` runs it after the generic
+  pass; `finish_millennium4_names()` is the re-run path on an already-consolidated mesh.
+- Import dialog and re-run panel: a **Figure CR2** field. The import reads it once, only if a mesh
+  has M4 names, and stores it on the mesh as `poser_cr2_path`. A CR2 that can't be read is a
+  warning plus a report line; the import carries on as if none was given.
 
-**Open questions for the owner.** Rule 1 for every FHM key, or only where the CR2 is available to
-show the collision? Rule 2 in or out? Does a rename change the merge-record contract enough to bump
-its `version`?
+**Results** (`H4_Morphs_Unhidden_H4Only-v2.fbx`, pose bake off):
+- With the CR2: 215 keys (#47: 210). 20 pieces merged (6 FHM, 14 PHM), `FHMH4HiroBase` and
+  `FHMH4Realistic` renamed, no `Hiro4`/`Realistic` keys; the six `PHMBrow…` keys #47 wrongly
+  merged are their own keys again. Against NoMorphs: 0.149 mm worst vertex, 0 over 1 mm, same as
+  #47 and as the raw import.
+- Without: 235 keys, pending flag set, same 0.149 mm. The re-run with the CR2 then gives the same
+  keys, values and merge record as the import with it, and a third press reports "already
+  consolidated".
+- Aiko 3, Aiko 3 SP and LaFemme: keys, values, merge record and report byte-identical to #47.
+  They have no M4 names, so the CR2 is never read.
+- Naming map on the runtime: collisions exactly as the table above, none ambiguous; 66 PHM + 6 FHM
+  piece pairs on Hiro 4, 64 + 8 on Aiko 4, 11 PHM on Michael 4, 9 + 3 on Victoria 4.2.
 
-**When built, update:** `CLAUDE.md` (slice-merge bullet), `manual/shape-keys.md` and
-`manual/import.md` (the Hiro4/FHMH4HiroBase note), `CHANGELOG.md`, `tests/test_morph_names.py`.
+**Dropped from the plan.** Removing the body dial's empty stub (`Realistic.002`) from the merge
+record's children. The re-run path works from the stored record after those keys are gone, so it
+can't tell a stub from a real child; doing it only at import would make the two paths write
+different records. The stub stays listed: a resolver mapping it to the head key gets a key that
+moves nothing for that name, which is what Poser's export gave it.
+
+**Not verified.**
+- Aiko 4: no unhidden export exists yet, so only the naming map is checked (its three
+  collisions come out as the table says). Needs an owner export.
+- A conforming item (clothing, hair) whose morphs carry M4 names gets the figure's CR2 applied
+  too. Only keys the CR2 pairs or renames are touched, but no such export has been tested.
+- In the import dialog, the CR2 field's browse button opens a file browser from inside one;
+  whether Blender allows that hasn't been checked in the GUI. Typing or pasting the path works
+  either way, and the re-run panel's field is outside the file browser.
+- The GUI smoke test (owner).
 
 ---
 
@@ -336,6 +382,10 @@ its `version`?
 - ~~Phase 1: does `startswith('JCM')` survive FBX export?~~ Yes — verified against LaFemme / Aiko3 / Kira.
 - ~~Phase 3: overlap-safe accumulation — fix or detect?~~ Detect only — real Poser splits are disjoint (probed).
 - ~~Phase 5: vendor a trimmed CR2 parser, or shared library?~~ Moot — Phase 5 ruled out; the CR2 rarely has the morphs.
+- ~~Phase 7: rename every FHM key, or only collisions?~~ Only collisions, from the CR2 (owner, 2026-12-05).
+- ~~Phase 7: name rules or the CR2 for M4?~~ The CR2, required for M4; without it the M4 pass waits for the re-run button.
+- ~~Phase 7: bump the merge-record version for renames?~~ No — the record's shape didn't change.
+- ~~Phase 7: where does the parser live?~~ Moved from `feature/poser-library` to `core/cr2/`; that branch picks up the fixes on its next merge of `main`.
 
 Test data: `~/Desktop/{LaFemme,Aiko3,Kira}.fbx` (binary FBX 7500, real morphs). `../FBX_Weightmap_Tests/`
 has `.cr2` sources + weight-map FBX exports (no morphs). Blender is runnable headless (`/snap/bin/blender`).
