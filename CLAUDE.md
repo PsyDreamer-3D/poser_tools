@@ -135,10 +135,9 @@ Standard scaffold layout. Four things worth knowing:
   morph-target dial on the figure's visible body parts, skipping Daz3D's empty slots (`-`,
   `EMPTY-…`). Each body part's slice then exports with its driven value (1.0 for a dialed-in
   morph), and consolidation merges the `.NNN` slices into one key. Measured on Hiro 4 (zero pose,
-  against Poser's `NoMorphs` export): `Test_Poser_Assets/H4_Morphs_Unhidden_H4Only.fbx` gives 0.149 mm
-  worst vertex, 0 verts over 1 mm, raw or consolidated, once its eyebrow slice (below) is
-  subtracted, versus 40.99 mm and 28,677 verts without unhiding. That export predates the script's
-  switched-off-part rule, so it still carries the slice.
+  against Poser's `NoMorphs` export): `Test_Poser_Assets/H4_Morphs_Unhidden_H4Only-v2.fbx`, exported
+  after this script, gives 0.149 mm worst vertex and 0 verts over 1 mm, raw or consolidated, versus
+  40.99 mm and 28,677 verts without unhiding. Consolidated, that's 324 shape keys, none empty.
   That beat a Blender-side spike injecting the runtime's `InjDeltas` files through the poser-library
   injection (2.92 mm, 146 verts): the export also carries the rotation-driven JSM correctives at
   their default-pose values, and it needs no runtime files. The spike also needed three
