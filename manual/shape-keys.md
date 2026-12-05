@@ -36,6 +36,16 @@ or on a mesh imported some other way.
   same label. The shape key with that label is the head morph, so it takes the head morph's internal
   name: `Realistic` becomes `FHMH4Realistic` and `Hiro4` becomes `FHMH4HiroBase` on Hiro 4 (also
   `Aiko4` and `Stylized` on Aiko 4). The body dial is the `FBM…` key. This also needs the CR2.
+- **Millennium 4 head dials move the eyes and jaw again.** In Poser, a full-head morph like
+  `FHMH4Realistic` or `FHMH4HiroBase` also resizes and moves the eyes and moves the jaws, through
+  the figure's bones rather than its shape. With the CR2 set, the import adds drivers to the eye and
+  jaw bones, so turning one of those shape keys in Blender does the same (on Hiro 4, within 0.02 mm
+  of Poser's own export). The upper jaw's vertices are given fully to the upper jaw bone, as Poser
+  moves that part in one piece; the FBX had some gum vertices weighted to the head, which left them
+  behind. With a [posed OBJ]({% link import.md %}#match-posers-shape-exactly-export-an-obj-too)
+  that's exact; without one the add-on goes by each vertex's largest weight, which misses a few gum
+  vertices. Two things aren't driven: the jaw rotation some Aiko 4 and Victoria 4 head morphs add,
+  and the eye movement from expression dials (`PHM…`). The report lists the first.
 - **Empty morphs are removed.** Poser's FBX export leaves out morphs marked hidden and writes the
   dials that drive them as empty shape keys. Daz3D's Millennium 4 figures build most full-body and
   head morphs that way, so dials like Stylized or the brow and mouth controls arrive with nothing
@@ -66,8 +76,8 @@ already been consolidated is left alone, with a message saying so. To start over
 
 One exception: a Millennium 4 figure imported without its CR2. The panel says it needs one. Set
 **Figure CR2** to the figure's `.cr2` and click **Consolidate Shape Keys**: only the Millennium 4
-step runs (merging head-morph pieces and renaming shared labels), with the same result as importing
-with the CR2 set. If **Figure CR2** is empty, the CR2 the mesh was imported with is used.
+step runs (merging head-morph pieces, renaming shared labels and adding the eye and jaw drivers),
+with the same result as importing with the CR2 set. If **Figure CR2** is empty, the CR2 the mesh was imported with is used.
 
 ## Legacy Daz3D figures
 

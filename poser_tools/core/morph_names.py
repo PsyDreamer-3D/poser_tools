@@ -25,6 +25,8 @@ docs/handoff-shapekey-improvements.md, Phase 7, has the trace these rules come f
 import re
 from dataclasses import dataclass, field
 
+from .dial_transforms import DialTransforms, collect_dial_transforms
+
 _M4_MARKER_RE = re.compile(r'^(?:PHM|FHM|FBM|JSM|MCM)')
 
 # Labels DAZ gives an unused morph slot; never a real dial name.
@@ -57,12 +59,22 @@ class Millennium4Names:
     known_names        every channel's internal name and label, to report keys the CR2 doesn't
                        have (morphs injected from outside the figure's own chain).
     unresolved_scripts readScript targets the parser couldn't find, for the report.
+    dial_transforms    head-dial links into the eyes' and jaws' transforms (core/dial_transforms.py),
+                       rebuilt as drivers once the keys have their final names.
     """
     slice_targets: dict = field(default_factory=dict)
     collision_renames: dict = field(default_factory=dict)
     ambiguous_labels: dict = field(default_factory=dict)
     known_names: set = field(default_factory=set)
     unresolved_scripts: list = field(default_factory=list)
+    dial_transforms: DialTransforms = field(default_factory=DialTransforms)
+
+    def key_name(self, internal_name):
+        """The shape key a dial ends up as after the M4 pass: its pieces merge into the key named
+        by its label, and a colliding label is renamed back ("FHMH4HiroBase" -> "Hiro4" ->
+        "FHMH4HiroBase", "FHMH4American1" -> "American1")."""
+        label = self.slice_targets.get(internal_name, internal_name)
+        return self.collision_renames.get(label, label)
 
 
 def _label(channel):
@@ -73,7 +85,8 @@ def _label(channel):
 def millennium4_cr2_names(figure):
     """Work out slice pairs and label collisions from a parsed CR2 (core/cr2/cr2_parser.Figure,
     read with follow_scripts=True so DAZ's !DAZ channel and injection files are in it)."""
-    names = Millennium4Names(unresolved_scripts=list(getattr(figure, 'unresolved_scripts', [])))
+    names = Millennium4Names(unresolved_scripts=list(getattr(figure, 'unresolved_scripts', [])),
+                             dial_transforms=collect_dial_transforms(figure))
 
     carrier_labels = {}      # N -> labels of visible targetGeoms N that have deltas
     carrier_actors = {}      # N -> actors those sit on

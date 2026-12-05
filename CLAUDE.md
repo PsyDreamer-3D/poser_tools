@@ -129,6 +129,27 @@ Standard scaffold layout. Four things worth knowing:
   (`blMilMan_m4b.obj` for Hiro 4, a Michael 4 morph, so there's no Hiro 4 OBJ in the runtime). It's
   the zero pose with no morphs; its groups match the FBX's vertices by position (~97 %), which could
   drive a rigid jaw fix but not the posed shape. Blender-side posing still uses the FBX weights.
+- **Millennium 4 head dials drive the eye and jaw bones** (owner, 2026-12-05;
+  `core/dial_transforms.py`, `core/m4_dial_drivers.py`; spike numbers in
+  `docs/handoff-m4-drivers.md`, "Eye/jaw spike result"). FHM dials scale and move the eyes and move
+  the jaws through ERC links into bone channels, which an FBX drops. With the CR2 set, after the M4
+  pass the import (and the re-run button) adds `SCRIPTED` pose-bone drivers reading the head-dial
+  keys: scale `(1 + Σ δ·v) / (1 + Σ δ·v_rest)`, location `Σ c·(v − v_rest)`, where `v_rest` is the
+  export value when Poser's pose was baked into the rest and 0 when it wasn't
+  (`mesh["poser_rest_from_poser_pose"]`, written by the import for the re-run). The first build saves
+  the rest values in `mesh["poser_rest_dial_values"]`; a later one reuses them, because by then the
+  user may have turned the dials and the keys no longer say what the rest was baked at. Hiro 4, Hiro4 → 0 and
+  Realistic → 1: eyes, jaws and tongue within 0.02 mm of `Hiro4_Realistic.obj`, against 23 mm without.
+  The upper jaw also gets rigid weights: weight held by a bone outside the part's own bone subtree
+  moves to the part's bone (Hiro 4: 1,372 gum vertices partly on `Head`), membership from the posed
+  OBJ's `g` groups (`mesh["poser_posed_obj_path"]`) or else the largest weight, which misses 260.
+  That's an edit to one rigid part's weights, not weight-mapped rigging. Scope is what the spike
+  measured: FHM `deltaAdd` into eye scale/translation and jaw translation. Left out and reported:
+  A4/V4's jaw `xrot` (needs the rotation axis map, spike steps 2-4) and any non-FHM source. PHM
+  expression dials also move the eyes, but with them an eye driver needs ~20 terms and Blender
+  silently cuts a driver expression at 255 characters (checked on 5.3); the builder refuses a longer
+  one rather than let it be cut. Assumes the head chain was unrotated at export, as in every M4
+  default pose.
 - **A few importer steps stay on `bpy.ops`** — `object.mode_set` (edit-bone access has no data-API
   equivalent), `armature.separate` (no way to split an armature via `bpy.data`), and one
   `object.transform_apply` on the fresh multi-object import selection. Each is commented in place.
@@ -275,7 +296,7 @@ to `main` directly.
 ## Testing
 
 `tests/` holds pytest tests for the pure-Python, no-`bpy` modules (`core/udim_math.py`,
-`core/naming.py`, `core/morph_names.py`, the CR2 parser in `core/cr2/`, and the numpy skinning helpers and frame-0 extraction in `core/fbx_rest_pose.py`,
+`core/naming.py`, `core/morph_names.py`, `core/dial_transforms.py`, the CR2 parser in `core/cr2/`, and the numpy skinning helpers and frame-0 extraction in `core/fbx_rest_pose.py`,
 whose tree bake needs Blender and is checked headless against `Test_Poser_Assets/`):
 `.venv/bin/python -m pytest tests/`. The Millennium 4 CR2 cases read the DAZ runtime on the owner's
 external drive and skip when it isn't mounted. Everything that touches `bpy` gets the manual smoke test:
@@ -306,6 +327,9 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    up `Hiro4.obj` beside it; **Poser Pose OBJ** set to an OBJ of another name (`Hiro4.obj` for
    `Hiro4_2026-12-05@1249.fbx`) overrides that. Either way: an Info line naming the OBJ the rest shape came from, no groin pinch, upper teeth inside the lips, and a per-bone list in the **Poser Import
    Report**; `Hiro4_Realistic.obj` instead gives a warning and the skinned shape. The same import
+   With the CR2 set, the **Poser Shapekey Report** has `Eye/jaw drivers: 18 on lEye, lowerJaw, rEye,
+   upperJaw`; setting `FHMH4HiroBase` to 0 and `FHMH4Realistic` to 1 shrinks the eyes and moves them
+   and the jaw forward, the gums with the teeth. The same import
    with **Figure CR2** cleared: a warning that the
    figure needs its CR2, `Realistic`/`Hiro4` and the pieces left as they are, and the panel says so;
    set the panel's **Figure CR2** and press **Consolidate Shape Keys** to get the keys above.

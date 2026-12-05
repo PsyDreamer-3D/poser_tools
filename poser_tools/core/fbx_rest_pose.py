@@ -135,6 +135,36 @@ def read_obj_vertices(path):
     return np.array(coords, dtype=np.float64)
 
 
+def read_obj_groups(path, names):
+    """``(vertex count, {name: sorted 0-based vertex indices})`` for the faces under each named group.
+
+    Poser writes a body part's faces under ``g <part>`` when Include body part names in
+    polygon groups is ticked (its default); a ``g`` line naming several groups counts for each.
+    A name with no faces maps to an empty list. Raises OSError if the file can't be read and
+    ValueError on a malformed face index.
+    """
+    wanted = set(names)
+    members = {name: set() for name in wanted}
+    current = set()
+    n_verts = 0
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line_no, line in enumerate(fh, 1):
+            if line.startswith("v "):
+                n_verts += 1
+            elif line.startswith("g "):
+                current = wanted.intersection(line.split()[1:])
+            elif line.startswith("f ") and current:
+                try:
+                    idx = [int(tok.split("/")[0]) for tok in line.split()[1:]]
+                except ValueError:
+                    raise ValueError(f"line {line_no} isn't a face: {line.strip()[:60]!r}") from None
+                # OBJ indices are 1-based; negative ones count back from the last vertex read.
+                idx = [i - 1 if i > 0 else n_verts + i for i in idx]
+                for name in current:
+                    members[name].update(idx)
+    return n_verts, {name: sorted(v) for name, v in members.items()}
+
+
 def rest_from_posed(posed, shapes):
     """The rest mesh that, with each shape key at its value, gives *posed*.
 

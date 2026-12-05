@@ -1,7 +1,7 @@
 # Millennium 4 morph drivers — spike plan
 
-**Status: step 5 (eye/jaw transforms) spiked, go** (2026-12-05; results under "Eye/jaw spike
-result" below). Steps 2-4 (joint correctives) not started. A spike decides go/no-go before any UI or
+**Status: step 5 (eye/jaw transforms) spiked, go, and built** (2026-12-05; results under "Eye/jaw
+spike result" below, the build in `core/m4_dial_drivers.py`, design note in `../CLAUDE.md`). Steps 2-4 (joint correctives) not started. A spike decides go/no-go before any UI or
 operator work. Read `../CLAUDE.md` first; `handoff-shapekey-improvements.md` covers consolidation.
 
 ## Why this exists
@@ -202,9 +202,9 @@ Findings for the implementation:
   in Poser's FBX (e.g. 0.97/0.03), so a translated jaw bone leaves the gums behind (the same weights
   the posed OBJ already works around for the rest shape). Poser moves the actor rigidly; giving
   those vertices full `upperJaw` weight matches it to 0.01 mm and changes nothing at rest. Exact
-  membership comes from the posed OBJ's `g` groups; without an OBJ, from the runtime base mesh
-  matched by position (~97 %, `plan-posed-obj-rest.md` in the notes) or the dominant weight. Not
-  decided; it is a weight edit on one rigid part, not weight-mapped rigging.
+  membership comes from the posed OBJ's `g` groups; without an OBJ, the largest weight (misses 260
+  of 4,869 on Hiro 4, with no false positives). Owner chose to reweight (2026-12-05); the runtime
+  base-mesh match (~97 %) was passed over as more machinery for the same gap.
 - **Key names aren't the FHM names.** `FHMH4American1`/`2` and `Stylized1`/`2` arrive under their
   labels (`American1`…), so the driver builder needs consolidation's internal-name → final-key map
   (the merge record, or `millennium4_cr2_names()`), not a name lookup.

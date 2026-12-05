@@ -127,6 +127,22 @@ def test_obj_reader_rejects_empty_and_malformed_files(tmp_path):
         rp.read_obj_vertices(str(bad))
 
 
+def test_obj_groups_collect_face_vertices_per_part(tmp_path):
+    obj = tmp_path / "fig.obj"
+    obj.write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 1 0\ng head\nf 1/1 2/2 3/3\n"
+                   "g upperJaw\nf 2 4 3\nf -1 -2 -3\ng lEye rEye\nf 1 2 4\n")
+    n, groups = rp.read_obj_groups(str(obj), ["upperJaw", "lEye", "tongue01"])
+    assert n == 4
+    assert groups == {"upperJaw": [1, 2, 3], "lEye": [0, 1, 3], "tongue01": []}
+
+
+def test_obj_groups_reject_malformed_faces(tmp_path):
+    obj = tmp_path / "bad.obj"
+    obj.write_text("v 0 0 0\ng upperJaw\nf a b c\n")
+    with pytest.raises(ValueError, match="line 3"):
+        rp.read_obj_groups(str(obj), ["upperJaw"])
+
+
 def test_sibling_obj_path_matches_the_fbx_name(tmp_path):
     fbx = tmp_path / "Hiro4.fbx"
     fbx.write_text("")

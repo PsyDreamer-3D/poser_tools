@@ -8,6 +8,7 @@ from ..core.functionsShapeKeys import (
     finish_millennium4_names,
     format_consolidation_summary,
 )
+from ..core.m4_dial_drivers import add_dial_drivers
 from ..core.morph_names import CR2ReadError, has_millennium4_names, read_millennium4_cr2
 from ..core.utils import _write_report
 
@@ -61,8 +62,10 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
 
         report = consolidate_poser_shapekeys(obj, shapekeys, options.legacy_daz_mode, m4_names)
         obj["morphs_consolidated"] = True
+        drv_lines = []
         if report["m4_cr2"] == "applied":
             obj.data[CR2_PATH_PROP] = cr2_path
+            drv_lines = add_dial_drivers(obj, m4_names)["log"]
 
         summary = format_consolidation_summary(report)
 
@@ -79,7 +82,7 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
         else:
             self.report({'INFO'}, summary)
 
-        _write_report(context, _REPORT_TEXT, header + ["", *report['log']])
+        _write_report(context, _REPORT_TEXT, header + ["", *drv_lines, *report['log']])
         return {'FINISHED'}
 
     def _finish_millennium4(self, context, obj, cr2_path):
@@ -96,12 +99,15 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
 
         out = finish_millennium4_names(obj, m4_names)
         obj.data[CR2_PATH_PROP] = cr2_path
+        drivers = add_dial_drivers(obj, m4_names)
         summary = (f"Millennium 4 names applied from the CR2: merged {len(out['slices_merged'])} "
                    f"head-morph piece(s), renamed {len(out['collision_renamed'])} label collision(s)")
+        if drivers["bones"]:
+            summary += f"; head dials now drive {', '.join(drivers['bones'])}"
         if out["overlaps"]:
             self.report({'WARNING'}, f"{summary}; {len(out['overlaps'])} with overlapping deltas — "
                                      f"see the '{_REPORT_TEXT}' text block.")
         else:
             self.report({'INFO'}, summary)
-        _write_report(context, _REPORT_TEXT, [summary, "", *out["log"]])
+        _write_report(context, _REPORT_TEXT, [summary, "", *drivers["log"], *out["log"]])
         return {'FINISHED'}

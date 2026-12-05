@@ -343,10 +343,22 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         if mirrored:
             self.report({'INFO'}, f"Moved {len(mirrored)} bone(s) back to their own side: {', '.join(mirrored)}")
 
+        if 'FINISHED' in result:
+            # What the eye/jaw drivers need to know about this import, kept on the mesh so the
+            # re-run button can build them later too (core/m4_dial_drivers.py).
+            from ..core.m4_dial_drivers import POSED_OBJ_PROP, REST_BAKED_PROP
+            rest_baked = bool(self.use_poser_pose and pose_bake.error is None)
+            obj_used = obj_file if (pose_bake.posed_obj or {}).get("status") == "used" else ""
+            for obj in mesh_objects:
+                obj.data[REST_BAKED_PROP] = rest_baked
+                if obj_used:
+                    obj.data[POSED_OBJ_PROP] = obj_used
+
         # Shape-key consolidation runs outside the import's progress context
         # (consolidate_poser_shapekeys drives its own progress bar). The only
         # early return above ('FINISHED' not in result) exits before this point.
         if self.consolidate_shapekeys and 'FINISHED' in result:
+            from ..core.m4_dial_drivers import add_dial_drivers
             from ..core.functionsShapeKeys import (
                 CR2_PATH_PROP,
                 consolidate_poser_shapekeys,
@@ -359,6 +371,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             done = 0
             any_warning = False
             pending = 0
+            driven_bones = []
             scene_cr2 = context.scene.poser_shapekeys_addon.cr2_path
             cr2_path = bpy.path.abspath(scene_cr2) if scene_cr2 else ""
             m4_names = None
@@ -379,8 +392,12 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                         self.report({'WARNING'}, f"Figure CR2 not used: {exc}")
                 rep = consolidate_poser_shapekeys(obj, key_blocks, self.legacy_daz_mode, m4_names)
                 obj["morphs_consolidated"] = True
+                drv_lines = []
                 if rep["m4_cr2"] == "applied":
                     obj.data[CR2_PATH_PROP] = cr2_path
+                    drivers = add_dial_drivers(obj, m4_names)
+                    driven_bones += drivers["bones"]
+                    drv_lines = drivers["log"]
                 done += 1
                 pending += rep["m4_cr2"] == "pending"
                 any_warning = any_warning or bool(rep["overlaps"]) or rep["m4_cr2"] == "pending"
@@ -388,12 +405,15 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                     f"=== {obj.name} ===",
                     format_consolidation_summary(rep),
                     *cr2_lines,
+                    *drv_lines,
                     *rep["log"],
                     "",
                 ]
             if report_lines:
                 _write_report(context, "Poser Shapekey Report", report_lines)
                 msg = f"Consolidated shape keys on {done} mesh(es) — see the 'Poser Shapekey Report' text block"
+                if driven_bones:
+                    msg += f". Head dials now drive {', '.join(driven_bones)}"
                 if pending:
                     msg += (f". {pending} mesh(es) have Millennium 4 morphs and need the figure's CR2: "
                             "set it in the Shape Key Consolidation panel and press Consolidate Shape Keys")
