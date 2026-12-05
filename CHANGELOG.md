@@ -13,6 +13,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - New import option **Use Poser Pose as Rest**, on by default. Every figure now imports in its Poser pose: LaFemme's rest pose has her default stance, with slightly bent knees. Untick it for the zero pose the importer used before. A figure exported in a custom pose gets that pose as its rest pose, so export from Poser's default pose.
+- Shape-key consolidation now removes empty shape keys instead of muting and keeping them, and the **Poser Shapekey Report** lists them with the reason. Poser's FBX export leaves out morphs marked hidden, so on Millennium 4 figures most full-body and head morph dials (Stylized, Built, the brow and mouth controls, …) arrived with nothing in them: 58–69 dead sliders per figure. Bone-driving dials such as LaFemme's Grasp and Spread go too.
 
 ## [1.1.1] - 2026-12-02
 

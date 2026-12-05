@@ -117,6 +117,17 @@ Standard scaffold layout. Three things worth knowing:
   `consolidate_poser_shapekeys()` removes them up front. FBX export bakes the corrective *shape*
   but discards the bone-rotation ERC link that drives it, so the key can never fire — keeping it
   is keeping dead weight. Poser's export uses both `"JCM Foo Bar"` and `"JCMrFooBar"` forms.
+- **Empty morph dials are deleted during consolidation** (owner, 2026-12-04) — a parent whose own key
+  and every child match the basis, listed in the report as `empty_removed` (was `empty_skipped`, which
+  muted them and kept them). Poser's FBX export writes a visible dial with no deltas of its own as a
+  one-vertex zero stub and skips `hidden 1` morph channels entirely. DAZ Millennium 4 builds most full-body and head morphs as a
+  visible BODY/head dial driving hidden per-actor `targetGeom`s (checked against the Hiro 4 runtime's
+  `InjDeltas.FBMH4HiroBody_ON.pz2`), so those dials arrive empty: 58–69 per M4-family test figure. A
+  dialed-in one only partly applies: Hiro 4's head morph keeps its head deltas, but its hidden neck,
+  chest, eye and eyebrow slaves, and the whole body morph, aren't in the file. The rest are control
+  dials that drive bones (LaFemme's Grasp/Spread, Hiro 3's ScaleHand). The FBX can't recover the
+  missing shapes; the deltas exist only in the runtime's `.pz2` files, a job for the poser-library
+  morph injection, not consolidation.
 - **Blender 5.1.2 crashes multi-figure FBX imports, and the add-on doesn't work around it.** Blender
   bug #156097 in `BM_mesh_bm_from_me()` (behind both `bm.from_mesh()` and entering Edit Mode)
   corrupts a mesh's UV / shape-key CustomData, so the 2nd or 3rd figure's `remove_loose_verts()`
@@ -189,7 +200,7 @@ whose tree bake needs Blender and is checked headless against `Test_Poser_Assets
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
    pointing forward, and on A4/H4 the eyes fill their sockets; unticking **Use Poser Pose as Rest**
    gives the zero pose (pointed feet, V4-size eyes). Shape keys: parent/child morphs collapsed
-   into single sliders, no `.001`-suffixed or `JCM…` keys left, a **Poser Shapekey Report** text
+   into single sliders, no `.001`-suffixed, `JCM…` or empty keys left, a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
