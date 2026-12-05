@@ -88,15 +88,29 @@ Standard scaffold layout. Three things worth knowing:
   FBX's own skin clusters and moves binds and `Lcl` values to the posed joints, matching bones by FBX
   uuid (conforming figures share bone names). Binds stay **rotation-free**, as Poser writes them: the
   importer orients leaf bones from the bind rotation, and rotated binds pointed `lToe` into the floor.
-  Ruled out: `use_anim` (the vendored animation path crashes on 5.x, `action.fcurves`); writing the
+  Ruled out: `use_anim` (see the Import Animation bullet below); writing the
   frame-0 values into `Lcl` and letting the importer pose the bones (it poses this rig wrong: toes at
   -5.7 cm where the FBX math gives +1.6 cm); a post-import apply-pose-as-rest (needs that same wrong
   pose, and pose locations don't survive `transform_apply`'s 0.01 scale). The hook swaps the vendored
   `parse_fbx.parse` for the duration of `load()` so the vendored copy stays as shipped; planning
   errors are caught there (load() would otherwise report them as "Couldn't open file") and the figure
   imports unbaked with a warning and a **Poser Import Report** text block, while a failure mid-write
-  cancels the import. If Import Animation is ever fixed, its frame-0 keys would apply the pose a
-  second time on top of the baked rest, so the curves would need re-basing.
+  cancels the import.
+- **Import Animation was removed; the operator always passes `use_anim=False`** (owner, 2026-12-04).
+  The vendored animation path calls `action.fcurves.new()`, gone with Blender 5's slotted actions, so
+  it crashed on every supported Blender. Blender 5.3's bundled `io_scene_fbx` fixes that in four lines
+  (`action.slots.new`, `animation_data.action_slot`, `anim_utils.action_ensure_channelbag_for_slot`,
+  `channelbag.fcurves.new(group_name=…)`), and with those on a scratch copy V4 imports, but broken:
+  the armature object gets object-level scale/location curves that re-apply the 0.01 import scale
+  after `transform_apply` has baked it (mesh 3.5 mm tall on every frame); pose-bone location keys
+  aren't rescaled; the roll / terminal-bone / mirror / neck fixes change bone rest orientation after
+  keys were written relative to it; `delete_body_bone` and `separate_armatures` leave dangling curves;
+  and with **Use Poser Pose as Rest** the key applies the pose twice. Every FBX in
+  `Test_Poser_Assets/` has one key per curve, the displayed pose the rest-pose bake already uses, so
+  there was nothing worth that work. Poser animation goes through Poser's BVH export and Blender's
+  BVH importer (prior art). If it ever comes back: port those four lines, then per bone re-base on the baked rest with
+  `B'(t) = K B(t) B(0)⁻¹ K⁻¹`, `K = R⁻¹ D_parent(0) R` (R the bone's armature-space rest,
+  `D_parent(0)` the parent's frame-0 deformation), and re-express keys after the edit-bone fixes.
 - **A few importer steps stay on `bpy.ops`** — `object.mode_set` (edit-bone access has no data-API
   equivalent), `armature.separate` (no way to split an armature via `bpy.data`), and one
   `object.transform_apply` on the fresh multi-object import selection. Each is commented in place.
@@ -182,7 +196,8 @@ whose tree bake needs Blender and is checked headless against `Test_Poser_Assets
 2. Import a Poser-exported FBX via the **Poser** N-panel tab → **Import** → **Import Poser FBX**
    (and once via **File → Import → Poser FBX (.fbx)**, which runs the same operator).
    **Legacy Daz3D Figure** defaults to **Auto-Detect** and doesn't need to be touched for an M3/M4
-   figure — only override it (**Force On**/**Force Off**) if detection guessed wrong. Check: mesh +
+   figure — only override it (**Force On**/**Force Off**) if detection guessed wrong. The dialog has
+   no **Import Animation** checkbox, and no action is created (Dope Sheet empty). Check: mesh +
    armature import, material-slot order restored, loose verts gone, bone rolls sane, neck centered,
    conforming figures split into their own armatures; on LaFemme, the Info log lists the four lower
    cheek/lip bones moved back to their own side. On an M4 figure (V4/M4/A4/H4 in
