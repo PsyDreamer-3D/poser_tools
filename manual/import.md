@@ -7,7 +7,7 @@ nav_order: 4
 
 **Poser** tab → **Import** → **Import Poser FBX**, or **File → Import → Poser FBX (.fbx)**.
 
-![The Import Poser FBX file browser, with the import options on the right: Import Animation, Custom Normals, the Armature section and the Shape Keys section](assets/import-dialog.png)
+![The Import Poser FBX file browser, with the import options on the right: Custom Normals, the Armature section and the Shape Keys section](assets/import-dialog.png)
 
 The importer is based on Blender's legacy FBX importer, which handles Poser's axes and bones better
 than the current one. After loading the file it fixes the things Poser exports get wrong:
@@ -36,7 +36,6 @@ the main one.
 
 | Option | Default | What it does |
 |---|---|---|
-| Import Animation | Off | Imports animation in the FBX. Usually not wanted for a figure. |
 | Custom Normals | Off | Uses the FBX's normals instead of letting Blender compute them. |
 | Use Poser Pose as Rest | On | Imports the figure in the pose Poser shows: flat feet on Victoria 4 and Michael 4, stylized eyes on Aiko 4 and Hiro 4. Turn off for the figure's zero pose. |
 | Ignore Leaf Bones | Off | Skips the last bone of each chain. |
@@ -49,3 +48,11 @@ the main one.
 
 If something goes wrong partway through the armature fixes, Blender is returned to Object Mode and
 the error is shown. Please [report it]({% link troubleshooting.md %}#reporting-a-problem).
+
+## Animation
+
+The importer doesn't import animation, even when the FBX has some. A still figure's export holds a
+single frame, the pose Poser shows, and **Use Poser Pose as Rest** already applies it. To bring a
+Poser animation into Blender, export it from Poser as BVH and import that with Blender's own
+**File → Import → Motion Capture (.bvh)**. It arrives as an armature of its own, not on the imported
+figure.
