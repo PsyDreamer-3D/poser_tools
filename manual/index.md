@@ -47,8 +47,8 @@ New to it? Start with the [quick start]({% link quick-start.md %}).
 
 ## Tested figures
 
-Aiko 3, Hiro 3 and LaFemme (including the AnimeGirl and AnimeBoy morphs). Other Poser figures should
-work too. If one doesn't, please
+Aiko 3, Hiro 3, Victoria 4, Michael 4, Aiko 4, Hiro 4 and LaFemme (including the AnimeGirl and
+AnimeBoy morphs). Other Poser figures should work too. If one doesn't, please
 [open an issue](https://github.com/PsyDreamer-3D/poser_tools/issues); the
 [troubleshooting page]({% link troubleshooting.md %}) says what to include.
 
