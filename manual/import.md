@@ -32,6 +32,33 @@ than the current one. After loading the file it fixes the things Poser exports g
 The main armature is named `Armature`. Conforming figures' armatures are hidden; their meshes follow
 the main one.
 
+## Exporting Millennium 4 figures
+
+Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,
+Michael 4, Aiko 4, Hiro 4) keep most full-body and head morphs in hidden parts, one per body part,
+driven by a visible dial, so those shapes never reach the FBX. Run the
+[Unhide Morphs for FBX](https://github.com/PsyDreamer-3D/poser_tools/blob/main/poser_scripts/unhide_morphs_for_fbx.py)
+script in Poser before exporting:
+
+1. Download `unhide_morphs_for_fbx.py`
+   ([raw file](https://raw.githubusercontent.com/PsyDreamer-3D/poser_tools/main/poser_scripts/unhide_morphs_for_fbx.py)).
+2. In Poser, select the figure, then **File → Run Python Script** and pick the file. Poser's Python
+   window says how many morph dials it unhid.
+3. Export the FBX as usual. Don't save the scene afterwards unless you want those dials to stay
+   visible in Poser.
+
+On import, each morph's body-part pieces merge back into one shape key, set to the value Poser had.
+A Hiro 4 exported this way matches Poser's own fully-morphed export to within 0.15 mm.
+
+The full-body morph comes in under its internal name (`FBMH4HiroBody`), not the dial's label. A head
+morph comes in as two shape keys: the head itself under the dial's label (`Hiro4`), and its neck, eye and
+chest pieces under the internal name (`FHMH4HiroBase`). Move them together.
+
+The script leaves two things hidden. Daz3D's empty morph slots stay hidden, because unhiding them
+exports thousands of empty shape keys. Body parts that are switched off, like Hiro 4's eyebrows, are
+skipped too: Poser leaves out their geometry but would write their morphs onto another part's
+vertices.
+
 ## Options
 
 | Option | Default | What it does |

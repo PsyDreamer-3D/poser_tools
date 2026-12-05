@@ -48,9 +48,11 @@ driven by a visible dial. The dial comes through empty and is removed on import;
 Shapekey Report** lists it. A morph that was dialed in when you exported can arrive partly
 applied: Hiro 4's head shape comes through, but not his body, neck or eye shape.
 
-The add-on can't rebuild those shapes from the FBX, because they aren't in it. To get the figure as
-Poser shows it, export it from Poser without morphs: the mesh then has every dialed-in morph applied,
-but no shape keys to dial.
+The add-on can't rebuild those shapes from the FBX, because they aren't in it. Export the figure
+again after running the unhide script in Poser; see
+[Exporting Millennium 4 figures]({% link import.md %}#exporting-millennium-4-figures). If you only
+need the figure as Poser shows it, export it from Poser without morphs instead: the mesh then has
+every dialed-in morph applied, but no shape keys to dial.
 
 ### Some vertex groups don't match their bones
 Renaming the bones renames the groups on meshes the armature deforms. For any other mesh, select it

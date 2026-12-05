@@ -28,8 +28,9 @@ or on a mesh imported some other way.
   dials that drive them as empty shape keys. Daz3D's Millennium 4 figures build most full-body and
   head morphs that way, so dials like Stylized or the brow and mouth controls arrive with nothing
   in them (58–69 on Victoria 4, Michael 4, Aiko 4 and Hiro 4). Dials that move bones rather than
-  the shape, like Grasp or Spread, arrive empty too. The report lists every one removed; see
-  [a morph is missing or only partly applied]({% link troubleshooting.md %}#a-morph-is-missing-or-only-partly-applied).
+  the shape, like Grasp or Spread, arrive empty too. The report lists every one removed. To keep
+  the morphs, run the unhide script in Poser before exporting; see
+  [Exporting Millennium 4 figures]({% link import.md %}#exporting-millennium-4-figures).
 - **Overlaps are reported.** If two children of one morph move the same vertex, both moves are added
   together, which can overshoot. Poser exports haven't shown this, but if it happens the report says
   so and the status bar shows a warning.
