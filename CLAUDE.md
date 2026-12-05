@@ -207,10 +207,16 @@ already solved it and reimplementing it worse isn't worth the scope. Don't resur
 
 ## Shape-key consolidation history
 
-`docs/handoff-shapekey-improvements.md` — a 5-phase pass over the consolidation flow, all resolved:
-diagnostics (report text block), JCM deletion, overlap detection (tripwire), merge metadata on
-`obj.data`, and a CR2 cross-reference that was spiked and ruled out. Read it before touching
-`core/functionsShapeKeys.py` — it records why each piece is shaped the way it is.
+`docs/handoff-shapekey-improvements.md` — phased passes over the consolidation flow: diagnostics
+(report text block), JCM deletion, overlap detection (tripwire), merge metadata on `obj.data`, a CR2
+cross-reference that was spiked and ruled out, and legacy Daz3D auto-detection, all resolved.
+Phase 7 (Millennium 4 head/body label collisions: `Realistic`, `Hiro4`, `Aiko4`, `Stylized`) is
+planned. Read it before touching `core/functionsShapeKeys.py` — it records why each piece is shaped
+the way it is.
+
+`docs/handoff-m4-drivers.md` — planned spike: rebuilding Millennium 4 morph links (JSM/JCM first,
+then MCM and control dials) as Blender drivers from the CR2 chain, with a prefix-by-prefix trace of
+what drives what and the Diffeomorphic DAZ Importer as prior art.
 
 ## Branching
 

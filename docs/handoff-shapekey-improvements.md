@@ -1,6 +1,6 @@
 # Shape-Key Handling Improvements — record
 
-All five phases are resolved (four shipped, Phase 5 ruled out). This is now a record of what was
+Phases 1–6 are resolved (five shipped, Phase 5 ruled out); Phase 7 is planned. This is a record of what was
 done and why — the per-phase sections and the decisions log are the reference for anyone touching
 `core/functionsShapeKeys.py`. Read `../CLAUDE.md` first for layout and design notes.
 
@@ -266,6 +266,65 @@ LaFemme detected `no` — 21 merges / 105 children, identical to the pre-change 
 result. Aiko3 detected `yes` — 84 merges / 419 children, identical to the pre-change result.
 Forcing `OFF` on Aiko3 as a sanity check undercounts as expected (64 merges / 344 children,
 17 fewer empty-morph skips) — confirms detection is actually doing the work, not a no-op.
+
+---
+
+## Phase 7 — Millennium 4 head/body label collisions — **PLANNED** (spike next)
+
+Builds on PR #47 (`merge_millennium4_slices()`, `core/morph_names.py`).
+
+**Problem.** The owner saw the `Realistic` shape key on Hiro 4 change the face, where Poser's body
+Realistic dial doesn't. Tracing the CR2 chain (2026-12-05, `Mil4_Figures/Runtime`) showed DAZ gave
+two different dials the same label on the character add-ons, always a body (FBM) dial against a
+head (FHM) channel:
+
+| Figure | Shared label | Body dial | Head channel |
+|---|---|---|---|
+| Hiro 4 | `Hiro4` | `FBMH4HiroBody` | `FHMH4HiroBase` |
+| Hiro 4 | `Realistic` | `FBMH4HiroRealistic` | `FHMH4Realistic` |
+| Aiko 4 | `Aiko4` | `FBMA4AikoBody` | `FHMA4AikoBase` |
+| Aiko 4 | `Realistic` | `FBMA4Realistic` | `FHMA4Realistic` |
+| Aiko 4 | `Stylized` | `FBMA4Stylized` | `FHMA4Stylized` |
+
+Michael 4 and Victoria 4.2 base have none; no PHM label collides on any of the four.
+
+In the unhidden Hiro 4 export (`H4_Morphs_Unhidden_H4Only-v2.fbx`) the raw keys are `Realistic`
+(the body dial's stub on the hidden `bodyMorphs` actor, 0 verts), `Realistic.001` (the head
+channel, 11,848 head verts) and `Realistic.002` (stub). The parent/child pass merges them into
+`Realistic` and the slice pass adds `FHMH4Realistic`, so `Realistic` is the head dial; the body
+dial arrives as `FBMH4HiroRealistic` (at most 0.89 mm on 431 head/eye verts, probably neck-seam
+blending — not checked). The data is right; the name points at the wrong dial.
+
+**Proposal.**
+1. **Every FHM merge takes its internal name.** When `merge_millennium4_slices()` folds an FHM slice
+   into its plain-named key, rename the key to the FHM name (`Realistic` → `FHMH4Realistic`,
+   `Stylized1` → `FHMH4Stylized1`) and log it in the merge record's `renamed`. All FHM keys, not only
+   colliding ones: the FBX can't show which labels collide (the body stub arrives empty and is
+   removed), so a collision-only rule needs the CR2. The cost is that `American1`/`Stylized1` lose
+   their short labels too. It matches how body morphs already arrive (`FBMH4HiroRealistic`).
+2. **Optional: pair the character's own head base.** `FHM<code><Name>Base` → `<Name><generation>`
+   (`FHMH4HiroBase` → `Hiro4`, `FHMA4AikoBase` → `Aiko4`) would merge those slices into the head key,
+   then rule 1 names it `FHMH4HiroBase`. It rests on exactly two DAZ products; keep it narrow or leave
+   the two keys apart as now.
+3. **PHM merges keep the dial name** (`MouthLaugh`): no collisions, and that's the label users see in
+   Poser's Expressions group.
+4. **Merge record:** the empty body stubs merged into the head key in the parent/child pass are
+   listed as its children. Drop them from the record in the same change.
+
+**Spike steps.**
+1. Prototype rules 1–2 in a scratch script against the raw Hiro 4 v2 import; check the key list and
+   that the 0.149 mm NoMorphs comparison (pose bake off) is unchanged — this is a rename, so any
+   geometry change is a bug.
+2. Owner exports Aiko 4 with `poser_scripts/unhide_morphs_for_fbx.py` (no unhidden A4 export exists
+   yet), to check its three collisions and the `FHMA4…` names, which carry no `Aiko` in most cases.
+3. Re-run the Aiko 3 / LaFemme before-and-after comparison: no FHM keys there, so no change expected.
+
+**Open questions for the owner.** Rule 1 for every FHM key, or only where the CR2 is available to
+show the collision? Rule 2 in or out? Does a rename change the merge-record contract enough to bump
+its `version`?
+
+**When built, update:** `CLAUDE.md` (slice-merge bullet), `manual/shape-keys.md` and
+`manual/import.md` (the Hiro4/FHMH4HiroBase note), `CHANGELOG.md`, `tests/test_morph_names.py`.
 
 ---
 
