@@ -127,6 +127,16 @@ def test_obj_reader_rejects_empty_and_malformed_files(tmp_path):
         rp.read_obj_vertices(str(bad))
 
 
+def test_sibling_obj_path_matches_the_fbx_name(tmp_path):
+    fbx = tmp_path / "Hiro4.fbx"
+    fbx.write_text("")
+    assert rp.sibling_obj_path(str(fbx)) == ""
+    (tmp_path / "Hiro4_Realistic.obj").write_text("")
+    assert rp.sibling_obj_path(str(fbx)) == ""
+    (tmp_path / "Hiro4.OBJ").write_text("")
+    assert rp.sibling_obj_path(str(fbx)) == str(tmp_path / "Hiro4.OBJ")
+
+
 def test_rest_from_posed_takes_each_dialed_morph_off_once():
     posed = np.array([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [2.0, 2.0, 2.0]])
     shapes = [

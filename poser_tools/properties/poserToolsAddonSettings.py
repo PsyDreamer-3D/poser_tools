@@ -32,9 +32,10 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
     posed_obj_path: StringProperty(
         name="Poser Pose OBJ",
         description="Optional: a Wavefront OBJ exported from Poser in the same pose as the FBX. "
-                    "Use Poser Pose as Rest then takes the rest shape from it instead of estimating "
-                    "it from the FBX's skin weights, which pinch the groin and miss the upper jaw on "
-                    "Daz3D Millennium 4 figures",
+                    "Only needed when it isn't saved beside the FBX under the same name, which is "
+                    "found without this. Use Poser Pose as Rest then takes the rest shape from it "
+                    "instead of estimating it from the FBX's skin weights, which pinch the groin and "
+                    "miss the upper jaw on Daz3D Millennium 4 figures",
         subtype='FILE_PATH',
         default="",
     )

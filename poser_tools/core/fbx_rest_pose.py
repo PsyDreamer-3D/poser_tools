@@ -21,6 +21,7 @@ also loads outside Blender.
 
 import array
 import contextlib
+import os
 import traceback
 from dataclasses import dataclass, field
 
@@ -95,6 +96,22 @@ POSER_UNIT_CM = 262.128
 _OBJ_MEDIAN_MAX = 0.005
 _OBJ_NEAR = 0.1
 _OBJ_NEAR_SHARE_MIN = 0.8
+
+
+def sibling_obj_path(fbx_path):
+    """The OBJ saved beside *fbx_path* under the same name (``Hiro4.obj`` for ``Hiro4.fbx``), or "".
+
+    Picking it up by name saves setting the sidebar field for every import
+    (owner, 2026-12-05). Poser's OBJ export asks for a file name of its own,
+    so a matching name means the user exported it for this FBX; one from
+    another pose is still caught by plan_pose_bake()'s match check. Only the
+    extension's case is relaxed: Windows writes ``.OBJ`` as readily as ``.obj``.
+    """
+    stem = os.path.splitext(fbx_path)[0]
+    for ext in (".obj", ".OBJ"):
+        if os.path.isfile(stem + ext):
+            return stem + ext
+    return ""
 
 
 def read_obj_vertices(path):

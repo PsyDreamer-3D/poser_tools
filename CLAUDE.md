@@ -106,8 +106,11 @@ Standard scaffold layout. Four things worth knowing:
   imports unbaked with a warning and a **Poser Import Report** text block, while a failure mid-write
   cancels the import. If Import Animation is ever fixed, its frame-0 keys would apply the pose a
   second time on top of the baked rest, so the curves would need re-basing.
-- **Poser's posed OBJ, when given, replaces the skinned rest mesh** (owner, 2026-12-05; scene
-  property `posed_obj_path`, sidebar Import panel). The bake's bones are right (toes, eyes, head under
+- **Poser's posed OBJ, when given, replaces the skinned rest mesh** (owner, 2026-12-05). The import
+  takes the OBJ saved beside the FBX under the same name (`Hiro4.obj` for `Hiro4.fbx`,
+  `sibling_obj_path()`), or the scene's `posed_obj_path` (sidebar Import panel) when that's set. The
+  lookup exists because the owner found setting a field per import too much on top of the extra
+  Poser export. The bake's bones are right (toes, eyes, head under
   0.4 mm against Poser's OBJ on Hiro 4), but Poser's FBX weights are a coarse stand-in for its joint
   zones: skinning put the groin 22 mm off, the ankles 21 mm (foot vertices weighted to the shin), and
   upper-jaw vertices weighted fully to `Head` missed the jaw's 11.7 mm move. Poser's OBJ export is
@@ -121,8 +124,11 @@ Standard scaffold layout. Four things worth knowing:
   difference per bone so it shows. One mesh only (the one whose face-vertex count matches): conforming
   items keep the estimate. Shape-key deltas and normals stay skinned. Ruled out: rebuilding Poser's
   joint-zone deformation from the CR2's joint parameters (same reasoning as weight-mapped rigging,
-  below), and moving only the jaw rigidly (fixes the teeth, not the legs). Blender-side posing still
-  uses the FBX weights.
+  below), and moving only the jaw rigidly (fixes the teeth, not the legs). Also ruled out as a
+  replacement for the export: the runtime base mesh the CR2's `figureResFile` names
+  (`blMilMan_m4b.obj` for Hiro 4, a Michael 4 morph, so there's no Hiro 4 OBJ in the runtime). It's
+  the zero pose with no morphs; its groups match the FBX's vertices by position (~97 %), which could
+  drive a rigid jaw fix but not the posed shape. Blender-side posing still uses the FBX weights.
 - **A few importer steps stay on `bpy.ops`** — `object.mode_set` (edit-bone access has no data-API
   equivalent), `armature.separate` (no way to split an armature via `bpy.data`), and one
   `object.transform_apply` on the fresh multi-object import selection. Each is commented in place.
@@ -296,9 +302,9 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `Hiro4`, `Stylized1` kept, `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
    morph names)` in the report, no right-eye distortion from the eyebrow slice, and with **Use Poser
    Pose as Rest** off the mesh matches the figure's no-morphs export (0.149 mm on
-   `H4_Morphs_Unhidden_H4Only-v2.fbx`). With **Poser Pose OBJ** set to the matching OBJ
-   (`Hiro4.obj` for `Hiro4_2026-12-05@1249.fbx`): an Info line that the rest shape came from the
-   OBJ, no groin pinch, upper teeth inside the lips, and a per-bone list in the **Poser Import
+   `H4_Morphs_Unhidden_H4Only-v2.fbx`). Importing `Hiro4.fbx` with **Poser Pose OBJ** empty picks
+   up `Hiro4.obj` beside it; **Poser Pose OBJ** set to an OBJ of another name (`Hiro4.obj` for
+   `Hiro4_2026-12-05@1249.fbx`) overrides that. Either way: an Info line naming the OBJ the rest shape came from, no groin pinch, upper teeth inside the lips, and a per-bone list in the **Poser Import
    Report**; `Hiro4_Realistic.obj` instead gives a warning and the skinned shape. The same import
    with **Figure CR2** cleared: a warning that the
    figure needs its CR2, `Realistic`/`Hiro4` and the pieces left as they are, and the panel says so;
