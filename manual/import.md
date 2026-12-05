@@ -50,9 +50,11 @@ script in Poser before exporting:
 On import, each morph's body-part pieces merge back into one shape key, set to the value Poser had.
 A Hiro 4 exported this way matches Poser's own fully-morphed export to within 0.15 mm.
 
-The full-body morph comes in under its internal name (`FBMH4HiroBody`), not the dial's label. A head
-morph comes in as two shape keys: the head itself under the dial's label (`Hiro4`), and its neck, eye and
-chest pieces under the internal name (`FHMH4HiroBase`). Move them together.
+A full-body morph comes in under its internal name (`FBMH4HiroBody`), not the dial's label. A head
+morph's pieces are merged into one shape key under the dial's label (`MouthLaugh`, `Stylized1`). One
+exception: the head shape that comes with the character itself, whose head part is labelled with the
+character's name (`Hiro4`) and its other pieces with the internal name (`FHMH4HiroBase`). Nothing in
+the file links those two, so they stay two shape keys; move them together.
 
 The script leaves two things hidden. Daz3D's empty morph slots stay hidden, because unhiding them
 exports thousands of empty shape keys. Body parts that are switched off, like Hiro 4's eyebrows, are

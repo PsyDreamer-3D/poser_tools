@@ -45,8 +45,12 @@ Standard scaffold layout. Four things worth knowing:
   figures use a `p`/`PBM` prefix convention instead of Blender's numeric-suffix convention, and both
   can theoretically co-occur, so `is_child_shapekey()` checks both independently.
 - **Legacy Daz3D detection is automatic, not a manual checkbox** (`docs/handoff-shapekey-improvements.md`
-  Phase 6) — an FBX carries no figure identity, but the raw shape-key names do: real M3/M4 exports
-  are reliably `p`/`PBM`-prefixed (410/637 on Aiko3) where LaFemme has zero such names. A Kira
+  Phase 6) — an FBX carries no figure identity, but the raw shape-key names do: real M3 exports
+  are reliably `p`/`PBM`-prefixed (410/637 on Aiko3) where LaFemme has zero such names. Millennium 4
+  names veto it (owner, 2026-12-04; `core/morph_names.py`'s `has_millennium4_names()`): an M4 export
+  made with the unhide script carries whole morphs named `PBMH4HandsSmooth` (66 keys with their
+  `.NNN` slices), which tripped detection and got renamed `H4HandsSmooth`. Any `PHM`/`FHM`/`FBM`/
+  `JSM`/`MCM` name means M4; no M3 or LaFemme test FBX has one. A Kira
   export had none either, although Kira is a Hiro 3 morph (M3-era): detection reads the names an
   export actually carries, not the figure's generation, which is what consolidation needs.
   `core/functionsShapeKeys.py`'s `detect_legacy_daz()` sniffs this before consolidation runs; `resolve_legacy_daz()` turns an `'AUTO'`/`'ON'`/`'OFF'` mode into the bool
@@ -120,6 +124,20 @@ Standard scaffold layout. Four things worth knowing:
   `consolidate_poser_shapekeys()` removes them up front. FBX export bakes the corrective *shape*
   but discards the bone-rotation ERC link that drives it, so the key can never fire — keeping it
   is keeping dead weight. Poser's export uses both `"JCM Foo Bar"` and `"JCMrFooBar"` forms.
+- **JSM morphs (Millennium 4 joint correctives) are baked into the Basis, then deleted** (owner,
+  2026-12-04; `bake_and_remove_jsm_shapekeys()`). Same reason as JCMs, but an M4 export made with
+  the unhide script carries 22 of Hiro 4's 219 JSM keys at non-zero values from the default pose
+  (feet 0.44, thighs 0.02-0.06; 130 verts, up to 2.9 mm). Deleting them outright put the figure
+  2.9 mm off Poser's no-morphs export, so their mix is added to the Basis, every other key and the
+  mesh vertices first. Every JCM in that export is at 0, so JCMs need no bake.
+- **Millennium 4 head-morph slices merge into the visible head key** (owner, 2026-12-04;
+  `merge_millennium4_slices()`, a pass after the parent/child one). A PHM/FHM morph is a visible
+  head channel labelled with the plain name (`MouthLaugh`) plus hidden channels on other body
+  parts labelled with the internal name (`PHMH4MouthLaugh`), so the unhide export gives two keys
+  per dial (20 PHM and 5 FHM pairs on Hiro 4). `core/morph_names.py`'s `slice_target()` strips
+  `PHM`/`FHM` and an optional `V4`/`M4`/`A4`/`H4` code and merges only when that key exists. MCM is
+  excluded: `MCMH4EyeSquintL` beside `EyeSquintL` is a different corrective (3,305 vs 2,891 verts).
+  The merge record lists the slices as children of the head key.
 - **Empty morph dials are deleted during consolidation** (owner, 2026-12-04) — a parent whose own key
   and every child match the basis, listed in the report as `empty_removed` (was `empty_skipped`, which
   muted them and kept them). Poser's FBX export writes a visible dial with no deltas of its own as a
@@ -149,10 +167,11 @@ Standard scaffold layout. Four things worth knowing:
   `eyeBrow`) are skipped: Poser leaves their geometry out of the FBX but writes their unhidden
   slices onto another part's vertices (the eyebrow slice of `FHMH4HiroBase` hit 879 right-eye verts,
   30 mm). The script's PoserPython calls (`Hidden`, `SetHidden`, `IsMorphTarget`, `Visible`) come
-  from forum examples, not the Methods Manual; it is verified by running it in Poser. Naming isn't
-  fixed up: the body morph arrives as `FBMH4HiroBody` (its internal name, which the slices carry),
-  and a head morph as two keys, the FBX's visible head part under the label (`Hiro4`) and the
-  neck/eye/chest slices as `FHMH4HiroBase`.
+  from forum examples, not the Methods Manual; it is verified by running it in Poser. The body
+  morph arrives as `FBMH4HiroBody` (its internal name, which the slices carry; the visible BODY dial
+  is an empty stub). The character's own head morph stays two keys: its head part is labelled with
+  the character's name (`Hiro4`), not derivable from `FHMH4HiroBase`, so the slice merge (above)
+  can't pair them.
 - **Blender 5.1.2 crashes multi-figure FBX imports, and the add-on doesn't work around it.** Blender
   bug #156097 in `BM_mesh_bm_from_me()` (behind both `bm.from_mesh()` and entering Edit Mode)
   corrupts a mesh's UV / shape-key CustomData, so the 2nd or 3rd figure's `remove_loose_verts()`
@@ -209,7 +228,7 @@ to `main` directly.
 ## Testing
 
 `tests/` holds pytest tests for the pure-Python, no-`bpy` modules (`core/udim_math.py`,
-`core/naming.py`, and the numpy skinning helpers and frame-0 extraction in `core/fbx_rest_pose.py`,
+`core/naming.py`, `core/morph_names.py`, and the numpy skinning helpers and frame-0 extraction in `core/fbx_rest_pose.py`,
 whose tree bake needs Blender and is checked headless against `Test_Poser_Assets/`):
 `.venv/bin/python -m pytest tests/`. Everything that touches `bpy` gets the manual smoke test:
 
@@ -229,8 +248,11 @@ whose tree bake needs Blender and is checked headless against `Test_Poser_Assets
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
    An M4 figure exported after `poser_scripts/unhide_morphs_for_fbx.py`: one full-body key
-   (`FBMH4HiroBody` on Hiro 4) at its Poser value, no right-eye distortion from the eyebrow slice,
-   and with **Use Poser Pose as Rest** off the mesh matches the figure's no-morphs export.
+   (`FBMH4HiroBody` on Hiro 4) at its Poser value, no `JSM…` keys, no `PHM…`/`FHM…` key beside a
+   same-named head key (`MouthLaugh`), `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
+   morph names)` in the report, no right-eye distortion from the eyebrow slice, and with **Use Poser
+   Pose as Rest** off the mesh matches the figure's no-morphs export (0.149 mm on
+   `H4_Morphs_Unhidden_H4Only-v2.fbx`).
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.
