@@ -25,10 +25,6 @@ class OT_ImportPoserFBX(bpy.types.Operator):
     filepath: StringProperty(subtype='FILE_PATH')
     filter_glob: StringProperty(default="*.fbx", options={'HIDDEN'})
 
-    use_anim: BoolProperty(
-        name="Import Animation",
-        default=False,
-    )
     use_custom_normals: BoolProperty(
         name="Custom Normals",
         description="Import custom normals, if available (otherwise Blender will recompute them)",
@@ -96,7 +92,6 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         layout.use_property_split = False
         layout.use_property_decorate = False
 
-        layout.prop(self, "use_anim")
         layout.prop(self, "use_custom_normals")
 
         header, body = layout.panel("POSER_FBX_import_armature", default_closed=False)
@@ -183,7 +178,10 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 result = import_fbx.load(
                     self, context,
                     filepath=self.filepath,
-                    use_anim=self.use_anim,
+                    # Never on: the vendored animation path predates Blender 5's
+                    # slotted actions, and the result wouldn't survive the fixes
+                    # below anyway. See "Import Animation was removed" in CLAUDE.md.
+                    use_anim=False,
                     use_custom_normals=self.use_custom_normals,
                     force_connect_children=self.force_connect_children,
                     automatic_bone_orientation=self.automatic_bone_orientation,
