@@ -47,9 +47,10 @@ The [manual](https://psydreamer-3d.github.io/poser_tools/) covers every option.
 
 Exporting a Victoria 4, Michael 4, Aiko 4 or Hiro 4 figure? Run
 [`poser_scripts/unhide_morphs_for_fbx.py`](poser_scripts/unhide_morphs_for_fbx.py) in Poser first, or
-most of its morphs are left out of the FBX. The manual's
-[Import](https://psydreamer-3d.github.io/poser_tools/import.html#exporting-millennium-4-figures) page
-has the steps.
+most of its morphs are left out of the FBX, and set **Figure CR2** in the **Import** panel to the
+figure's `.cr2` before importing. For any figure, an OBJ exported from Poser beside the FBX, under
+the same name, makes the rest shape match Poser exactly. The manual's
+[Import](https://psydreamer-3d.github.io/poser_tools/import.html) page has the steps.
 
 ---
 

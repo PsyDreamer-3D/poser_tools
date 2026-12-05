@@ -221,9 +221,9 @@ Findings for the implementation:
 
 ## Open questions for the owner
 
-- Should drivers be optional at import (they need the runtime path), or a separate operator run
-  after import that points at the CR2?
-- Where does it live? It needs the CR2 parser, so `feature/poser-library` (per the branching rule
-  in `CLAUDE.md`) rather than `main`.
-- When drivers are on: keep JCMs/JSMs as driven keys instead of deleting/baking them? That reverses
-  two documented decisions for M4 figures only.
+- Answered by step 5 (2026-12-05): drivers aren't a separate option. They're built whenever the
+  M4 pass runs with a CR2, at import or from the re-run button, since the CR2 that pass already
+  needs is all they read. They live on `feature/m4-figures`, not `feature/poser-library`: the CR2
+  parser was brought over (`CLAUDE.md`, "The CR2 parser").
+- Still open, for steps 2-4: keep JCMs/JSMs as driven keys instead of deleting/baking them? That
+  reverses two documented decisions for M4 figures only.

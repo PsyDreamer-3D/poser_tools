@@ -10,7 +10,8 @@ nav_order: 8
 The add-on explains itself in text blocks, not in the system console. Open a **Text Editor** area and
 pick one from its list:
 
-- **Poser Import Report**: why Poser's pose couldn't be applied, when the import warns about it.
+- **Poser Import Report**: how far a posed OBJ moved the rest shape, bone by bone, or why it wasn't
+  used; and why Poser's pose couldn't be applied, when the import warns about it.
 - **Poser Shapekey Report**: what shape-key consolidation merged, kept, renamed and removed.
 - **Poser UDIM Report**: the UDIM plan, the files written, and any warnings.
 
@@ -36,6 +37,13 @@ and Hiro 4 smaller eyes.
 The importer couldn't apply Poser's pose, so the figure came in at its zero pose. The **Poser Import
 Report** text block has the details; please [report it](#reporting-a-problem) with that text.
 
+### "Poser Pose OBJ … not used"
+The OBJ didn't match the FBX, so the rest shape was worked out from the skin weights instead. The
+message says why. Usually the OBJ is of another figure or pose, was exported at a scale other than
+100 %, or has hair, clothing or props in it, so no mesh in the FBX has its vertex count. Export the
+OBJ again right after the FBX, of the figure alone; see
+[Match Poser's shape exactly]({% link import.md %}#match-posers-shape-exactly-export-an-obj-too).
+
 ### My shape keys weren't merged
 Check the import dialog had **Consolidate Shape Keys** on. If it was off, select the mesh and click
 **Consolidate Shape Keys** in the **Shape Key Consolidation** panel. If a Millennium 3 / 4 figure's morphs still
@@ -50,6 +58,12 @@ figure's `.cr2` and click **Consolidate Shape Keys**. See
 If the report says the CR2 couldn't be read, or that some of its files weren't found, check the
 `.cr2` is the one in the Runtime folder the figure's morph files are in: Daz3D's figures read most of
 their morphs from other files in that Runtime.
+
+### Turning a head morph doesn't move the eyes or jaw
+The eye and jaw drivers are only added to a Millennium 4 figure imported with its CR2; see the entry
+above. With the CR2 set, check the **Poser Shapekey Report** for its `Eye/jaw drivers` line. Two
+things aren't driven yet: the jaw rotation from Aiko 4's (and Victoria 4's) Stylized head morph,
+and the eye movement from expression dials (`PHM…`).
 
 ### A morph is missing or only partly applied
 Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,

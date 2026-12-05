@@ -99,8 +99,8 @@ Where Daz3D gave a body dial and a head morph the same label, the head morph's s
 internal name instead, so it isn't mistaken for the body dial: on Hiro 4, `FHMH4HiroBase` (labelled
 `Hiro4` in Poser) and `FHMH4Realistic` (`Realistic`); on Aiko 4, also `FHMA4Stylized`.
 
-Without the CR2 the figure still imports, but head morphs stay split in two and the shared labels
-aren't fixed. The status bar and the **Poser Shapekey Report** say so. Set **Figure CR2** in the
+Without the CR2 the figure still imports, but head morphs stay split in two, the shared labels
+aren't fixed, and turning a head morph doesn't move the eyes or jaw. The status bar and the **Poser Shapekey Report** say so. Set **Figure CR2** in the
 **Shape Key Consolidation** panel afterwards and click **Consolidate Shape Keys** to finish; see
 [Shape keys]({% link shape-keys.md %}#running-it-again).
 

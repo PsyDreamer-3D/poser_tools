@@ -67,6 +67,11 @@ Each run writes a **Poser Shapekey Report** text block: what was merged into wha
 renamed, which JCMs, JSMs and empty morphs were removed, and whether the figure was treated as a legacy Daz3D figure. Open a
 Text Editor and pick it from the list.
 
+On a Millennium 4 figure it also says whether the CR2 was read, which head-morph pieces were merged
+and which labels renamed, which bones the head dials now drive (`Eye/jaw drivers: 18 on lEye,
+lowerJaw, rEye, upperJaw` on Hiro 4), how many upper-jaw vertices were reweighted, and any link
+that isn't driven.
+
 What was merged is also saved on the mesh (`poser_shapekey_merges` in the mesh's custom properties).
 
 ## Running it again
