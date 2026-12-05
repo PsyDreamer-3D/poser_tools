@@ -60,6 +60,13 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         items=_BONE_AXES,
         default='X',
     )
+    use_poser_pose: BoolProperty(
+        name="Use Poser Pose as Rest",
+        description="Import the figure in the pose Poser shows instead of its zero pose: "
+                    "flattens Victoria 4 / Michael 4 feet and keeps Aiko 4 / Hiro 4 eyes and jaw "
+                    "at their stylized size and position",
+        default=True,
+    )
     separate_figures: BoolProperty(
         name="Separate Figures",
         description="Separate conforming figures (hair, clothing) into their own armatures "
@@ -95,6 +102,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         header, body = layout.panel("POSER_FBX_import_armature", default_closed=False)
         header.label(text="Armature")
         if body:
+            body.prop(self, "use_poser_pose")
             body.prop(self, "ignore_leaf_bones")
             body.prop(self, "force_connect_children")
             body.prop(self, "automatic_bone_orientation")
@@ -113,12 +121,34 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             sub.label(text="Legacy Daz3D Figure:")
             sub.prop(self, "legacy_daz_mode", text="")
 
+    def _report_pose_bake(self, context, pose_bake):
+        if pose_bake.error is not None:
+            from ..core.utils import _write_report
+            _write_report(context, "Poser Import Report", [
+                "Poser's pose was not applied to the rest pose; the figure was imported in its zero pose.",
+                "",
+                pose_bake.traceback,
+            ])
+            self.report({'WARNING'}, f"Poser pose not applied, so feet and eyes may not match Poser: "
+                                     f"{pose_bake.error} (see the 'Poser Import Report' text block)")
+            return
+        summary = pose_bake.summary
+        if not summary or not summary["bones_moved"]:
+            return
+        msg = f"Applied Poser's pose to the rest pose: {len(summary['bones_moved'])} bone(s) moved"
+        if summary["bones_scaled"]:
+            msg += f", scale baked on {', '.join(summary['bones_scaled'])}"
+        if summary["skipped"]:
+            msg += f"; not adjusted: {'; '.join(summary['skipped'])}"
+        self.report({'WARNING'} if summary["skipped"] else {'INFO'}, msg)
+
     def invoke(self, context, event):
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
 
     def execute(self, context):
         from ..vendor.io_scene_fbx import import_fbx
+        from ..core.fbx_rest_pose import poser_pose_baked
         from ..core.functionsArmature import (
             fix_camera_target_bones,
             center_neck_bone_tail,
@@ -147,22 +177,25 @@ class OT_ImportPoserFBX(bpy.types.Operator):
 
         try:
             wm.progress_update(0)
-            result = import_fbx.load(
-                self, context,
-                filepath=self.filepath,
-                use_anim=self.use_anim,
-                use_custom_normals=self.use_custom_normals,
-                force_connect_children=self.force_connect_children,
-                automatic_bone_orientation=self.automatic_bone_orientation,
-                ignore_leaf_bones=self.ignore_leaf_bones,
-                primary_bone_axis=self.primary_bone_axis,
-                secondary_bone_axis=self.secondary_bone_axis,
-                axis_forward='-Z',
-                axis_up='Y',
-                use_image_search=True,
-                use_custom_props=True,
-                use_prepost_rot=True,
-            )
+            # Bakes Poser's displayed pose into the parsed file before the importer
+            # builds anything; see core/fbx_rest_pose.py for why it's needed.
+            with poser_pose_baked(self.use_poser_pose) as pose_bake:
+                result = import_fbx.load(
+                    self, context,
+                    filepath=self.filepath,
+                    use_anim=self.use_anim,
+                    use_custom_normals=self.use_custom_normals,
+                    force_connect_children=self.force_connect_children,
+                    automatic_bone_orientation=self.automatic_bone_orientation,
+                    ignore_leaf_bones=self.ignore_leaf_bones,
+                    primary_bone_axis=self.primary_bone_axis,
+                    secondary_bone_axis=self.secondary_bone_axis,
+                    axis_forward='-Z',
+                    axis_up='Y',
+                    use_image_search=True,
+                    use_custom_props=True,
+                    use_prepost_rot=True,
+                )
             wm.progress_update(40)
 
             if 'FINISHED' not in result:
@@ -259,6 +292,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         finally:
             wm.progress_end()
 
+        self._report_pose_bake(context, pose_bake)
         if mirrored:
             self.report({'INFO'}, f"Moved {len(mirrored)} bone(s) back to their own side: {', '.join(mirrored)}")
 
