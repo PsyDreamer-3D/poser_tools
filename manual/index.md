@@ -15,8 +15,8 @@ the seams.
 
 ## What it does
 
-- **[Import]({% link import.md %})** a Poser FBX with the armature, materials and mesh cleaned up:
-  camera-target bone fixed, neck centered, bone rolls recalculated, seam vertices removed, Poser's
+- **[Import]({% link import.md %})** a Poser FBX in the pose Poser shows, with the armature,
+  materials and mesh cleaned up: camera-target bone fixed, neck centered, bone rolls recalculated, seam vertices removed, Poser's
   material order restored, and conforming hair and clothing split into their own armatures.
 - **[Shape keys]({% link shape-keys.md %})**: Poser's split morphs become one slider each, and
   joint-corrective morphs that can't work in Blender are removed. This runs during import.
