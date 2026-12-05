@@ -308,6 +308,12 @@ to `main` directly.
   it). Those PRs had merged straight into `main`; on 2026-11-20 `main` was reset to before #12 (the
   merge of #11) plus PR #22's release-index commit, the one change from that range that stands on
   its own, and force-pushed (owner's call). Nothing was lost: the old `main` is that branch's history.
+- `feature/m4-figures` holds Millennium 4 figure support (V4/M4/A4/H4): empty-dial removal, the
+  Poser unhide script, M4 consolidation and CR2-backed naming, the posed-OBJ rest shape and the
+  eye/jaw drivers (PRs #45-#50). Those were opened as a stack, each PR on the one before; on
+  2026-12-05 the branch was cut from `main` and the stack merged into it in order (owner's call),
+  so the work could be documented as a whole before it reaches `main`. Its documentation pass is
+  `docs/m4-figures`.
 
 ## Testing
 
