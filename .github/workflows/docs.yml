@@ -22,10 +22,14 @@ permissions:
   pages: write
   id-token: write
 
-# One deployment at a time; a newer push supersedes a queued one.
+# Grouped per ref: a single shared group let one PR's build cancel another
+# PR's. A new push to a PR cancels that PR's stale build. Runs on main are
+# never cancelled mid-flight, so a deploy always finishes; they queue one at a
+# time, and a newer push replaces any run still waiting (as in GitHub's Pages
+# starter workflow).
 concurrency:
-  group: "pages"
-  cancel-in-progress: true
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
