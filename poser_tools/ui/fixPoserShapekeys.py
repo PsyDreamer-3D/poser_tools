@@ -2,6 +2,7 @@
 
 import bpy
 
+from ..core.functionsShapeKeys import M4_CR2_PENDING_PROP
 from ..core.utils import _TAB, _draw_selection_hint
 
 
@@ -26,6 +27,14 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
         # at the sidebar's default width.
         layout.label(text="Legacy Daz3D Figure:")
         layout.prop(options, "legacy_daz_mode", text="")
+
+        layout.label(text="Figure CR2 (Millennium 4):")
+        layout.prop(options, "cr2_path", text="")
+        obj = context.active_object
+        if obj is not None and obj.get(M4_CR2_PENDING_PROP):
+            box = layout.box()
+            box.label(text="Needs its CR2 to finish:", icon='ERROR')
+            box.label(text="set it above, then Consolidate")
 
         row = layout.row()
         row.scale_y = 1.5
