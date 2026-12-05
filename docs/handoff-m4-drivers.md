@@ -77,6 +77,19 @@ this repo's GPL-3.0-or-later; credit if code is borrowed), active as of April 20
   pose, so a Blender bone at rest is already at Poser's −20°. A driver must add the baked frame-0
   angle back (`fbx_rest_pose.py` already extracts it), and any driven JSM must come out of the JSM
   bake, or the corrective applies twice.
+- **Owner's hypothesis (2026-12-05): the rest-pose problem may come from correctives set at load.**
+  The idea is that part of what Use Poser Pose as Rest corrects is JSMs dialed in when the figure
+  loads, not only the default pose. What the CR2 says so far:
+  - No JSM or JCM in Hiro 4's chain has a keyed value of its own; all are 0.
+  - The non-zero values at load come only from the default pose's joint angles through ERC
+    (feet `xrot` −20 → `JSMl/rFtBUp` 0.44; thighs `xrot` −2.25 → `JSMr/lThghBFw` 0.0225).
+  - Measured on the unhidden export, those JSMs move 130 verts by up to 2.9 mm. The pointed-feet
+    problem the pose bake fixes is toes 7 cm under the floor.
+  - So the correctives look like a consequence of the default pose, and too small to cause the
+    feet. They may still explain residual error left after the bake, which nobody has measured.
+
+  Step 3 below tests this. The foot `xrot` = 0 export has the foot JSMs at 0, so comparing it to
+  the default-pose export separates the rotation's effect from the correctives'.
 - **The runtime has to be on disk.** No CR2 chain, no links. The FBX path keeps working without it.
 - **Euler order.** Each actor lists its rotation channels in order (`rThigh`: yrot, zrot, xrot).
   That's presumably the Euler order the driver variable needs. Unverified.
@@ -96,7 +109,10 @@ this repo's GPL-3.0-or-later; credit if code is borrowed), active as of April 20
    - rotate the bone to each angle and compare the evaluated mesh against the matching export
      (max/mean error, verts > 1 mm, the same metrics as the unhide comparison).
 3. **Pose bake on.** Repeat with the default import, using the frame-0 angle offset. The default-pose
-   import should match today's baked result, and the −40 pose should match its export.
+   import should match today's baked result, and the −40 pose should match its export. Also measure
+   the baked import against the default-pose export with and without the foot JSMs' contribution:
+   if the residual only drops to ~0 with them, the correctives were part of the rest-pose error
+   (owner's hypothesis above).
 4. **Generalize the axis map** from bone rest matrices for every JSM/JCM driver bone on Hiro 4, and
    check one combined corrective (a JSM × JSM `Times` pair) the same way.
 5. **Write up go/no-go**, with numbers. Only on a go, scope MCM and then the control dials
