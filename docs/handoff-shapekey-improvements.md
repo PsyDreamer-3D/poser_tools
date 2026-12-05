@@ -31,7 +31,7 @@ Each phase is independently shippable. Follow this repo's phased-work discipline
   - `get_parent_name(sh_name, _is_daz)` — strips the child marker; **can return `None` silently** if neither condition matches
   - `build_parent_shapekey_list()` / `build_child_shapekey_list()` / `build_fbm_shapekey_list()` — group children under parents; promotes orphaned numbered children with no parent present
   - `accumulate_fbm_shapekey()` — sums each child's delta (`child_co - basis_co`) onto the FBM, unconditionally, no overlap check
-  - `consolidate_poser_shapekeys()` — orchestrates: mute all, read basis, pre-read all child coords, accumulate per FBM, delete merged children, unmute processed, rename promoted orphans. Returns a summary dict (`consolidated` / `working_kept` / `empty_skipped` / `promoted` / `renamed` / `children_deleted` / `log`); `build_fbm_shapekey_list()` and `build_parent_shapekey_list()` take an optional `log` list
+  - `consolidate_poser_shapekeys()` — orchestrates: mute all, read basis, pre-read all child coords, accumulate per FBM, delete merged children, unmute processed, rename promoted orphans. Returns a summary dict (`consolidated` / `working_kept` / `empty_removed` / `promoted` / `renamed` / `children_deleted` / `log`); `build_fbm_shapekey_list()` and `build_parent_shapekey_list()` take an optional `log` list
 - `poser_tools/properties/poserToolsAddonSettings.py` — `PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup)`, currently has `is_daz`, `weight_group_prefix`, `bone_prefix`.
 - `poser_tools/ui/fixPoserShapekeys.py` — `FixPoserShapekeys_Panel`, draws the `is_daz` checkbox and the operator button.
 - `poser_tools/core/utils.py` — `_write_report(context, text_name, lines)` (the scaffold's text-block diagnostics helper) and the shared `_TAB` panel-category constant. Already present; Phase 2 wires it in.
@@ -128,7 +128,7 @@ Branch `feature/shapekey-diagnostics`. Implemented:
 - Added guards: `self.report({'ERROR'}, …)` when the active mesh has no shape keys (was an
   `AttributeError`); `self.report({'INFO'}, …)` on the already-consolidated no-op.
 - No behavior change to the consolidation math or grouping. The summary-dict keys
-  (`consolidated` / `working_kept` / `empty_skipped` / `promoted` / `renamed` / `children_deleted` /
+  (`consolidated` / `working_kept` / `empty_skipped`, since renamed `empty_removed` / `promoted` / `renamed` / `children_deleted` /
   `jcm_removed` / `overlaps` / `merge_record` / `log`) — add keys, don't change the signature.
 
 ---
@@ -177,7 +177,7 @@ returns, and also returns it as `result["merge_record"]`:
 ```
 - Keyed by the **final** shape-key name (post promoted-orphan rename). `renamed` maps original → final.
 - `merges` holds only the FBMs that actually absorbed children (`result["consolidated"]`); childless
-  `working_kept` / `empty_skipped` morphs aren't listed. JCM removals and overlap hits stay in the
+  `working_kept` morphs aren't listed, nor are deleted `empty_removed` ones. JCM removals and overlap hits stay in the
   report text block, not this record — bump `version` if a consumer needs them.
 - `obj["morphs_consolidated"] = True` stays as the fast re-run guard.
 

@@ -30,6 +30,17 @@ Check the import dialog had **Consolidate Shape Keys** on. If it was off, select
 **Consolidate Shape Keys** in the **Shape Key Consolidation** panel. If a Millennium 3 / 4 figure's morphs still
 look split, try **Legacy Daz3D Figure → Force On**.
 
+### A morph is missing or only partly applied
+Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,
+Michael 4, Aiko 4, Hiro 4) put most full-body and head morphs in hidden parts, one per body part,
+driven by a visible dial. The dial comes through empty and is removed on import; the **Poser
+Shapekey Report** lists it. A morph that was dialed in when you exported can arrive partly
+applied: Hiro 4's head shape comes through, but not his body, neck or eye shape.
+
+The add-on can't rebuild those shapes from the FBX, because they aren't in it. To get the figure as
+Poser shows it, export it from Poser without morphs: the mesh then has every dialed-in morph applied,
+but no shape keys to dial.
+
 ### Some vertex groups don't match their bones
 Renaming the bones renames the groups on meshes the armature deforms. For any other mesh, select it
 and click **Add .L/.R Suffixes** under **Rig Naming → Vertex Groups**.
