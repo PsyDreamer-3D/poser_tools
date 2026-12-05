@@ -41,6 +41,29 @@ Check the import dialog had **Consolidate Shape Keys** on. If it was off, select
 **Consolidate Shape Keys** in the **Shape Key Consolidation** panel. If a Millennium 3 / 4 figure's morphs still
 look split, try **Legacy Daz3D Figure → Force On**.
 
+### A head morph is two shape keys, or Realistic changes the face
+On a Millennium 4 figure this means it was imported without its CR2: the **Poser Shapekey Report**
+and the **Shape Key Consolidation** panel both say so. Set **Figure CR2** in that panel to the
+figure's `.cr2` and click **Consolidate Shape Keys**. See
+[Point the import at the figure's CR2]({% link import.md %}#point-the-import-at-the-figures-cr2).
+
+If the report says the CR2 couldn't be read, or that some of its files weren't found, check the
+`.cr2` is the one in the Runtime folder the figure's morph files are in: Daz3D's figures read most of
+their morphs from other files in that Runtime.
+
+### A morph is missing or only partly applied
+Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,
+Michael 4, Aiko 4, Hiro 4) put most full-body and head morphs in hidden parts, one per body part,
+driven by a visible dial. The dial comes through empty and is removed on import; the **Poser
+Shapekey Report** lists it. A morph that was dialed in when you exported can arrive partly
+applied: Hiro 4's head shape comes through, but not his body, neck or eye shape.
+
+The add-on can't rebuild those shapes from the FBX, because they aren't in it. Export the figure
+again after running the unhide script in Poser; see
+[Exporting Millennium 4 figures]({% link import.md %}#exporting-millennium-4-figures). If you only
+need the figure as Poser shows it, export it from Poser without morphs instead: the mesh then has
+every dialed-in morph applied, but no shape keys to dial.
+
 ### Some vertex groups don't match their bones
 Renaming the bones renames the groups on meshes the armature deforms. For any other mesh, select it
 and click **Add .L/.R Suffixes** under **Rig Naming → Vertex Groups**.

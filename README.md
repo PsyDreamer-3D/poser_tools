@@ -45,6 +45,12 @@ Everything is in the 3D Viewport sidebar (`N`) under the **Poser** tab.
 
 The [manual](https://psydreamer-3d.github.io/poser_tools/) covers every option.
 
+Exporting a Victoria 4, Michael 4, Aiko 4 or Hiro 4 figure? Run
+[`poser_scripts/unhide_morphs_for_fbx.py`](poser_scripts/unhide_morphs_for_fbx.py) in Poser first, or
+most of its morphs are left out of the FBX. The manual's
+[Import](https://psydreamer-3d.github.io/poser_tools/import.html#exporting-millennium-4-figures) page
+has the steps.
+
 ---
 
 ## Tested figures

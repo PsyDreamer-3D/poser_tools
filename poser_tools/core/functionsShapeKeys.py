@@ -6,6 +6,8 @@ from collections import defaultdict
 import bpy
 import numpy as np
 
+from .morph_names import has_millennium4_names, is_jsm_name
+
 # Bump when the shape of the poser_shapekey_merges record on obj.data changes.
 _MERGE_RECORD_VERSION = 1
 
@@ -183,11 +185,16 @@ def get_parent_name(sh_name, _is_daz=False):
 
 
 def detect_legacy_daz(shapekeys):
-    """Sniff the raw (pre-consolidation) shape-key names for the M3/M4-era
+    """Sniff the raw (pre-consolidation) shape-key names for the Millennium 3-era
     Daz 'p'/'PBM' naming convention, instead of requiring the user to know
     which figure an FBX came from -- the FBX carries no figure identity, but
     the morph names themselves are a reliable enough signal.
+
+    Millennium 4 names veto it: their PBM morphs are whole morphs, not children
+    (see core/morph_names.py).
     """
+    if has_millennium4_names(sh.name for sh in shapekeys):
+        return False
     matches = sum(
         1 for sh in shapekeys
         if sh.name != "Basis" and (_P_PREFIX_RE.match(sh.name) or _PBM_RE.match(sh.name))
@@ -209,7 +216,8 @@ def resolve_legacy_daz(mode, shapekeys, log=None):
 
     is_daz = detect_legacy_daz(shapekeys)
     if log is not None:
-        log.append(f"Legacy Daz3D naming: auto-detected {'yes' if is_daz else 'no'}.")
+        reason = " (Millennium 4 morph names)" if has_millennium4_names(sh.name for sh in shapekeys) else ""
+        log.append(f"Legacy Daz3D naming: auto-detected {'yes' if is_daz else 'no'}{reason}.")
     return is_daz
 
 
@@ -280,20 +288,222 @@ def accumulate_fbm_shapekey(master_shapekeys, morph, shapekeys, basis_co, child_
     return overlap
 
 
-def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
+def bake_and_remove_jsm_shapekeys(obj, shapekeys, log):
+    """Fold every JSM key's current value into the Basis, then delete all JSM keys.
+
+    JSMs are Millennium 4's joint-driven correctives. Like JCMs, nothing in Blender
+    drives them, but Poser exports them at the value the displayed pose gives them:
+    on Hiro 4, 22 are non-zero (feet 0.44, thighs 0.02-0.06), moving 130 verts by
+    up to 2.9 mm. Deleting them outright would lose that, so their mix is added to
+    the Basis and to every other key (keys store absolute positions; adding it to
+    all of them keeps each key's own delta) and to the mesh vertices. With that
+    folded in the figure still matches Poser's no-morphs export.
+
+    Returns ({baked name: value}, [removed names]).
+    """
+    jsm_names = [sh.name for sh in shapekeys if is_jsm_name(sh.name)]
+    if not jsm_names:
+        return {}, []
+
+    n = len(obj.data.vertices) * 3
+    delta = np.zeros(n, dtype=np.float64)
+    baked = {}
+    key_co = np.empty(n, dtype=np.float32)
+    rel_co = np.empty(n, dtype=np.float32)
+    for name in jsm_names:
+        sh = shapekeys[name]
+        value = 0.0 if sh.mute else sh.value
+        if value == 0.0:
+            continue
+        sh.data.foreach_get("co", key_co)
+        sh.relative_key.data.foreach_get("co", rel_co)
+        delta += value * (key_co.astype(np.float64) - rel_co)
+        baked[name] = value
+
+    if baked:
+        for sh in shapekeys:
+            if is_jsm_name(sh.name):
+                continue
+            sh.data.foreach_get("co", key_co)
+            sh.data.foreach_set("co", (key_co + delta).astype(np.float32))
+        obj.data.vertices.foreach_get("co", key_co)
+        obj.data.vertices.foreach_set("co", (key_co + delta).astype(np.float32))
+        obj.data.update()
+        log.append(f"Baked {len(baked)} JSM morph(s) into the Basis at their Poser values:")
+        for name, value in baked.items():
+            log.append(f"  {name} = {value:g}")
+
+    log.append(f"Removed {len(jsm_names)} JSM morph(s).")
+    for name in jsm_names:
+        obj.shape_key_remove(shapekeys[name])
+    return baked, jsm_names
+
+
+# Set on a mesh whose Millennium 4 morphs were consolidated without the figure's CR2, so
+# the slice merge and collision renames still need doing; the re-run button clears it.
+M4_CR2_PENDING_PROP = "poser_m4_cr2_pending"
+
+# The CR2 a mesh was consolidated with, so the re-run button can reuse it.
+CR2_PATH_PROP = "poser_cr2_path"
+
+_DEDUP_SUFFIX_RE = re.compile(r'\.[0-9]{3}$')
+
+
+def _merge_key_into(obj, shapekeys, name, target, basis_co, log):
+    """Add key `name`'s displacement to key `target`, then delete `name`. Returns the overlap."""
+    n = len(basis_co)
+    piece_key, target_key = shapekeys[name], shapekeys[target]
+    piece_co = np.empty(n, dtype=np.float32)
+    target_co = np.empty(n, dtype=np.float32)
+    piece_key.data.foreach_get("co", piece_co)
+    target_key.data.foreach_get("co", target_co)
+
+    overlap = _detect_child_overlap({target: target_co, name: piece_co}, basis_co)
+    if overlap:
+        log.append(f'  WARNING: "{name}" and "{target}" both move {overlap["vert_count"]} vert(s); summed')
+    if abs(piece_key.value - target_key.value) > 1e-6:
+        log.append(f'  note: "{name}" was at {piece_key.value:g}, "{target}" at {target_key.value:g}; '
+                   f'kept {target_key.value:g}')
+
+    target_key.data.foreach_set("co", target_co + (piece_co - basis_co))
+    obj.shape_key_remove(piece_key)
+    log.append(f'  merged "{name}" into "{target}"')
+    return overlap
+
+
+def apply_millennium4_cr2_names(obj, shapekeys, m4_names, basis_co, merge_record, log):
+    """The Millennium 4 pass: merge head-morph pieces and rename label collisions, per the CR2.
+
+    Runs after the parent/child pass, at import or from the re-run button.
+    `m4_names` is a core/morph_names.Millennium4Names.
+
+    1. Each key named for a hidden piece (internal name N) is merged into the visible head
+       key (label L) from m4_names.slice_targets, when both are on the mesh: "PHMH4MouthLaugh"
+       into "MouthLaugh", "FHMH4HiroBase" into "Hiro4". The pieces move other body parts'
+       vertices, so the displacements add; the head key keeps its value.
+    2. A key whose label more than one dial uses gets the internal name of the one with
+       geometry (m4_names.collision_renames): "Realistic" -> "FHMH4Realistic". Skipped when
+       a key already has that name.
+
+    `merge_record` (the dict written to mesh["poser_shapekey_merges"]) is updated in place:
+    a merged piece and its own children move under the head key, and renamed keys are
+    re-keyed and added to "renamed", composed with earlier renames.
+
+    Returns {"slices_merged": {N: L}, "collision_renamed": {L: N}, "overlaps": {L: overlap},
+    "not_in_cr2": [names]}.
+    """
+    out = {"slices_merged": {}, "collision_renamed": {}, "overlaps": {}, "not_in_cr2": []}
+    merges = merge_record.setdefault("merges", {})
+    renamed = merge_record.setdefault("renamed", {})
+
+    log.append("Millennium 4 names from the CR2:")
+    for name, target in sorted(m4_names.slice_targets.items()):
+        if name not in shapekeys or target not in shapekeys:
+            continue
+        overlap = _merge_key_into(obj, shapekeys, name, target, basis_co, log)
+        if overlap:
+            out["overlaps"][target] = overlap
+        out["slices_merged"][name] = target
+        entry = merges.setdefault(target, {"children": [], "promoted_orphan": False})
+        entry["children"].append(name)
+        if name in merges:
+            entry["children"].extend(merges.pop(name)["children"])
+
+    for label, internal in sorted(m4_names.collision_renames.items()):
+        if label not in shapekeys:
+            continue
+        if internal in shapekeys:
+            log.append(f'  WARNING: kept "{label}": a key named "{internal}" is already on the mesh')
+            continue
+        shapekeys[label].name = internal
+        log.append(f'  renamed "{label}" → "{internal}" (DAZ gave this label to more than one dial)')
+        out["collision_renamed"][label] = internal
+        if label in merges:
+            merges[internal] = merges.pop(label)
+        earlier = [old for old, new in renamed.items() if new == label]
+        for old in earlier:
+            renamed[old] = internal
+        if not earlier:
+            renamed[label] = internal
+
+    for label, internal_names in sorted(m4_names.ambiguous_labels.items()):
+        if label in shapekeys:
+            log.append(f'  note: kept "{label}": the CR2 has several morphs with that label '
+                       f'({", ".join(internal_names)})')
+
+    known = m4_names.known_names
+    out["not_in_cr2"] = sorted(
+        sh.name for sh in shapekeys
+        if sh.name != "Basis" and _DEDUP_SUFFIX_RE.sub('', sh.name) not in known
+    )
+    if out["not_in_cr2"]:
+        log.append(f'  {len(out["not_in_cr2"])} key(s) aren\'t in the CR2 (morphs from outside '
+                   "the figure's own files, or a CR2 for another figure); left as they are:")
+        log.extend(f"    {name}" for name in out["not_in_cr2"])
+    if m4_names.unresolved_scripts:
+        log.append(f"  WARNING: {len(m4_names.unresolved_scripts)} readScript file(s) the CR2 "
+                   "names weren't found, so morphs in them can't be paired:")
+        log.extend(f"    {path} (from {source})" for path, source in m4_names.unresolved_scripts)
+    log.append(f'  {len(out["slices_merged"])} piece(s) merged, '
+               f'{len(out["collision_renamed"])} label collision(s) renamed.')
+    return out
+
+
+def finish_millennium4_names(obj, m4_names):
+    """The re-run button's path for a mesh consolidated without its CR2: run only the
+    Millennium 4 pass, update the stored merge record and clear the pending flag.
+
+    Returns the same dict as apply_millennium4_cr2_names() plus "log".
+    """
+    log = []
+    shapekeys = obj.data.shape_keys.key_blocks
+    n = len(obj.data.vertices) * 3
+    basis_co = np.empty(n, dtype=np.float32)
+    shapekeys["Basis"].data.foreach_get("co", basis_co)
+
+    stored = obj.data.get("poser_shapekey_merges")
+    if stored:
+        merge_record = json.loads(stored)
+    else:
+        log.append('note: no mesh["poser_shapekey_merges"] record; starting a new one.')
+        merge_record = {"version": _MERGE_RECORD_VERSION, "merges": {}, "renamed": {}}
+
+    out = apply_millennium4_cr2_names(obj, shapekeys, m4_names, basis_co, merge_record, log)
+    obj.data["poser_shapekey_merges"] = json.dumps(merge_record)
+    log.append(f'Merge record updated on mesh["poser_shapekey_merges"] '
+               f'({len(merge_record["merges"])} merge(s)).')
+    if M4_CR2_PENDING_PROP in obj:
+        del obj[M4_CR2_PENDING_PROP]
+    out["log"] = log
+    return out
+
+
+def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names=None):
     """Merge Poser's split parent/child morphs into single shape keys.
 
     legacy_daz_mode is 'AUTO' (detect from the raw shape-key names -- see
     detect_legacy_daz()), 'ON', or 'OFF'.
 
+    m4_names is the figure's CR2 read by core/morph_names.read_millennium4_cr2(), or None.
+    A mesh with Millennium 4 morph names needs it for apply_millennium4_cr2_names(); without
+    it that pass is skipped, the report says so, and obj[M4_CR2_PENDING_PROP] is set so the
+    re-run button can finish the job once a CR2 is given.
+
     Returns a summary dict:
         consolidated      – FBM names that absorbed one or more children
         working_kept      – childless non-empty keys left untouched
-        empty_skipped     – childless empty keys that were muted
+        empty_removed     – keys deleted because they and all their children
+                            match the basis (see the comment where it's filled)
         promoted          – orphan children promoted to standalone parents
         renamed           – {old_name: new_name} for promoted-orphan prefix strips
         children_deleted  – child key names removed after merging
         jcm_removed       – JCM (joint-corrective) key names deleted from the mesh
+        jsm_baked         – {JSM name: value} folded into the Basis before deletion
+        jsm_removed       – JSM (Millennium 4 joint-corrective) key names deleted
+        m4_cr2            – 'applied', 'pending' (Millennium 4 names, no CR2) or None
+        slices_merged     – {hidden-piece key: visible head key it was merged into}
+        collision_renamed – {shared label: internal name} renamed from the CR2
+        not_in_cr2        – keys the CR2 doesn't name (Millennium 4 pass only)
         overlaps          – {fbm: {vert_count, pairs}} where >1 child moved a vertex
         merge_record      – the dict also serialised to obj.data['poser_shapekey_merges']
         log               – full itemized text, one entry per line, for _write_report()
@@ -302,16 +512,23 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
     result = {
         "consolidated": [],
         "working_kept": [],
-        "empty_skipped": [],
+        "empty_removed": [],
         "promoted": [],
         "renamed": {},
         "children_deleted": [],
         "jcm_removed": [],
+        "jsm_baked": {},
+        "jsm_removed": [],
+        "m4_cr2": None,
+        "slices_merged": {},
+        "collision_renamed": {},
+        "not_in_cr2": [],
         "overlaps": {},
         "merge_record": {},
         "log": log,
     }
 
+    is_m4 = has_millennium4_names(sh.name for sh in shapekeys)
     _is_daz = resolve_legacy_daz(legacy_daz_mode, shapekeys, log)
 
     # JCM morphs are pose-driven joint correctives. FBX export bakes the shape
@@ -326,6 +543,8 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
             log.append(f"  {name}")
         for name in jcm_names:
             obj.shape_key_remove(shapekeys[name])
+
+    result["jsm_baked"], result["jsm_removed"] = bake_and_remove_jsm_shapekeys(obj, shapekeys, log)
 
     fbm_shapekeys = build_fbm_shapekey_list(shapekeys, _is_daz, log)
     result["promoted"] = [m for m, d in fbm_shapekeys.items() if d.get("is_promoted_orphan")]
@@ -360,16 +579,32 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
 
         log.append("Converting shape keys...")
         shapekeys_processed = []
+        empty_log = []
 
         for morph in fbm_shapekeys:
             has_children = len(fbm_shapekeys[morph]['children']) > 0
             fbm_empty = is_shapekey_empty(morph, shapekeys, basis_co)
 
-            if not has_children and fbm_empty:
-                log.append(f'  {morph}: empty and childless — muted')
-                result["empty_skipped"].append(morph)
-                shapekeys[morph].mute = True
-            elif not has_children and not fbm_empty:
+            # A dial with no geometry anywhere in its group can't do anything
+            # in Blender, so it's deleted (like JCMs). Poser's FBX export writes a
+            # visible dial with no deltas of its own as an empty one-vertex stub
+            # and skips `hidden 1` morph channels entirely, so these are: dials
+            # whose shape lives in hidden per-body-part morphs (most DAZ
+            # Millennium 4 full-body and head morphs), and control dials that
+            # drive bones (LaFemme's Grasp/Spread, Hiro 3's ScaleHand). The shape
+            # behind the first kind isn't in the file at all; the report says so.
+            group_empty = fbm_empty and all(
+                np.array_equal(all_child_coords[ch], basis_co)
+                for ch in fbm_shapekeys[morph]['children']
+            )
+
+            if group_empty:
+                child_names = list(fbm_shapekeys[morph]['children'])
+                result["empty_removed"].append(morph)
+                empty_log.append(f"  {morph} (+{len(child_names)} child)" if child_names else f"  {morph}")
+                for name in (morph, *child_names):
+                    remove_shapekey(obj, shapekeys[name])
+            elif not has_children:
                 log.append(f'  {morph}: working shape key — kept as-is')
                 result["working_kept"].append(morph)
                 shapekeys_processed.append(morph)
@@ -415,6 +650,15 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
                 result["renamed"][morph] = new_name
                 shapekeys[morph].name = new_name
 
+        if result["empty_removed"]:
+            log.append(
+                f"Removed {len(result['empty_removed'])} empty morph(s): no geometry in the FBX. "
+                "Poser doesn't export morphs marked hidden, so a dial that only drives hidden "
+                "per-body-part morphs (most DAZ Millennium 4 full-body and head morphs) arrives "
+                "empty, as does a dial that drives bones rather than a shape:"
+            )
+            log.extend(empty_log)
+
     finally:
         wm.progress_end()
 
@@ -434,6 +678,25 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO'):
         "merges": merges,
         "renamed": dict(result["renamed"]),
     }
+
+    if is_m4 and m4_names is not None:
+        m4 = apply_millennium4_cr2_names(obj, shapekeys, m4_names, basis_co, merge_record, log)
+        result["m4_cr2"] = "applied"
+        result["slices_merged"] = m4["slices_merged"]
+        result["collision_renamed"] = m4["collision_renamed"]
+        result["not_in_cr2"] = m4["not_in_cr2"]
+        result["overlaps"].update(m4["overlaps"])
+        result["renamed"] = dict(merge_record["renamed"])
+    elif is_m4:
+        result["m4_cr2"] = "pending"
+        obj[M4_CR2_PENDING_PROP] = True
+        log.append(
+            "WARNING: Millennium 4 morph names, but no CR2 given. Head morphs whose pieces sit on "
+            "other body parts are still two keys, and labels DAZ used twice (Realistic, Hiro4, "
+            "Aiko4, Stylized) aren't renamed. Set the figure's .cr2 in the Shape Key "
+            "Consolidation panel and press Consolidate Shape Keys to finish."
+        )
+
     result["merge_record"] = merge_record
     obj.data["poser_shapekey_merges"] = json.dumps(merge_record)
     log.append(f'Merge record written to mesh["poser_shapekey_merges"] ({len(merges)} merge(s)).')
@@ -446,10 +709,18 @@ def format_consolidation_summary(report):
     summary = (
         f"Consolidated {len(report['consolidated'])} morph(s), "
         f"kept {len(report['working_kept'])} working, "
-        f"skipped {len(report['empty_skipped'])} empty"
+        f"removed {len(report['empty_removed'])} empty"
     )
     if report['promoted']:
         summary += f", promoted {len(report['promoted'])} orphan(s)"
     if report['jcm_removed']:
         summary += f", removed {len(report['jcm_removed'])} JCM"
+    if report['jsm_removed']:
+        summary += f", removed {len(report['jsm_removed'])} JSM ({len(report['jsm_baked'])} baked into Basis)"
+    if report.get('slices_merged'):
+        summary += f", merged {len(report['slices_merged'])} head-morph piece(s)"
+    if report.get('collision_renamed'):
+        summary += f", renamed {len(report['collision_renamed'])} label collision(s)"
+    if report.get('m4_cr2') == 'pending':
+        summary += "; Millennium 4 figure needs its CR2 to finish (see report)"
     return summary

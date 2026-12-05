@@ -32,12 +32,90 @@ than the current one. After loading the file it fixes the things Poser exports g
 The main armature is named `Armature`. Conforming figures' armatures are hidden; their meshes follow
 the main one.
 
+## Match Poser's shape exactly: export an OBJ too
+
+**Use Poser Pose as Rest** has to work out the posed shape from the FBX's skin weights, and those
+are only an approximation of how Poser bends a figure. Most of the figure comes out exact, but
+around bent joints it can be off: on Hiro 4 the groin pinches and the ankles twist by up to 2 cm,
+and the upper teeth and gums don't follow the jaw forward. Poser can tell you the real shape:
+
+1. Right after exporting the FBX, without changing anything in the scene, export the same figure
+   with **File → Export → Wavefront OBJ**. Save it in the FBX's folder under the FBX's name:
+   `Hiro4.obj` beside `Hiro4.fbx`. Include only the figure, not its hair, clothing or props: the
+   import finds the figure's mesh by its vertex count.
+2. Poser's default **Export Options** work. These were tested: **Export object groups for each body
+   part**, **Weld body part seams** and **Include body part names in polygon groups** ticked, the
+   rest unticked, **Export Scale Percentage** 100. Keep the scale at 100: at any other scale the OBJ
+   doesn't line up with the FBX and is ignored.
+3. Import the FBX as usual. The import dialog says it will look for the OBJ under **Use Poser Pose
+   as Rest**.
+
+An OBJ saved elsewhere or under another name can be set as **Poser Pose OBJ** in the **Poser** tab's
+**Import** panel instead; that field wins over a same-name OBJ beside the FBX. It stays set for the
+whole .blend, so clear it before importing another figure.
+
+With an OBJ found, the import takes the figure's rest shape from it. The status bar says how much
+that changed, and the **Poser Import Report** text block lists the difference by bone. An OBJ that
+doesn't match the FBX (another figure, pose or export scale) is ignored with a warning, and the
+shape is worked out from the skin weights as before. A small pose change between the two exports can
+slip past that check, so export them back to back. Only the figure's own mesh uses the OBJ: hair and
+clothing still come from the skin weights.
+
+Posing the figure in Blender afterwards still uses the FBX's skin weights, so bending a joint far
+from Poser's default pose can show the same kind of pinching.
+
+## Exporting Millennium 4 figures
+
+Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,
+Michael 4, Aiko 4, Hiro 4) keep most full-body and head morphs in hidden parts, one per body part,
+driven by a visible dial, so those shapes never reach the FBX. Run the
+[Unhide Morphs for FBX](https://github.com/PsyDreamer-3D/poser_tools/blob/main/poser_scripts/unhide_morphs_for_fbx.py)
+script in Poser before exporting:
+
+1. Download `unhide_morphs_for_fbx.py`
+   ([raw file](https://raw.githubusercontent.com/PsyDreamer-3D/poser_tools/main/poser_scripts/unhide_morphs_for_fbx.py)).
+2. In Poser, select the figure, then **File → Run Python Script** and pick the file. Poser's Python
+   window says how many morph dials it unhid.
+3. Export the FBX as usual. Don't save the scene afterwards unless you want those dials to stay
+   visible in Poser.
+
+On import, each morph's body-part pieces merge back into one shape key, set to the value Poser had.
+A Hiro 4 exported this way matches Poser's own fully-morphed export to within 0.15 mm.
+
+### Point the import at the figure's CR2
+
+A Millennium 4 figure also needs its `.cr2`, the file Poser loads it from (Hiro 4's is
+`Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`). Set **Figure CR2** in the **Poser** tab's
+**Import** panel before clicking **Import Poser FBX**; the import dialog shows which file it will
+use under **Shape Keys**. The CR2 says which shape keys are pieces of the same head morph, and which
+dial a shared label belongs to. The FBX records neither, and guessing from the names merged morphs
+that don't belong together. The CR2 is only read if the FBX has Millennium 4 morph names, so it's
+safe to leave set for other figures. It stays set for the whole .blend, though: change it before
+importing a different Millennium 4 figure, or that figure gets the wrong CR2.
+
+A full-body morph comes in under its internal name (`FBMH4HiroBody`), not the dial's label. A head
+morph's pieces are merged into one shape key under the dial's label (`MouthLaugh`, `Stylized1`).
+Where Daz3D gave a body dial and a head morph the same label, the head morph's shape key gets its
+internal name instead, so it isn't mistaken for the body dial: on Hiro 4, `FHMH4HiroBase` (labelled
+`Hiro4` in Poser) and `FHMH4Realistic` (`Realistic`); on Aiko 4, also `FHMA4Stylized`.
+
+Without the CR2 the figure still imports, but head morphs stay split in two and the shared labels
+aren't fixed. The status bar and the **Poser Shapekey Report** say so. Set **Figure CR2** in the
+**Shape Key Consolidation** panel afterwards and click **Consolidate Shape Keys** to finish; see
+[Shape keys]({% link shape-keys.md %}#running-it-again).
+
+The script leaves two things hidden. Daz3D's empty morph slots stay hidden, because unhiding them
+exports thousands of empty shape keys. Body parts that are switched off, like Hiro 4's eyebrows, are
+skipped too: Poser leaves out their geometry but would write their morphs onto another part's
+vertices.
+
 ## Options
 
 | Option | Default | What it does |
 |---|---|---|
 | Custom Normals | Off | Uses the FBX's normals instead of letting Blender compute them. |
 | Use Poser Pose as Rest | On | Imports the figure in the pose Poser shows: flat feet on Victoria 4 and Michael 4, stylized eyes on Aiko 4 and Hiro 4. Turn off for the figure's zero pose. |
+| Pose OBJ | Beside the FBX | Shows where the import looks for Poser's OBJ: a same-name `.obj` beside the FBX, or the file set as **Poser Pose OBJ** in the **Poser** tab's **Import** panel. See [Match Poser's shape exactly](#match-posers-shape-exactly-export-an-obj-too). |
 | Ignore Leaf Bones | Off | Skips the last bone of each chain. |
 | Force Connect Children | On | Connects child bones to their parent. |
 | Automatic Bone Orientation | On | Points each bone toward its child. |
@@ -45,6 +123,7 @@ the main one.
 | Separate Figures | On | Splits conforming hair and clothing into their own armatures. |
 | Consolidate Shape Keys | On | Merges Poser's split morphs right after import. Turn off to get the raw shape keys. |
 | Legacy Daz3D Figure | Auto-Detect | How shape keys are grouped for Millennium 3 / 4 figures. See [Shape keys]({% link shape-keys.md %}#legacy-daz3d-figures). |
+| Figure CR2 | None | Shows the `.cr2` the import will use. Set it in the **Poser** tab's **Import** panel, not here. Needed for Millennium 4 figures (Victoria 4, Michael 4, Aiko 4, Hiro 4); ignored for others. See [Point the import at the figure's CR2](#point-the-import-at-the-figures-cr2). |
 
 If something goes wrong partway through the armature fixes, Blender is returned to Object Mode and
 the error is shown. Please [report it]({% link troubleshooting.md %}#reporting-a-problem).

@@ -10,7 +10,7 @@ PsyDreamer-3D set of add-ons; this file plus the skill are the guidance until on
 
 ## Layout
 
-Standard scaffold layout. Three things worth knowing:
+Standard scaffold layout. Four things worth knowing:
 
 - Legacy `bl_info` in `__init__.py` coexists with `blender_manifest.toml`. It isn't load-bearing —
   don't remove it, don't add to it beyond what `scripts/bump_version.py` already touches.
@@ -25,6 +25,9 @@ Standard scaffold layout. Three things worth knowing:
   are `<!-- SCREENSHOT: assets/… -->` comments, invisible on the site until an image replaces them.
   Local build: `cd manual && bundle install && bundle exec jekyll serve` (needs Ruby 3.3 with its
   headers, `ruby-dev` on Ubuntu, for the native `json` gem).
+- `poser_scripts/` holds PoserPython scripts users run in Poser before exporting, linked from the
+  manual and README. They're not part of the extension: the release zip is built from `poser_tools/`
+  only. Keep them Python 2 and 3 compatible (Poser 11 and earlier embed Python 2).
 
 ## Key design decisions
 
@@ -37,13 +40,19 @@ Standard scaffold layout. Three things worth knowing:
   for canonical names was evaluated and **ruled out** (`docs/handoff-shapekey-improvements.md`
   Phase 5): the CR2 a user has is usually the base figure, and the morphs came from external
   `.pmd`/`.pz2` injections that aren't in it — e.g. `Legacy-Aiko3.cr2` has 18 of the FBX's 638
-  shape-key channels. The heuristic is as good as FBX-derived data allows.
+  shape-key channels. The heuristic is as good as FBX-derived data allows. Millennium 4 is the
+  exception (Phase 7, below): its CR2 `readScript`s in every morph channel, so there the CR2 is
+  required and used.
 - **Legacy Daz3D mode (`is_daz`) is a distinct code path**, not a variant of the same regex — M3/M4
   figures use a `p`/`PBM` prefix convention instead of Blender's numeric-suffix convention, and both
   can theoretically co-occur, so `is_child_shapekey()` checks both independently.
 - **Legacy Daz3D detection is automatic, not a manual checkbox** (`docs/handoff-shapekey-improvements.md`
-  Phase 6) — an FBX carries no figure identity, but the raw shape-key names do: real M3/M4 exports
-  are reliably `p`/`PBM`-prefixed (410/637 on Aiko3) where LaFemme has zero such names. A Kira
+  Phase 6) — an FBX carries no figure identity, but the raw shape-key names do: real M3 exports
+  are reliably `p`/`PBM`-prefixed (410/637 on Aiko3) where LaFemme has zero such names. Millennium 4
+  names veto it (owner, 2026-12-04; `core/morph_names.py`'s `has_millennium4_names()`): an M4 export
+  made with the unhide script carries whole morphs named `PBMH4HandsSmooth` (66 keys with their
+  `.NNN` slices), which tripped detection and got renamed `H4HandsSmooth`. Any `PHM`/`FHM`/`FBM`/
+  `JSM`/`MCM` name means M4; no M3 or LaFemme test FBX has one. A Kira
   export had none either, although Kira is a Hiro 3 morph (M3-era): detection reads the names an
   export actually carries, not the figure's generation, which is what consolidation needs.
   `core/functionsShapeKeys.py`'s `detect_legacy_daz()` sniffs this before consolidation runs; `resolve_legacy_daz()` turns an `'AUTO'`/`'ON'`/`'OFF'` mode into the bool
@@ -96,6 +105,52 @@ Standard scaffold layout. Three things worth knowing:
   errors are caught there (load() would otherwise report them as "Couldn't open file") and the figure
   imports unbaked with a warning and a **Poser Import Report** text block, while a failure mid-write
   cancels the import.
+- **Poser's posed OBJ, when given, replaces the skinned rest mesh** (owner, 2026-12-05). The import
+  takes the OBJ saved beside the FBX under the same name (`Hiro4.obj` for `Hiro4.fbx`,
+  `sibling_obj_path()`), or the scene's `posed_obj_path` (sidebar Import panel) when that's set. The
+  lookup exists because the owner found setting a field per import too much on top of the extra
+  Poser export. The bake's bones are right (toes, eyes, head under
+  0.4 mm against Poser's OBJ on Hiro 4), but Poser's FBX weights are a coarse stand-in for its joint
+  zones: skinning put the groin 22 mm off, the ankles 21 mm (foot vertices weighted to the shin), and
+  upper-jaw vertices weighted fully to `Head` missed the jaw's 11.7 mm move. Poser's OBJ export is
+  the posed mesh in FBX vertex order minus the FBX's loose seam vertices (Hiro 4: 67,619 of 69,759),
+  so `plan_pose_bake()` maps it onto the face vertices, ×262.128 (Poser units → FBX cm), and
+  subtracts each dialed shape key's skinned delta × value, since the OBJ has the morphs applied and
+  the keys would apply them again. Result on Hiro 4: 0.001 mm from Poser after consolidation and the
+  JSM bake. Guard: a median ≤ 0.05 mm and ≥ 80 % of vertices within 1 mm of the skinned estimate, or
+  the OBJ is ignored with a warning (`Hiro4_Realistic.obj` against the default FBX: 11.4 mm median,
+  refused). A small pose change between the two exports passes; the **Poser Import Report** lists the
+  difference per bone so it shows. One mesh only (the one whose face-vertex count matches): conforming
+  items keep the estimate. Shape-key deltas and normals stay skinned. Ruled out: rebuilding Poser's
+  joint-zone deformation from the CR2's joint parameters (same reasoning as weight-mapped rigging,
+  below), and moving only the jaw rigidly (fixes the teeth, not the legs). Also ruled out as a
+  replacement for the export: the runtime base mesh the CR2's `figureResFile` names
+  (`blMilMan_m4b.obj` for Hiro 4, a Michael 4 morph, so there's no Hiro 4 OBJ in the runtime). It's
+  the zero pose with no morphs; its groups match the FBX's vertices by position (~97 %), which could
+  drive a rigid jaw fix but not the posed shape. Blender-side posing still uses the FBX weights.
+- **Millennium 4 head dials drive the eye and jaw bones** (owner, 2026-12-05;
+  `core/dial_transforms.py`, `core/m4_dial_drivers.py`; spike numbers in
+  `docs/handoff-m4-drivers.md`, "Eye/jaw spike result"). FHM dials scale and move the eyes and move
+  the jaws through ERC links into bone channels, which an FBX drops. With the CR2 set, after the M4
+  pass the import (and the re-run button) adds `SCRIPTED` pose-bone drivers reading the head-dial
+  keys: scale `(1 + Σ δ·v) / (1 + Σ δ·v_rest)`, location `Σ c·(v − v_rest)`, where `v_rest` is the
+  export value when Poser's pose was baked into the rest and 0 when it wasn't
+  (`mesh["poser_rest_from_poser_pose"]`, written by the import for the re-run). The first build saves
+  the rest values in `mesh["poser_rest_dial_values"]`; a later one reuses them, because by then the
+  user may have turned the dials and the keys no longer say what the rest was baked at. Hiro 4, Hiro4 → 0 and
+  Realistic → 1: eyes, jaws and tongue within 0.02 mm of `Hiro4_Realistic.obj`, against 23 mm without.
+  The upper jaw also gets rigid weights: weight held by a bone outside the part's own bone subtree
+  moves to the part's bone (Hiro 4: 1,372 gum vertices partly on `Head`), membership from the posed
+  OBJ's `g` groups (`mesh["poser_posed_obj_path"]`) or else the largest weight, which misses 260.
+  That's an edit to one rigid part's weights, not weight-mapped rigging. Scope is what the spike
+  measured: FHM `deltaAdd` into eye scale/translation and jaw translation. Left out and reported:
+  A4/V4's jaw `xrot` (needs the rotation axis map, spike steps 2-4; on Aiko 4 it's `FHMA4Stylized`'s
+  +6°, which the owner didn't see when comparing Stylized and Realistic against Poser by eye) and
+  any non-FHM source. PHM
+  expression dials also move the eyes, but with them an eye driver needs ~20 terms and Blender
+  silently cuts a driver expression at 255 characters (checked on 5.3); the builder refuses a longer
+  one rather than let it be cut. Assumes the head chain was unrotated at export, as in every M4
+  default pose.
 - **Import Animation was removed; the operator always passes `use_anim=False`** (owner, 2026-12-04).
   The vendored animation path calls `action.fcurves.new()`, gone with Blender 5's slotted actions, so
   it crashed on every supported Blender. Blender 5.3's bundled `io_scene_fbx` fixes that in four lines
@@ -131,6 +186,70 @@ Standard scaffold layout. Three things worth knowing:
   `consolidate_poser_shapekeys()` removes them up front. FBX export bakes the corrective *shape*
   but discards the bone-rotation ERC link that drives it, so the key can never fire — keeping it
   is keeping dead weight. Poser's export uses both `"JCM Foo Bar"` and `"JCMrFooBar"` forms.
+- **JSM morphs (Millennium 4 joint correctives) are baked into the Basis, then deleted** (owner,
+  2026-12-04; `bake_and_remove_jsm_shapekeys()`). Same reason as JCMs, but an M4 export made with
+  the unhide script carries 22 of Hiro 4's 219 JSM keys at non-zero values from the default pose
+  (feet 0.44, thighs 0.02-0.06; 130 verts, up to 2.9 mm). Deleting them outright put the figure
+  2.9 mm off Poser's no-morphs export, so their mix is added to the Basis, every other key and the
+  mesh vertices first. Every JCM in that export is at 0, so JCMs need no bake.
+- **Millennium 4 figures need their CR2, which decides head-morph pairing and label renames**
+  (owner, 2026-12-05; `docs/handoff-shapekey-improvements.md` Phase 7). A head morph is a visible
+  head channel under its label (`MouthLaugh`) plus hidden channels on other parts under its internal
+  name (`PHMH4MouthLaugh`), so the unhide export gives two keys per dial. And DAZ gave some body
+  dials and head channels one label (`Hiro4`, `Realistic` on Hiro 4; also `Aiko4`, `Stylized` on
+  Aiko 4), so the key `Realistic` is the head morph. Neither is visible in the FBX:
+  `core/morph_names.py`'s `millennium4_cr2_names()` reads both from the parsed CR2 chain, and
+  `apply_millennium4_cr2_names()` (after the parent/child pass) merges each piece key into its head
+  key and renames a colliding label to the internal name of the dial with geometry
+  (`Realistic` → `FHMH4Realistic`, `Hiro4` → `FHMH4HiroBase`). Other labels stay (`Stylized1`).
+  It replaced a prefix-stripping rule that missed `FHMH4HiroBase` and merged six unrelated
+  `PHMBrow…` keys into Hiro 4's own brow morphs. No CR2 (or one that can't be read): the M4 pass is
+  skipped with a warning and `obj["poser_m4_cr2_pending"]` is set; the re-run button with a CR2
+  then runs only that pass (`finish_millennium4_names()`), giving the same keys and merge record.
+  The path is kept on the mesh as `poser_cr2_path`. The field is the scene's
+  `poser_shapekeys_addon.cr2_path`, drawn in the sidebar's Import panel, not an import-operator
+  property: the import dialog is a file browser and can't open a second one for a `FILE_PATH`
+  field. The merge record keeps the body dial's empty
+  stub (`Realistic.002`) among the head key's children: the re-run works from the stored record and
+  can't tell a stub from a real child, and both paths must write the same record.
+- **The CR2 parser (`core/cr2/`) came from `feature/poser-library`** (1e5941e, verbatim, then
+  fixed here): it follows `readScript` (resolved case-insensitively against the CR2's Runtime,
+  missing targets listed in `unresolved_scripts`), merges a channel seen again in a later file,
+  reads M4's `valueOpTimes`/`Minus`/… and bare `Figure` targets, and stores `hidden` and
+  `delta_count` (from `indexes`; `numbDeltas` is the actor's vertex count). `skip_deltas` keeps a
+  full M4 chain to ~1 s and ~45 MB. That branch picks the fixes up on its next merge of `main`.
+- **Empty morph dials are deleted during consolidation** (owner, 2026-12-04) — a parent whose own key
+  and every child match the basis, listed in the report as `empty_removed` (was `empty_skipped`, which
+  muted them and kept them). Poser's FBX export writes a visible dial with no deltas of its own as a
+  one-vertex zero stub and skips `hidden 1` morph channels entirely. DAZ Millennium 4 builds most full-body and head morphs as a
+  visible BODY/head dial driving hidden per-actor `targetGeom`s (checked against the Hiro 4 runtime's
+  `InjDeltas.FBMH4HiroBody_ON.pz2`), so those dials arrive empty: 58–69 per M4-family test figure. A
+  dialed-in one only partly applies: Hiro 4's head morph keeps its head deltas, but its hidden neck,
+  chest, eye and eyebrow slaves, and the whole body morph, aren't in the file. The rest are control
+  dials that drive bones (LaFemme's Grasp/Spread, Hiro 3's ScaleHand). The FBX can't recover the
+  missing shapes; the fix is on the Poser side, below.
+- **M4 hidden morphs are recovered by unhiding them in Poser before export, not by injection in
+  Blender** (owner, 2026-12-04). `poser_scripts/unhide_morphs_for_fbx.py` unhides every hidden
+  morph-target dial on the figure's visible body parts, skipping Daz3D's empty slots (`-`,
+  `EMPTY-…`). Each body part's slice then exports with its driven value (1.0 for a dialed-in
+  morph), and consolidation merges the `.NNN` slices into one key. Measured on Hiro 4 (zero pose,
+  against Poser's `NoMorphs` export): `Test_Poser_Assets/H4_Morphs_Unhidden_H4Only-v2.fbx`, exported
+  after this script, gives 0.149 mm worst vertex and 0 verts over 1 mm, raw or consolidated, versus
+  40.99 mm and 28,677 verts without unhiding. Consolidated, that's 324 shape keys, none empty.
+  That beat a Blender-side spike injecting the runtime's `InjDeltas` files through the poser-library
+  injection (2.92 mm, 146 verts): the export also carries the rotation-driven JSM correctives at
+  their default-pose values, and it needs no runtime files. The spike also needed three
+  poser-library fixes (correspondence must refit translation; a `.pz2` with both `readScript` and
+  its own deltas loses the deltas; OBJ geometry the FBX lacks lands on neighbors). Those are real
+  bugs there regardless, left for `feature/poser-library` to fix.
+  Two script rules come from measurement. Unhiding the empty slots too gave 8,578 shape keys, 7,617
+  of them empty, and a ~30 min, 38 GB import. And body parts switched off (`off` in the CR2, Hiro 4's
+  `eyeBrow`) are skipped: Poser leaves their geometry out of the FBX but writes their unhidden
+  slices onto another part's vertices (the eyebrow slice of `FHMH4HiroBase` hit 879 right-eye verts,
+  30 mm). The script's PoserPython calls (`Hidden`, `SetHidden`, `IsMorphTarget`, `Visible`) come
+  from forum examples, not the Methods Manual; it is verified by running it in Poser. The body
+  morph arrives as `FBMH4HiroBody` (its internal name, which the slices carry; the visible BODY dial
+  is an empty stub).
 - **Blender 5.1.2 crashes multi-figure FBX imports, and the add-on doesn't work around it.** Blender
   bug #156097 in `BM_mesh_bm_from_me()` (behind both `bm.from_mesh()` and entering Edit Mode)
   corrupts a mesh's UV / shape-key CustomData, so the 2nd or 3rd figure's `remove_loose_verts()`
@@ -166,10 +285,16 @@ already solved it and reimplementing it worse isn't worth the scope. Don't resur
 
 ## Shape-key consolidation history
 
-`docs/handoff-shapekey-improvements.md` — a 5-phase pass over the consolidation flow, all resolved:
-diagnostics (report text block), JCM deletion, overlap detection (tripwire), merge metadata on
-`obj.data`, and a CR2 cross-reference that was spiked and ruled out. Read it before touching
-`core/functionsShapeKeys.py` — it records why each piece is shaped the way it is.
+`docs/handoff-shapekey-improvements.md` — phased passes over the consolidation flow: diagnostics
+(report text block), JCM deletion, overlap detection (tripwire), merge metadata on `obj.data`, a CR2
+cross-reference that was spiked and ruled out, legacy Daz3D auto-detection, and Millennium 4
+pairing and label collisions from the CR2 (Phase 7), all resolved. Read it before touching `core/functionsShapeKeys.py` — it records why each piece is shaped
+the way it is.
+
+`docs/handoff-m4-drivers.md` — planned spike: rebuilding Millennium 4 morph links (JSM/JCM first,
+then MCM, control dials and the eye/jaw transforms head dials drive) as Blender drivers from the
+CR2 chain, with a prefix-by-prefix trace of
+what drives what and the Diffeomorphic DAZ Importer as prior art.
 
 ## Branching
 
@@ -187,9 +312,10 @@ to `main` directly.
 ## Testing
 
 `tests/` holds pytest tests for the pure-Python, no-`bpy` modules (`core/udim_math.py`,
-`core/naming.py`, and the numpy skinning helpers and frame-0 extraction in `core/fbx_rest_pose.py`,
+`core/naming.py`, `core/morph_names.py`, `core/dial_transforms.py`, the CR2 parser in `core/cr2/`, and the numpy skinning helpers and frame-0 extraction in `core/fbx_rest_pose.py`,
 whose tree bake needs Blender and is checked headless against `Test_Poser_Assets/`):
-`.venv/bin/python -m pytest tests/`. Everything that touches `bpy` gets the manual smoke test:
+`.venv/bin/python -m pytest tests/`. The Millennium 4 CR2 cases read the DAZ runtime on the owner's
+external drive and skip when it isn't mounted. Everything that touches `bpy` gets the manual smoke test:
 
 1. Install via Blender Preferences → Extensions → Install from Disk, pointing at `poser_tools/` (or
    drag-and-drop a built zip). The add-on should enable with no registration errors.
@@ -204,9 +330,26 @@ whose tree bake needs Blender and is checked headless against `Test_Poser_Assets
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
    pointing forward, and on A4/H4 the eyes fill their sockets; unticking **Use Poser Pose as Rest**
    gives the zero pose (pointed feet, V4-size eyes). Shape keys: parent/child morphs collapsed
-   into single sliders, no `.001`-suffixed or `JCM…` keys left, a **Poser Shapekey Report** text
+   into single sliders, no `.001`-suffixed, `JCM…` or empty keys left, a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
+   An M4 figure exported after `poser_scripts/unhide_morphs_for_fbx.py`, with **Figure CR2** in the
+   **Import** panel set to its `.cr2` (the import dialog shows that file's name under Shape Keys) (Hiro 4: `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`): one full-body key
+   (`FBMH4HiroBody` on Hiro 4) at its Poser value, no `JSM…` keys, no `PHMH4…`/`FHMH4…` piece beside
+   its head key (`MouthLaugh`), `FHMH4Realistic` and `FHMH4HiroBase` instead of `Realistic` and
+   `Hiro4`, `Stylized1` kept, `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
+   morph names)` in the report, no right-eye distortion from the eyebrow slice, and with **Use Poser
+   Pose as Rest** off the mesh matches the figure's no-morphs export (0.149 mm on
+   `H4_Morphs_Unhidden_H4Only-v2.fbx`). Importing `Hiro4.fbx` with **Poser Pose OBJ** empty picks
+   up `Hiro4.obj` beside it; **Poser Pose OBJ** set to an OBJ of another name (`Hiro4.obj` for
+   `Hiro4_2026-12-05@1249.fbx`) overrides that. Either way: an Info line naming the OBJ the rest shape came from, no groin pinch, upper teeth inside the lips, and a per-bone list in the **Poser Import
+   Report**; `Hiro4_Realistic.obj` instead gives a warning and the skinned shape. The same import
+   With the CR2 set, the **Poser Shapekey Report** has `Eye/jaw drivers: 18 on lEye, lowerJaw, rEye,
+   upperJaw`; setting `FHMH4HiroBase` to 0 and `FHMH4Realistic` to 1 shrinks the eyes and moves them
+   and the jaw forward, the gums with the teeth. The same import
+   with **Figure CR2** cleared: a warning that the
+   figure needs its CR2, `Realistic`/`Hiro4` and the pieces left as they are, and the panel says so;
+   set the panel's **Figure CR2** and press **Consolidate Shape Keys** to get the keys above.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.
