@@ -50,11 +50,27 @@ script in Poser before exporting:
 On import, each morph's body-part pieces merge back into one shape key, set to the value Poser had.
 A Hiro 4 exported this way matches Poser's own fully-morphed export to within 0.15 mm.
 
+### Point the import at the figure's CR2
+
+A Millennium 4 figure also needs its `.cr2`, the file Poser loads it from (Hiro 4's is
+`Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`). Set **Figure CR2** in the **Poser** tab's
+**Import** panel before clicking **Import Poser FBX**; the import dialog shows which file it will
+use under **Shape Keys**. The CR2 says which shape keys are pieces of the same head morph, and which
+dial a shared label belongs to. The FBX records neither, and guessing from the names merged morphs
+that don't belong together. The CR2 is only read if the FBX has Millennium 4 morph names, so it's
+safe to leave set for other figures. It stays set for the whole .blend, though: change it before
+importing a different Millennium 4 figure, or that figure gets the wrong CR2.
+
 A full-body morph comes in under its internal name (`FBMH4HiroBody`), not the dial's label. A head
-morph's pieces are merged into one shape key under the dial's label (`MouthLaugh`, `Stylized1`). One
-exception: the head shape that comes with the character itself, whose head part is labelled with the
-character's name (`Hiro4`) and its other pieces with the internal name (`FHMH4HiroBase`). Nothing in
-the file links those two, so they stay two shape keys; move them together.
+morph's pieces are merged into one shape key under the dial's label (`MouthLaugh`, `Stylized1`).
+Where Daz3D gave a body dial and a head morph the same label, the head morph's shape key gets its
+internal name instead, so it isn't mistaken for the body dial: on Hiro 4, `FHMH4HiroBase` (labelled
+`Hiro4` in Poser) and `FHMH4Realistic` (`Realistic`); on Aiko 4, also `FHMA4Stylized`.
+
+Without the CR2 the figure still imports, but head morphs stay split in two and the shared labels
+aren't fixed. The status bar and the **Poser Shapekey Report** say so. Set **Figure CR2** in the
+**Shape Key Consolidation** panel afterwards and click **Consolidate Shape Keys** to finish; see
+[Shape keys]({% link shape-keys.md %}#running-it-again).
 
 The script leaves two things hidden. Daz3D's empty morph slots stay hidden, because unhiding them
 exports thousands of empty shape keys. Body parts that are switched off, like Hiro 4's eyebrows, are
@@ -74,6 +90,7 @@ vertices.
 | Separate Figures | On | Splits conforming hair and clothing into their own armatures. |
 | Consolidate Shape Keys | On | Merges Poser's split morphs right after import. Turn off to get the raw shape keys. |
 | Legacy Daz3D Figure | Auto-Detect | How shape keys are grouped for Millennium 3 / 4 figures. See [Shape keys]({% link shape-keys.md %}#legacy-daz3d-figures). |
+| Figure CR2 | None | Shows the `.cr2` the import will use. Set it in the **Poser** tab's **Import** panel, not here. Needed for Millennium 4 figures (Victoria 4, Michael 4, Aiko 4, Hiro 4); ignored for others. See [Point the import at the figure's CR2](#point-the-import-at-the-figures-cr2). |
 
 If something goes wrong partway through the armature fixes, Blender is returned to Object Mode and
 the error is shown. Please [report it]({% link troubleshooting.md %}#reporting-a-problem).

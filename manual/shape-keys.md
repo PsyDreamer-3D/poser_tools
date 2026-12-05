@@ -31,6 +31,11 @@ or on a mesh imported some other way.
 - **Millennium 4 head morphs become one shape key.** An export made after the unhide script carries
   a head morph twice: the head part under the dial's name (`MouthLaugh`) and the neck, eye and
   chest parts under the internal name (`PHMH4MouthLaugh`). The parts are merged into the dial's key.
+  Which parts belong to which dial comes from the figure's CR2, so this needs **Figure CR2** set.
+- **Millennium 4 labels used twice are renamed.** Daz3D gave some body dials and head morphs the
+  same label. The shape key with that label is the head morph, so it takes the head morph's internal
+  name: `Realistic` becomes `FHMH4Realistic` and `Hiro4` becomes `FHMH4HiroBase` on Hiro 4 (also
+  `Aiko4` and `Stylized` on Aiko 4). The body dial is the `FBM…` key. This also needs the CR2.
 - **Empty morphs are removed.** Poser's FBX export leaves out morphs marked hidden and writes the
   dials that drive them as empty shape keys. Daz3D's Millennium 4 figures build most full-body and
   head morphs that way, so dials like Stylized or the brow and mouth controls arrive with nothing
@@ -42,8 +47,9 @@ or on a mesh imported some other way.
   together, which can overshoot. Poser exports haven't shown this, but if it happens the report says
   so and the status bar shows a warning.
 
-The add-on works out which shape keys belong together from their names alone, because the FBX doesn't
+The add-on works out which shape keys belong together from their names, because the FBX doesn't
 record it. It's right for every figure tested, but it's a reconstruction, not Poser's own data.
+Millennium 4 head morphs are the exception: there it reads Poser's own data from the figure's CR2.
 
 ## The report
 
@@ -57,6 +63,11 @@ What was merged is also saved on the mesh (`poser_shapekey_merges` in the mesh's
 
 Select the figure mesh and click **Consolidate Shape Keys** in the **Shape Key Consolidation** panel. A mesh that's
 already been consolidated is left alone, with a message saying so. To start over, re-import.
+
+One exception: a Millennium 4 figure imported without its CR2. The panel says it needs one. Set
+**Figure CR2** to the figure's `.cr2` and click **Consolidate Shape Keys**: only the Millennium 4
+step runs (merging head-morph pieces and renaming shared labels), with the same result as importing
+with the CR2 set. If **Figure CR2** is empty, the CR2 the mesh was imported with is used.
 
 ## Legacy Daz3D figures
 

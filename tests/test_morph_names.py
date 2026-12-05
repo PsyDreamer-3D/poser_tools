@@ -1,22 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Run outside Blender: .venv/bin/python -m pytest tests/
 
-Names are real shape-key names (Blender's .NNN suffix stripped) from the test FBXs:
+Shape-key names are real ones (Blender's .NNN suffix stripped) from the test FBXs:
 Hiro 4 exported after poser_scripts/unhide_morphs_for_fbx.py
-(H4_Morphs_Unhidden_H4Only-v2.fbx), and Aiko 3 / Hiro 3 / LaFemme exports.
+(H4_Morphs_Unhidden_H4Only-v2.fbx), and Aiko 3 / Hiro 3 / LaFemme exports. The CR2 cases
+build parsed figures by hand, plus real ones from the Millennium 4 runtime when it's mounted.
 """
 
-import importlib.util
 import pathlib
 
 import pytest
 
-_path = pathlib.Path(__file__).parents[1] / "poser_tools" / "core" / "morph_names.py"
-_spec = importlib.util.spec_from_file_location("morph_names", _path)
-morph_names = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(morph_names)
+from core import morph_names
+from core.cr2.cr2_parser import Actor, Channel, Figure
 
-# A cross-section of the Hiro 4 unhidden export's shape keys, after the parent/child pass.
+# A cross-section of the Hiro 4 unhidden export's shape keys.
 HIRO4 = """Hiro4 FBMH4HiroBody FBMH4HiroStylized FHMH4HiroBase FHMH4Stylized1 Stylized1 FHMH4American2
 American2 PHMH4MouthLaugh MouthLaugh PHMH4MouthFurious MouthFurious PHMJawIn-Out JawIn-Out
 PHMHeadHairShort HeadHairShort PHMEyeCloseTopL PHMEyeSquintL MCMH4EyeSquintL EyeSquintL
@@ -41,37 +39,118 @@ def test_ordinary_hiro4_export_has_few_markers_but_still_counts():
     assert morph_names.has_millennium4_names(["Hiro4", "EyeCorneaBulge", "PHMH4IrisHuge"])
 
 
-@pytest.mark.parametrize("name, target", [
-    ("PHMH4MouthLaugh", "MouthLaugh"),
-    ("PHMH4MouthFurious", "MouthFurious"),
-    ("PHMJawIn-Out", "JawIn-Out"),          # base M4 morph, no figure code
-    ("PHMHeadHairShort", "HeadHairShort"),
-    ("FHMH4Stylized1", "Stylized1"),
-    ("FHMH4American2", "American2"),
+def _channel(name, label, kind="targetGeom", hidden=False, deltas=0):
+    return Channel(internal_name=name, kind=kind, display_name=label, hidden=hidden, delta_count=deltas)
+
+
+def _figure(actors):
+    """actors: {actor name: [Channel, …]}"""
+    return Figure(actors=[Actor(name=a, channels=chs) for a, chs in actors.items()])
+
+
+# Hiro 4's layout, cut down: a PHM head morph, the character head morph, a body dial whose
+# label the head morph's also uses, and a head morph whose label is its own.
+HIRO4_FIGURE = {
+    "BODY": [
+        _channel("FBMH4HiroRealistic", "Realistic", kind="valueParm"),
+        _channel("FBMH4HiroBody", "Hiro4", kind="valueParm"),
+        _channel("Stylized1", "Stylized1", kind="valueParm"),
+    ],
+    "head": [
+        _channel("PHMH4MouthLaugh", "MouthLaugh", deltas=812),
+        _channel("FHMH4HiroBase", "Hiro4", deltas=11891),
+        _channel("FHMH4Realistic", "Realistic", deltas=11891),
+        _channel("PHMEyeCloseTopL", "EyeCloseTopL", deltas=300),  # no hidden pieces
+        _channel("PHMHeadHairShort", "-", deltas=0),               # empty DAZ slot
+    ],
+    "neck": [
+        _channel("PHMH4MouthLaugh", "PHMH4MouthLaugh", hidden=True, deltas=40),
+        _channel("FHMH4HiroBase", "FHMH4HiroBase", hidden=True, deltas=900),
+        _channel("FBMH4HiroRealistic", "FBMH4HiroRealistic", hidden=True, deltas=700),
+    ],
+    "rEye": [_channel("FHMH4HiroBase", "FHMH4HiroBase", hidden=True, deltas=600)],
+}
+
+
+def test_cr2_names_pair_head_morph_pieces():
+    names = morph_names.millennium4_cr2_names(_figure(HIRO4_FIGURE))
+    assert names.slice_targets == {"PHMH4MouthLaugh": "MouthLaugh", "FHMH4HiroBase": "Hiro4"}
+
+
+def test_cr2_names_rename_only_shared_labels():
+    names = morph_names.millennium4_cr2_names(_figure(HIRO4_FIGURE))
+    # Stylized1 is a body dial and nothing else uses its label, so it keeps it.
+    assert names.collision_renames == {"Hiro4": "FHMH4HiroBase", "Realistic": "FHMH4Realistic"}
+    assert names.ambiguous_labels == {}
+
+
+def test_cr2_names_ambiguous_when_both_dials_have_geometry():
+    figure = _figure({
+        "head": [_channel("FHMA", "Shared", deltas=10)],
+        "chest": [_channel("PBMB", "Shared", deltas=10)],
+    })
+    names = morph_names.millennium4_cr2_names(figure)
+    assert names.collision_renames == {}
+    assert names.ambiguous_labels == {"Shared": ["FHMA", "PBMB"]}
+
+
+def test_cr2_names_no_pair_without_hidden_pieces_elsewhere():
+    # A hidden channel on the same actor as the visible one isn't a piece on another body part.
+    figure = _figure({"head": [
+        _channel("PHMX", "X", deltas=5),
+    ], "neck": [
+        _channel("PHMY", "Y", deltas=5),
+        _channel("PHMY", "PHMY", hidden=True, deltas=5),
+    ]})
+    assert morph_names.millennium4_cr2_names(figure).slice_targets == {}
+
+
+def test_cr2_names_known_names_skip_empty_slot_labels():
+    names = morph_names.millennium4_cr2_names(_figure(HIRO4_FIGURE))
+    assert {"PHMH4MouthLaugh", "MouthLaugh", "PHMHeadHairShort", "Stylized1"} <= names.known_names
+    assert "-" not in names.known_names
+
+
+# Real DAZ Millennium 4 runtime: a full content-library tree on an external drive, skipped
+# when absent.
+_MIL4_PEOPLE = pathlib.Path("/run/media/jess-green/236a91c9-2598-40dd-b968-9c0f0be8a903/Artwork/"
+                            "Poser Content/Mil4_Figures/Runtime/Libraries/Character/DAZ People")
+
+
+def _read_mil4(figure):
+    path = _MIL4_PEOPLE / f"{figure}.cr2"
+    if not path.is_file():
+        pytest.skip("Mil4_Figures runtime not mounted")
+    return morph_names.read_millennium4_cr2(str(path))
+
+
+@pytest.mark.parametrize("figure, collisions", [
+    ("Hiro 4", {"Hiro4": "FHMH4HiroBase", "Realistic": "FHMH4Realistic"}),
+    ("Aiko 4", {"Aiko4": "FHMA4AikoBase", "Realistic": "FHMA4Realistic", "Stylized": "FHMA4Stylized"}),
+    ("Michael 4", {}),
+    ("Victoria 4.2", {}),
 ])
-def test_slice_target_pairs(name, target):
-    assert morph_names.slice_target(name, set(HIRO4)) == target
+def test_mil4_label_collisions(figure, collisions):
+    names = _read_mil4(figure)
+    assert names.unresolved_scripts == []
+    assert names.collision_renames == collisions
+    assert names.ambiguous_labels == {}
 
 
-@pytest.mark.parametrize("name", [
-    "FHMH4HiroBase",     # its visible part is labelled "Hiro4", not "HiroBase"
-    "PHMEyeCloseTopL",   # no plain-named partner on the mesh
-    "MCMH4EyeSquintL",   # a separate corrective, even though "EyeSquintL" exists
-    "PBMH4HandsSmooth",  # whole morph; its "HandsSmooth" dial arrives empty and is removed
-    "FBMH4HiroBody",
-    "MouthLaugh",
-    "JSMlFtBUp",
-])
-def test_slice_target_none(name):
-    assert morph_names.slice_target(name, set(HIRO4) | {"HandsSmooth", "HiroBody"}) is None
+def test_mil4_hiro4_head_morph_pieces():
+    names = _read_mil4("Hiro 4")
+    targets = names.slice_targets
+    assert targets["FHMH4HiroBase"] == "Hiro4"
+    assert targets["PHMH4MouthLaugh"] == "MouthLaugh"
+    assert targets["FHMH4Stylized1"] == "Stylized1"
+    # A separate corrective with a look-alike name, not a piece of EyeSquintL.
+    assert "MCMH4EyeSquintL" not in targets
+    assert sum(n.startswith("FHM") for n in targets) == 6
 
 
-def test_slice_target_needs_partner_on_mesh():
-    assert morph_names.slice_target("PHMH4MouthLaugh", {"PHMH4MouthLaugh"}) is None
-
-
-def test_slice_target_bare_prefix():
-    assert morph_names.slice_target("PHM", {"PHM", ""}) is None
+def test_read_millennium4_cr2_reports_unreadable_file(tmp_path):
+    with pytest.raises(morph_names.CR2ReadError, match="couldn't read"):
+        morph_names.read_millennium4_cr2(str(tmp_path / "missing.cr2"))
 
 
 @pytest.mark.parametrize("name, expected", [

@@ -83,6 +83,10 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         items=_LEGACY_DAZ_MODE_ITEMS,
         default='AUTO',
     )
+    # No CR2 property here: this dialog is itself Blender's file browser, and a FILE_PATH
+    # field drawn in it can't open a second one ("Cannot activate a file selector dialog,
+    # one already open"). The CR2 is the scene's poser_shapekeys_addon.cr2_path, set in
+    # the sidebar; the dialog only shows which file that is.
 
     def draw(self, context):
         # No property split: at the file browser's default width the split's
@@ -115,6 +119,12 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             sub.enabled = self.consolidate_shapekeys
             sub.label(text="Legacy Daz3D Figure:")
             sub.prop(self, "legacy_daz_mode", text="")
+            cr2_path = context.scene.poser_shapekeys_addon.cr2_path
+            sub.label(text="Figure CR2 (Millennium 4):")
+            if cr2_path:
+                sub.label(text=bpy.path.basename(cr2_path), icon='FILE')
+            else:
+                sub.label(text="None: set it in the Poser tab", icon='INFO')
 
     def _report_pose_bake(self, context, pose_bake):
         if pose_bake.error is not None:
@@ -299,32 +309,55 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         # early return above ('FINISHED' not in result) exits before this point.
         if self.consolidate_shapekeys and 'FINISHED' in result:
             from ..core.functionsShapeKeys import (
+                CR2_PATH_PROP,
                 consolidate_poser_shapekeys,
                 format_consolidation_summary,
             )
+            from ..core.morph_names import CR2ReadError, has_millennium4_names, read_millennium4_cr2
             from ..core.utils import _write_report
 
             report_lines = []
             done = 0
-            any_overlap = False
+            any_warning = False
+            pending = 0
+            scene_cr2 = context.scene.poser_shapekeys_addon.cr2_path
+            cr2_path = bpy.path.abspath(scene_cr2) if scene_cr2 else ""
+            m4_names = None
+            cr2_tried = False
             for obj in mesh_objects:
                 if obj.data.shape_keys is None or obj.get("morphs_consolidated"):
                     continue
-                rep = consolidate_poser_shapekeys(
-                    obj, obj.data.shape_keys.key_blocks, self.legacy_daz_mode
-                )
+                key_blocks = obj.data.shape_keys.key_blocks
+                cr2_lines = []
+                # Reading a Millennium 4 CR2 follows ~1,000 readScript files (about a
+                # second), so it's done once, and only for a mesh that needs it.
+                if cr2_path and not cr2_tried and has_millennium4_names(k.name for k in key_blocks):
+                    cr2_tried = True
+                    try:
+                        m4_names = read_millennium4_cr2(cr2_path)
+                    except CR2ReadError as exc:
+                        cr2_lines.append(f"WARNING: CR2 not used: {exc}")
+                        self.report({'WARNING'}, f"Figure CR2 not used: {exc}")
+                rep = consolidate_poser_shapekeys(obj, key_blocks, self.legacy_daz_mode, m4_names)
                 obj["morphs_consolidated"] = True
+                if rep["m4_cr2"] == "applied":
+                    obj.data[CR2_PATH_PROP] = cr2_path
                 done += 1
-                any_overlap = any_overlap or bool(rep["overlaps"])
+                pending += rep["m4_cr2"] == "pending"
+                any_warning = any_warning or bool(rep["overlaps"]) or rep["m4_cr2"] == "pending"
                 report_lines += [
                     f"=== {obj.name} ===",
                     format_consolidation_summary(rep),
+                    *cr2_lines,
                     *rep["log"],
                     "",
                 ]
             if report_lines:
                 _write_report(context, "Poser Shapekey Report", report_lines)
                 msg = f"Consolidated shape keys on {done} mesh(es) — see the 'Poser Shapekey Report' text block"
-                self.report({'WARNING'} if any_overlap else {'INFO'}, msg)
+                if pending:
+                    msg += (f". {pending} mesh(es) have Millennium 4 morphs and need the figure's CR2: "
+                            "set it in the Shape Key Consolidation panel and press Consolidate Shape Keys")
+                self.report({'WARNING'} if any_warning else {'INFO'}, msg)
 
         return result
