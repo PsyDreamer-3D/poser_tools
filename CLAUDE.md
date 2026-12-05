@@ -73,6 +73,30 @@ Standard scaffold layout. Three things worth knowing:
   `mirror_wrong_side_bones()` flips head and tail X for any unconnected bone whose head is on the
   other side from both its name and its vertex-group centroid; a bone on the midline (the inner
   brows, x = 0) is left alone. Aiko 3 and Hiro 3 have none.
+- **Poser's displayed pose is baked into the rest pose, in the parsed FBX, before import**
+  (`core/fbx_rest_pose.py`, **Use Poser Pose as Rest**, default on; owner, 2026-12-04). Poser writes
+  geometry and bind pose at the *zero* pose and puts the pose it shows (CR2 default pose plus
+  ERC-driven joint channels) only in a one-key animation take, which the import never read. V4/M4's
+  zero-pose mesh has pointed feet (toes 7 cm under the floor); the take's Foot -20° / Shin 3° / Thigh
+  turn flattens them. A4/H4's stylized eyes aren't geometry: the take scales `lEye`/`rEye` 1.75× and
+  moves them and the jaw. LaFemme's take is a stance (knees ~8°), so her rest now has it;
+  `Aiko3_Textured.fbx`'s is a 1.6 mm hip shift. A figure exported *posed* gets that pose as rest
+  (`Aiko3.fbx`: knees 27°, feet 3.7 cm under the floor). That can't be filtered out: an FBX doesn't
+  mark default-pose channels apart from user ones, and M4's default stance is itself
+  thigh/shin/foot rotations. So the option stays on by default and the manual tells users to export
+  from Poser's default pose or untick it (owner, 2026-12-04). The pass deforms vertices, `ByVertice` normals and shape-key deltas with the
+  FBX's own skin clusters and moves binds and `Lcl` values to the posed joints, matching bones by FBX
+  uuid (conforming figures share bone names). Binds stay **rotation-free**, as Poser writes them: the
+  importer orients leaf bones from the bind rotation, and rotated binds pointed `lToe` into the floor.
+  Ruled out: `use_anim` (the vendored animation path crashes on 5.x, `action.fcurves`); writing the
+  frame-0 values into `Lcl` and letting the importer pose the bones (it poses this rig wrong: toes at
+  -5.7 cm where the FBX math gives +1.6 cm); a post-import apply-pose-as-rest (needs that same wrong
+  pose, and pose locations don't survive `transform_apply`'s 0.01 scale). The hook swaps the vendored
+  `parse_fbx.parse` for the duration of `load()` so the vendored copy stays as shipped; planning
+  errors are caught there (load() would otherwise report them as "Couldn't open file") and the figure
+  imports unbaked with a warning and a **Poser Import Report** text block, while a failure mid-write
+  cancels the import. If Import Animation is ever fixed, its frame-0 keys would apply the pose a
+  second time on top of the baked rest, so the curves would need re-basing.
 - **A few importer steps stay on `bpy.ops`** — `object.mode_set` (edit-bone access has no data-API
   equivalent), `armature.separate` (no way to split an armature via `bpy.data`), and one
   `object.transform_apply` on the fresh multi-object import selection. Each is commented in place.
@@ -149,7 +173,8 @@ to `main` directly.
 ## Testing
 
 `tests/` holds pytest tests for the pure-Python, no-`bpy` modules (`core/udim_math.py`,
-`core/naming.py`):
+`core/naming.py`, and the numpy skinning helpers and frame-0 extraction in `core/fbx_rest_pose.py`,
+whose tree bake needs Blender and is checked headless against `Test_Poser_Assets/`):
 `.venv/bin/python -m pytest tests/`. Everything that touches `bpy` gets the manual smoke test:
 
 1. Install via Blender Preferences → Extensions → Install from Disk, pointing at `poser_tools/` (or
@@ -160,7 +185,10 @@ to `main` directly.
    figure — only override it (**Force On**/**Force Off**) if detection guessed wrong. Check: mesh +
    armature import, material-slot order restored, loose verts gone, bone rolls sane, neck centered,
    conforming figures split into their own armatures; on LaFemme, the Info log lists the four lower
-   cheek/lip bones moved back to their own side. Shape keys: parent/child morphs collapsed
+   cheek/lip bones moved back to their own side. On an M4 figure (V4/M4/A4/H4 in
+   `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
+   pointing forward, and on A4/H4 the eyes fill their sockets; unticking **Use Poser Pose as Rest**
+   gives the zero pose (pointed feet, V4-size eyes). Shape keys: parent/child morphs collapsed
    into single sliders, no `.001`-suffixed or `JCM…` keys left, a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.

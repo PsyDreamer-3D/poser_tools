@@ -12,6 +12,11 @@ nav_order: 4
 The importer is based on Blender's legacy FBX importer, which handles Poser's axes and bones better
 than the current one. After loading the file it fixes the things Poser exports get wrong:
 
+- puts the figure in the pose Poser shows. Poser exports it in its zero pose, so without this Victoria 4
+  and Michael 4 arrive with pointed feet and Aiko 4 and Hiro 4 with Victoria's and Michael's smaller
+  eyes. LaFemme keeps her default stance, with slightly bent knees. Whatever pose the figure is in
+  when you export becomes its rest pose, so export from Poser's default pose (or untick
+  **Use Poser Pose as Rest**);
 - removes the `Face_Camera` camera-target bone Poser adds, and straightens the bones it bent;
 - centers the neck bone;
 - points fingertips, toe tips and thumbs along their finger or toe;
@@ -33,6 +38,7 @@ the main one.
 |---|---|---|
 | Import Animation | Off | Imports animation in the FBX. Usually not wanted for a figure. |
 | Custom Normals | Off | Uses the FBX's normals instead of letting Blender compute them. |
+| Use Poser Pose as Rest | On | Imports the figure in the pose Poser shows: flat feet on Victoria 4 and Michael 4, stylized eyes on Aiko 4 and Hiro 4. Turn off for the figure's zero pose. |
 | Ignore Leaf Bones | Off | Skips the last bone of each chain. |
 | Force Connect Children | On | Connects child bones to their parent. |
 | Automatic Bone Orientation | On | Points each bone toward its child. |

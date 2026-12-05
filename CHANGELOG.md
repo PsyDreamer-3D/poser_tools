@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- Victoria 4 and Michael 4 (and Aiko 4 and Hiro 4, built on them) no longer import with their feet pointed down and their toes under the floor. Poser exports these figures in their zero pose and keeps the pose it displays separately; the importer now applies that pose to the rest pose, so the figure arrives as it looks in Poser.
+- Aiko 4 and Hiro 4 keep their stylized eyes. Their 1.75× eye scale and moved eye and jaw joints are part of that same pose, and were being dropped, leaving Victoria 4's and Michael 4's eyes in the sockets.
+
+### Changed
+- New import option **Use Poser Pose as Rest**, on by default. Every figure now imports in its Poser pose: LaFemme's rest pose has her default stance, with slightly bent knees. Untick it for the zero pose the importer used before. A figure exported in a custom pose gets that pose as its rest pose, so export from Poser's default pose.
+
 ## [1.1.1] - 2026-12-02
 
 ### Fixed
