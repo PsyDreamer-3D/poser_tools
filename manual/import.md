@@ -32,6 +32,23 @@ than the current one. After loading the file it fixes the things Poser exports g
 The main armature is named `Armature`. Conforming figures' armatures are hidden; their meshes follow
 the main one.
 
+## Poser's FBX export options
+
+These settings in Poser's FBX **Export Options** were tested:
+
+- **Export standard units**: **Poser native units**, **Scale** 100 %. Keep the scale at 100 if you
+  also export an OBJ (below), or the two don't line up.
+- Ticked: **Include Normals**, **Include Rigging**, **Export every frame as keyframe**, **Embed
+  Media** and **Include Geometry**.
+- **Bake all morphs**: your choice. Unticked, every morph comes through as a shape key you can dial
+  in Blender. Ticked, Poser applies the dialed-in morphs to the mesh and exports no shape keys. For
+  Millennium 4 figures it decides more than that; see
+  [Exporting Millennium 4 figures](#exporting-millennium-4-figures).
+- Unticked: **Triangles Only**, **Bake diffuse color into diffuse texture**, **Bake transparency to
+  diffuse texture alpha**, **Invert transparency map**, **Compile texture atlas** and **Maximum
+  texture size**.
+- **FBX File Type** Binary, **FBX Format Version** FBX 2019.
+
 ## Match Poser's shape exactly: export an OBJ too
 
 **Use Poser Pose as Rest** has to work out the posed shape from the FBX's skin weights, and those
@@ -77,9 +94,17 @@ from Poser's default pose can show the same kind of pinching.
 
 Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,
 Michael 4, Aiko 4, Hiro 4) keep most full-body and head morphs in hidden parts, one per body part,
-driven by a visible dial, so those shapes never reach the FBX. Run the
-[Unhide Morphs for FBX](https://github.com/PsyDreamer-3D/poser_tools/blob/main/poser_scripts/unhide_morphs_for_fbx.py)
-script in Poser before exporting:
+driven by a visible dial, so those shapes never reach the FBX. First decide whether you'll dial
+morphs in Blender:
+
+- **No: tick Bake all morphs.** Poser applies every dialed-in morph to the mesh, hidden parts
+  included, so the figure arrives as Poser shows it, with no shape keys. You don't need the script
+  below or the figure's CR2, and the file is smaller and quicker to import (Hiro 4: 17 MB instead of
+  46 MB). To change the figure's shape later, change it in Poser and export again.
+- **Yes, for expressions or to reshape the figure in Blender: leave Bake all morphs unticked.** Then
+  run the
+  [Unhide Morphs for FBX](https://github.com/PsyDreamer-3D/poser_tools/blob/main/poser_scripts/unhide_morphs_for_fbx.py)
+  script in Poser before exporting, and point the import at the figure's CR2 (below):
 
 1. Download `unhide_morphs_for_fbx.py`
    ([raw file](https://raw.githubusercontent.com/PsyDreamer-3D/poser_tools/main/poser_scripts/unhide_morphs_for_fbx.py)).
@@ -89,11 +114,13 @@ script in Poser before exporting:
    visible in Poser.
 
 On import, each morph's body-part pieces merge back into one shape key, set to the value Poser had.
-A Hiro 4 exported this way matches Poser's own fully-morphed export to within 0.15 mm.
+A Hiro 4 exported this way matches the same figure exported with **Bake all morphs** to within
+0.15 mm.
 
 ### Point the import at the figure's CR2
 
-A Millennium 4 figure also needs its `.cr2`, the file Poser loads it from (Hiro 4's is
+Exported with its morphs (**Bake all morphs** unticked), a Millennium 4 figure also needs its
+`.cr2`, the file Poser loads it from (Hiro 4's is
 `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`). Set **Figure CR2** in the **Poser** tab's
 **Import** panel before clicking **Import Poser FBX**; the import dialog shows which file it will
 use under **Shape Keys**. The CR2 says which shape keys are pieces of the same head morph, and which

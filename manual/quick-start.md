@@ -8,13 +8,15 @@ nav_order: 3
 From a Poser FBX to a Blender-ready rig in a few clicks.
 
 1. **Export from Poser.** Export your figure as FBX from its default pose: the pose it's in becomes
-   its rest pose in Blender. Hair and clothing conformed to the figure can come along in the same
-   file. Two optional extras:
+   its rest pose in Blender. The tested export options are listed under
+   [Poser's FBX export options]({% link import.md %}#posers-fbx-export-options). Hair and clothing
+   conformed to the figure can come along in the same file. Two more things to know:
    - Right after the FBX, export the figure alone as an OBJ into the same folder under the same name
      (`Hiro4.obj` beside `Hiro4.fbx`). The import then matches Poser's shape exactly; see
      [Match Poser's shape exactly]({% link import.md %}#match-posers-shape-exactly-export-an-obj-too).
-   - For Victoria 4, Michael 4, Aiko 4 or Hiro 4, run the unhide script before exporting, or most of
-     the figure's morphs are left out; see
+   - For Victoria 4, Michael 4, Aiko 4 or Hiro 4, either tick **Bake all morphs** in Poser's FBX
+     export options, if you won't dial morphs in Blender, or run the unhide script before exporting.
+     Otherwise most of the figure's morphs are left out; see
      [Exporting Millennium 4 figures]({% link import.md %}#exporting-millennium-4-figures).
 2. **Import it.** In Blender, open the sidebar (<kbd>N</kbd>), go to the **Poser** tab and click
    **Import Poser FBX** (or use **File → Import → Poser FBX (.fbx)**). Pick the `.fbx`. The defaults
