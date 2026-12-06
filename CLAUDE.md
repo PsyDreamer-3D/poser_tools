@@ -19,9 +19,13 @@ Standard scaffold layout. Four things worth knowing:
   Left as-is with its own license headers; excluded from convention passes.
 - `manual/` is the user manual (Jekyll 4.4 + Just the Docs 0.12, pinned in `manual/Gemfile` and
   `Gemfile.lock`), published to <https://psydreamer-3d.github.io/poser_tools/> by
-  `.github/workflows/docs.yml`: pull requests build it, pushes to `main` build and deploy. It's
-  user-facing; `docs/` stays developer-facing (handoff docs) and isn't published. A change to what a
-  button does updates the matching manual page in the same commit, like the README. Screenshot slots
+  `.github/workflows/docs.yml`, which deploys only from a release tag (owner, 2026-12-06): after
+  `release.yml` succeeds on a tag push (`workflow_run`), or by **Run workflow** with a tag, for a
+  redeploy. The site documents the released add-on, and `main` can carry features no release has
+  yet (merging #52 published the unreleased Millennium 4 pages that way). Pull requests still build
+  it. Both deploy routes run on `main`, the one branch the `github-pages` environment allows; a
+  `release` or tag-push trigger would run on the tag and need a tag rule there. It's user-facing;
+  `docs/` stays developer-facing (handoff docs) and isn't published. A change to what a button does updates the matching manual page in the same commit, like the README. Screenshot slots
   are `<!-- SCREENSHOT: assets/… -->` comments, invisible on the site until an image replaces them.
   Local build: `cd manual && bundle install && bundle exec jekyll serve` (needs Ruby 3.3 with its
   headers, `ruby-dev` on Ubuntu, for the native `json` gem).
