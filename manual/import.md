@@ -93,8 +93,25 @@ that don't belong together. The CR2 is only read if the FBX has Millennium 4 mor
 safe to leave set for other figures. It stays set for the whole .blend, though: change it before
 importing a different Millennium 4 figure, or that figure gets the wrong CR2.
 
+#### Figures with injected morph packs
+
+Morph packs like Victoria 4's Morphs++ are injected into the figure in Poser, so the figure's own
+`.cr2` doesn't have them. Their body morphs are split across body parts the same way head morphs
+are, and without them in the CR2 each dial arrives as two shape keys (`WaistWidth` and
+`PBMWaistWidth`). To fix that, save the figure as a new CR2 once its morphs are in:
+
+1. In Poser, load the figure and inject the morph pack (and any others you use).
+2. Add the figure to the library (the **+** button at the bottom of the **Figures** library). Poser
+   writes a new `.cr2` with every injected morph in it.
+3. Set that `.cr2` as **Figure CR2**, then import the FBX.
+
+The **Poser Shapekey Report** lists shape keys the CR2 doesn't have; if it lists your pack's
+morphs, the CR2 was saved before injecting, or it's the figure's original one. A figure already
+imported with the wrong CR2 needs importing again.
+
 A full-body morph comes in under its internal name (`FBMH4HiroBody`), not the dial's label. A head
-morph's pieces are merged into one shape key under the dial's label (`MouthLaugh`, `Stylized1`).
+morph's pieces are merged into one shape key under the dial's label (`MouthLaugh`, `Stylized1`),
+and so are the pieces of an injected pack's body morph (`WaistWidth` on Victoria 4 with Morphs++).
 Where Daz3D gave a body dial and a head morph the same label, the head morph's shape key gets its
 internal name instead, so it isn't mistaken for the body dial: on Hiro 4, `FHMH4HiroBase` (labelled
 `Hiro4` in Poser) and `FHMH4Realistic` (`Realistic`); on Aiko 4, also `FHMA4Stylized`.

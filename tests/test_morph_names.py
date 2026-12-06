@@ -105,6 +105,46 @@ def test_cr2_names_no_pair_without_hidden_pieces_elsewhere():
     assert morph_names.millennium4_cr2_names(figure).slice_targets == {}
 
 
+# Victoria 4 with Morphs++ injected, cut down from the pz3 the owner exported it from: body
+# morphs split like Hiro 4's head morphs (a visible piece under the label, hidden pieces under
+# the internal name), and "Young" used by a full-body morph with no visible geometry and a
+# head morph with some.
+V4_MORPHSPP_FIGURE = {
+    "BODY": [
+        _channel("PBMWaistWidth", "WaistWidth", kind="valueParm"),
+        _channel("PBMHipsCrest", "HipsCrest", kind="valueParm"),
+        _channel("FBMYoung", "Young"),
+    ],
+    "abdomen": [
+        _channel("PBMWaistWidth", "WaistWidth", deltas=2232),
+        _channel("PBMHipsCrest", "PBMHipsCrest", hidden=True, deltas=82),
+        _channel("FBMYoung", "FBMYoung", hidden=True, deltas=2362),
+    ],
+    "hip": [
+        _channel("PBMWaistWidth", "PBMWaistWidth", hidden=True, deltas=993),
+        _channel("PBMHipsCrest", "HipsCrest", deltas=380),
+        _channel("FBMYoung", "FBMYoung", hidden=True, deltas=1279),
+    ],
+    "head": [_channel("PHMHeadYoung", "Young", deltas=6958)],
+    "neck": [_channel("PHMHeadYoung", "PHMHeadYoung", hidden=True, deltas=200)],
+    "bodyMorphs": [_channel("FBMYoung", "Young")],
+}
+
+
+def test_cr2_names_pair_body_morph_pieces():
+    names = morph_names.millennium4_cr2_names(_figure(V4_MORPHSPP_FIGURE))
+    assert names.slice_targets == {
+        "PBMWaistWidth": "WaistWidth",
+        "PBMHipsCrest": "HipsCrest",
+        "PHMHeadYoung": "Young",
+    }
+    # Only the head morph has visible geometry, so "Young" is the head morph and FBMYoung
+    # stays its own key: a prefix rule would have merged the body morph into the head's.
+    assert names.collision_renames == {"Young": "PHMHeadYoung"}
+    assert names.key_name("PHMHeadYoung") == "PHMHeadYoung"
+    assert names.key_name("FBMYoung") == "FBMYoung"
+
+
 def test_cr2_names_known_names_skip_empty_slot_labels():
     names = morph_names.millennium4_cr2_names(_figure(HIRO4_FIGURE))
     assert {"PHMH4MouthLaugh", "MouthLaugh", "PHMHeadHairShort", "Stylized1"} <= names.known_names
@@ -146,6 +186,58 @@ def test_mil4_hiro4_head_morph_pieces():
     # A separate corrective with a look-alike name, not a piece of EyeSquintL.
     assert "MCMH4EyeSquintL" not in targets
     assert sum(n.startswith("FHM") for n in targets) == 6
+
+
+def test_mil4_poser_saved_cr2_pairs_injected_body_morphs():
+    # DAZ's V4 Dev Example.cr2 is a Victoria 4 with Morphs++ body morphs in it, in the layout
+    # Poser writes when it saves a figure to the library (controlProp blocks, no readScript
+    # lines, every channel inline). A user's CR2 saved after injecting has that layout too,
+    # so the injected morphs pair from it.
+    names = _read_mil4("V4 Dev Example")
+    assert names.unresolved_scripts == []
+    assert names.slice_targets["PBMWaistWidth"] == "WaistWidth"
+    assert names.slice_targets["PBMHipsCrest"] == "HipsCrest"
+
+
+# Every split pair left in the owner's import of Victoria4_Morphs++.fbx with the shipped
+# Victoria 4.2.cr2 set, which doesn't carry Morphs++.
+V4_MORPHSPP_SPLIT_PIECES = """PBMAbsHeightL PBMAbsHeightR PBMBellySmooth PBMBellyThickness PBMBellyThin
+PBMBicepFlex PBMBreastsCleavage PBMBreastsCleavageWidth PBMBreastsDiameter PBMBreastsDroop
+PBMBreastsFlatten PBMBreastsHangForward PBMBreastsImplant PBMBreastsLarge PBMBreastsNatural
+PBMBreastsPerk PBMBreastsSize PBMFootForShoe PBMForearmThickness PBMGluteCreaseL PBMGluteCreaseR
+PBMGluteFlexL PBMGluteFlexR PBMGluteRaiseL PBMGluteRaiseR PBMGlutesDimpleDepth PBMGlutesSize
+PBMHipsCrest PBMHipsSize PBMHipsSpandex PBMInhale PBMLatsSize PBMLoveHandleL PBMLoveHandleR
+PBMNavelHeight PBMNavelHorizontal PBMNavelSize PBMNeckThickness PBMShinThickness PBMSternumHeight
+PBMSternumWidth PBMStomachDepth PBMToeBigCurl PBMToePointed PBMTrapsSize PBMTummyOut PBMWaistWidth
+PHMChinDepth PHMEarUp-DownL PHMEarUp-DownR PHMEarlobesSize PHMEarsFront-Back PHMFaceFull
+PHMFaceHeart PHMFaceLong PHMFaceMidDepth PHMFaceSize PHMJawAngle PHMJawCornerWidth PHMJawCurve
+PHMJawDefine PHMJawHeight PHMJawSize""".split()
+
+
+# The owner's Victoria 4 saved to Poser 13's library after injecting Morphs++: what the manual
+# tells users to set as Figure CR2 for an injected pack.
+_V4_MORPHSPP_SAVED_CR2 = _MIL4_PEOPLE.parent / "Custom" / "Victoria 4.cr2"
+
+
+@pytest.fixture(params=["saved cr2", "scene pz3"])
+def v4_morphspp_source(request, asset_path):
+    if request.param == "saved cr2":
+        if not _V4_MORPHSPP_SAVED_CR2.is_file():
+            pytest.skip("Mil4_Figures runtime not mounted")
+        return _V4_MORPHSPP_SAVED_CR2
+    # The pz3 the FBX came from holds the same inline figure block. It's only a cross-check
+    # here: the add-on doesn't take a pz3 as input (owner, 2026-12-06).
+    return asset_path("Victoria4_Morphs++.pz3")
+
+
+def test_v4_morphspp_pairs_every_split_piece(v4_morphspp_source):
+    names = morph_names.read_millennium4_cr2(str(v4_morphspp_source))
+    assert names.unresolved_scripts == []
+    assert len(V4_MORPHSPP_SPLIT_PIECES) == 63
+    for piece in V4_MORPHSPP_SPLIT_PIECES:
+        assert names.slice_targets.get(piece) == piece[3:]
+    assert names.collision_renames == {"Young": "PHMHeadYoung"}
+    assert "FBMYoung" not in names.slice_targets
 
 
 def test_read_millennium4_cr2_reports_unreadable_file(tmp_path):

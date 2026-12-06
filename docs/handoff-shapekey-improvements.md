@@ -379,6 +379,52 @@ moves nothing for that name, which is what Poser's export gave it.
   either way, and the re-run panel's field is outside the file browser.
 - The GUI smoke test (owner).
 
+### Follow-up: injected morph packs (Victoria 4 Morphs++, 2026-12-06)
+
+**The bug.** The owner's `Victoria4_Morphs++.fbx` import (Figure CR2 = the shipped
+`Victoria 4.2.cr2`) left 63 dials as two keys each: `WaistWidth` moved the abdomen,
+`PBMWaistWidth` the hip, chest and thighs; `HipsCrest`/`PBMHipsCrest` likewise; 47 `PBM` and 16
+`PHM` pairs in all. The report listed 238 keys as not in the CR2.
+
+**Cause.** Morphs++ body morphs are built like M4 head morphs: a visible channel on one actor
+under the dial label, hidden pieces on other actors under the internal name. The pass already
+handles that shape, but Morphs++ is injected in Poser (`.pz2` injection), so its channels aren't
+in the shipped CR2's `readScript` chain and the pass had nothing to pair them from.
+
+**Fix: no code path change; the user gives a CR2 that has the channels** (owner, 2026-12-06:
+"Have the user save a new CR2 in Poser containing the morphs. This way, we don't have to add a
+new field."). Saving the figure to Poser's library after injecting writes every channel inline.
+Options considered and not taken: the Figure CR2 field also accepting the scene's `.pz3`; finding
+a same-name `.pz3` beside the FBX, like the posed OBJ; a separate Poser Scene field. All three add
+an input or a lookup the saved CR2 makes unnecessary. A name rule was ruled out again: it would
+merge `FBMYoung` (body) into `Young`, which is `PHMHeadYoung` (head) on this figure.
+
+**Evidence.**
+- The owner's save, `Mil4_Figures/Runtime/Libraries/Character/Custom/Victoria 4.cr2` (Poser 13,
+  Morphs++ injected; 44 MB, no `readScript`, every channel inline). Parsed with `skip_deltas`:
+  ~10 s, ~190 MB. `millennium4_cr2_names()` on it gives 129 slice pairs, covering all 63
+  leftovers, and one collision, `Young` → `PHMHeadYoung` (the `Realistic` case again).
+  `FBMYoung` stays its own key.
+- Import of `Victoria4_Morphs++.fbx` with it: 342 keys (was 412), no `PBMx`/`x` or `PHMx`/`x`
+  pair left, no key reported as not in the CR2, 78 pieces merged. Each merged key equals the sum
+  of the old pair to float precision (`WaistWidth`: 4,265 verts).
+- `Victoria4_Morphs++.pz3`, the scene the FBX came from, gives the same 129 pairs and the same
+  imported key list: Poser writes the same figure block to both.
+- DAZ's `V4 Dev Example.cr2` in the runtime has Morphs++ body morphs in Poser's library-save
+  layout (controlProp blocks, no `readScript`); it pairs `PBMWaistWidth` and `PBMHipsCrest` too.
+- Hiro 4 (`Hiro4_2026-12-05@1249.fbx`, `H4_Morphs_Unhidden_H4Only-v2.fbx`), Aiko 3, LaFemme and
+  V4 with the shipped CR2: same keys as before the change.
+
+**What changed.** The report line for keys not in the CR2 now says to save the figure to Poser's
+library after injecting and set that CR2; the summary says "morph piece(s)", not "head-morph
+piece(s)", since body pieces merge too; the Figure CR2 tooltip mentions injected packs; tests cover
+the body-morph layout, the Dev Example CR2, and all 63 pairs from both the owner's saved CR2
+and the pz3 (each skipped when its file is absent).
+
+**Limits.** A mesh already imported with the shipped CR2 needs a re-import; the re-run button
+only finishes a mesh whose M4 pass never ran. Other injected packs (Aiko 4 / Hiro 4 Morphs++,
+character packs) aren't tested, but they're built the same way.
+
 ---
 
 ## Decisions log
@@ -393,6 +439,7 @@ moves nothing for that name, which is what Poser's export gave it.
 - ~~Phase 7: name rules or the CR2 for M4?~~ The CR2, required for M4; without it the M4 pass waits for the re-run button.
 - ~~Phase 7: bump the merge-record version for renames?~~ No — the record's shape didn't change.
 - ~~Phase 7: where does the parser live?~~ Moved from `feature/poser-library` to `core/cr2/`; that branch picks up the fixes on its next merge of `main`.
+- ~~Phase 7: how do injected morph packs (Morphs++) get paired?~~ From a CR2 the user saves to Poser's library after injecting, set as Figure CR2; no `.pz3` input or new field (owner, 2026-12-06).
 
 Test data: `~/Desktop/{LaFemme,Aiko3,Kira}.fbx` (binary FBX 7500, real morphs). `../FBX_Weightmap_Tests/`
 has `.cr2` sources + weight-map FBX exports (no morphs). Blender is runnable headless (`/snap/bin/blender`).
