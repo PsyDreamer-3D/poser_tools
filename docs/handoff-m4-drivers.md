@@ -219,6 +219,41 @@ Findings for the implementation:
   to 16-18 mm even with `FBMH4HiroBody` at 0 (35 mm at 1). Setting `Hiro4` to 0 in Poser changes
   more body dials than the one the FBX names; left for a separate look.
 
+## Head-dial bake (2026-12-05)
+
+Owner's point: a rig rebuilt from this armature (customized, Rigify, CloudRig) loses the drivers.
+So the look is locked in before rigging. Spike: `head_dial_bake_spike.py` and
+`head-dial-bake-findings.md` in the session notes folder (headless, not committed), on the Hiro 4
+import with `FHMH4HiroBase` 0 / `FHMH4Realistic` 1, checked with drivers gone and the pose cleared.
+
+| Method | Look kept | vs Hiro4_Realistic.obj (eyes / jaws) | Other keys |
+|---|---|---|---|
+| A: Apply All shape keys | no: drivers go invalid; pose cleared, eyes 23.1 mm, jaws 14.0 mm off | 23.1 / 14.0 mm | gone |
+| B: delete drivers, Save Armature as Shape Key, set it to 1, Apply to Basis, delete head keys, Apply Pose as Rest | 0.000 mm | 0.020 / 0.010 mm | an expression's eye deltas unscaled (EyeCorneaBulge 0.35 mm off) |
+| C: data API (fold keys, move vertices by the driven pose with the skin weights, pose → rest) | 0.001 mm | 0.020 / 0.010 mm | respond exactly |
+
+Traps: with the head keys deleted the drivers go invalid (headless they evaluated at 0, the GUI
+kept the last value); **Save as Shape Key** makes its key at 0 and **Apply to Basis** applies the
+current value, so B silently did nothing until the key was set to 1.
+
+**Built: C, as `core/head_dial_bake.py`** (owner, 2026-12-05), with two choices the owner made:
+every key is flattened into the mesh, not only the head dials, and the figure (mesh and armature)
+is copied into a hidden `Poser Pre-Bake` collection first, with a button to copy chosen keys back.
+Measured on the same file (`head_dial_bake_verify.py` in the session notes folder), with the user's own jaw and head
+rotations set to check they're left alone:
+
+- look after vs before: 0.000 mm on every vertex, posed and unposed; eyes/jaws vs
+  `Hiro4_Realistic.obj` unchanged at 0.020 / 0.010 mm;
+- rest heads and tails of lEye, rEye, upperJaw, lowerJaw and the tongue chain within 0.0001 mm of
+  their driven positions; 0 drivers and 0 shape keys left; the user's rotations kept;
+- the pre-bake copy evaluates 0.000 mm from the original and its keys respond identically;
+- `EyeCorneaBulge` (dialed 0.5 at the bake) and `MouthLaugh` copied back: +0.5 on either moves the
+  mesh exactly as before the bake (0.0000 mm).
+
+One bug found on the way: writing edit bones one at a time double-moved the tongue chain by 14 mm,
+because setting a connected bone's head also moves its parent's tail. Every new head and tail is
+computed before any is written.
+
 ## Open questions for the owner
 
 - Answered by step 5 (2026-12-05): drivers aren't a separate option. They're built whenever the
