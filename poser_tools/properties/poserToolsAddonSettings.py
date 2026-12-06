@@ -36,7 +36,9 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
                     "found without this. Use Poser Pose as Rest then takes the rest shape from it "
                     "instead of estimating it from the FBX's skin weights, which pinch the groin and "
                     "miss the upper jaw on Daz3D Millennium 4 figures",
-        subtype='FILE_PATH',
+        # Not FILE_PATH: its built-in browser can't be limited to .obj files, so the Import panel
+        # draws poser.browse_posed_obj beside the field instead.
+        subtype='NONE',
         default="",
     )
 

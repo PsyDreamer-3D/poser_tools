@@ -25,7 +25,9 @@ class ImportPoserFBX_Panel(bpy.types.Panel):
         layout.label(text="Figure CR2 (Millennium 4):")
         layout.prop(context.scene.poser_shapekeys_addon, "cr2_path", text="")
         layout.label(text="Poser Pose OBJ (if not beside the FBX):")
-        layout.prop(context.scene.poser_shapekeys_addon, "posed_obj_path", text="")
+        row = layout.row(align=True)
+        row.prop(context.scene.poser_shapekeys_addon, "posed_obj_path", text="")
+        row.operator("poser.browse_posed_obj", text="", icon='FILEBROWSER')
 
         op_row = layout.row(align=True)
         op_row.scale_y = 1.5
