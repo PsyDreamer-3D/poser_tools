@@ -151,6 +151,28 @@ Standard scaffold layout. Four things worth knowing:
   silently cuts a driver expression at 255 characters (checked on 5.3); the builder refuses a longer
   one rather than let it be cut. Assumes the head chain was unrotated at export, as in every M4
   default pose.
+- **Head dials are baked before rigging, not kept live through it** (owner, 2026-12-05;
+  `core/head_dial_bake.py`, **Bake Head Dials**; spike in `docs/handoff-m4-drivers.md`, "Head-dial
+  bake"). The drivers read keys by name and write pose-bone channels, so a generated rig (Rigify,
+  CloudRig) drops them. The bake folds the current mix of *every* key into the mesh and removes the
+  keys (owner's choice over keeping the undialed ones: one rule, and the copy-back covers the
+  rest), moves each vertex by the driven pose with the mesh's own weights (linear blend skinning,
+  as the Armature modifier does with Preserve Volume and envelopes off, which it refuses
+  otherwise), moves the rest of the driven bones and their children onto their driven positions
+  through edit bones, and deletes the drivers. Hiro 4, Realistic dialed: 0.000 mm from the
+  pre-bake look, rest heads and tails within 0.0001 mm. Channels a driver doesn't write (the
+  user's own pose) are zeroed while the deformation is read and restored after, so they stay a
+  pose. Edit-bone positions are all computed before any is written: setting a connected bone's
+  head moves its parent's tail, which double-moved the tongue chain. Before anything changes, the
+  mesh, its armature and other meshes bound to it are duplicated into a hidden `Poser Pre-Bake`
+  collection, drivers repointed to the copy's keys (`obj["poser_prebake_object"]`), so the
+  pre-bake figure stays dialable. **Copy Shape Keys from Pre-Bake** adds chosen keys from it at 0,
+  each delta moved by the bake's per-vertex linear part, using the bone matrices, deform-bone list
+  and bake-time values saved in `mesh["poser_head_dial_bake"]`; copied keys respond exactly as
+  before. A head dial copied back is shape only. Ruled out: **Apply All** (drivers go invalid, eyes
+  23 mm off once the pose is cleared), and Blender's native Save as Shape Key / Apply to Basis /
+  Apply Pose as Rest recipe (exact, but six steps with two traps, and leaves other keys' eye
+  deltas unscaled, 0.35 mm).
 - **Import Animation was removed; the operator always passes `use_anim=False`** (owner, 2026-12-04).
   The vendored animation path calls `action.fcurves.new()`, gone with Blender 5's slotted actions, so
   it crashed on every supported Blender. Blender 5.3's bundled `io_scene_fbx` fixes that in four lines
@@ -356,6 +378,12 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    jaw forward, the gums with the teeth. The same import with **Figure CR2** cleared: a warning that the
    figure needs its CR2, `Realistic`/`Hiro4` and the pieces left as they are, and the panel says so;
    set the panel's **Figure CR2** and press **Consolidate Shape Keys** to get the keys above.
+   Then, Realistic dialed in: **Shape Key Consolidation** → **Bake Head Dials** → confirm. The
+   figure looks the same, no shape keys or drivers are left, the eye/jaw bones' rest heads sit on
+   the posed eyes and jaw, and `Michael_4 (Pre-Bake)` with its armature sits in the hidden
+   **Poser Pre-Bake** collection, still dialable. **Copy Shape Keys from Pre-Bake**: the list marks
+   `FHMH4Realistic` "baked at 1.00, head dial"; tick `MouthLaugh` → it comes back at 0 and opens the
+   mouth as it did before. The button is greyed on a mesh with no head-dial drivers.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.
