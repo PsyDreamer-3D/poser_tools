@@ -32,6 +32,10 @@ or on a mesh imported some other way.
   a head morph twice: the head part under the dial's name (`MouthLaugh`) and the neck, eye and
   chest parts under the internal name (`PHMH4MouthLaugh`). The parts are merged into the dial's key.
   Which parts belong to which dial comes from the figure's CR2, so this needs **Figure CR2** set.
+  Body morphs from an injected pack like Victoria 4's Morphs++ are split the same way (`WaistWidth`
+  on the abdomen, `PBMWaistWidth` on the hips, chest and thighs) and are merged the same way, but
+  only from a CR2 saved in Poser after injecting; see
+  [Figures with injected morph packs]({% link import.md %}#figures-with-injected-morph-packs).
 - **Millennium 4 labels used twice are renamed.** Daz3D gave some body dials and head morphs the
   same label. The shape key with that label is the head morph, so it takes the head morph's internal
   name: `Realistic` becomes `FHMH4Realistic` and `Hiro4` becomes `FHMH4HiroBase` on Hiro 4 (also

@@ -14,7 +14,12 @@ keys belong together, and what to call them, comes from the figure's CR2
 - A head morph is a visible head channel labelled with the dial's name ("MouthLaugh") plus
   hidden channels on other body parts labelled with the internal name ("PHMH4MouthLaugh"), so
   the FBX carries two keys for one Poser dial. The character's own head morph is labelled with
-  the character's name ("Hiro4" for FHMH4HiroBase), which no prefix rule recovers.
+  the character's name ("Hiro4" for FHMH4HiroBase), which no prefix rule recovers. Body morphs
+  from DAZ's add-on packs are built the same way: Victoria 4's Morphs++ "WaistWidth" is a
+  visible abdomen channel plus "PBMWaistWidth" pieces on the hip, chest and thighs. Those
+  packs are injected in Poser, so their channels are only in a CR2 saved from Poser's library
+  after injecting, not in the figure's shipped CR2. A prefix rule would also get "Young"
+  wrong there: FBMYoung (body) and PHMHeadYoung (head) are both labelled "Young".
 - DAZ gave some body dials and head channels the same label: on Hiro 4 "Hiro4" and "Realistic"
   (FBMH4HiroRealistic on BODY, FHMH4Realistic on the head), on Aiko 4 also "Stylized". Only the
   head channel has geometry, so the FBX key "Realistic" is the head morph.

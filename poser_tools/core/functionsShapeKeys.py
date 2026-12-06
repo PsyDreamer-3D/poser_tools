@@ -372,15 +372,16 @@ def _merge_key_into(obj, shapekeys, name, target, basis_co, log):
 
 
 def apply_millennium4_cr2_names(obj, shapekeys, m4_names, basis_co, merge_record, log):
-    """The Millennium 4 pass: merge head-morph pieces and rename label collisions, per the CR2.
+    """The Millennium 4 pass: merge morph pieces and rename label collisions, per the CR2.
 
     Runs after the parent/child pass, at import or from the re-run button.
     `m4_names` is a core/morph_names.Millennium4Names.
 
-    1. Each key named for a hidden piece (internal name N) is merged into the visible head
+    1. Each key named for a hidden piece (internal name N) is merged into the visible
        key (label L) from m4_names.slice_targets, when both are on the mesh: "PHMH4MouthLaugh"
-       into "MouthLaugh", "FHMH4HiroBase" into "Hiro4". The pieces move other body parts'
-       vertices, so the displacements add; the head key keeps its value.
+       into "MouthLaugh", "FHMH4HiroBase" into "Hiro4", and on Victoria 4 with Morphs++
+       "PBMWaistWidth" (hip, chest, thighs) into "WaistWidth" (abdomen). The pieces move other
+       body parts' vertices, so the displacements add; the visible key keeps its value.
     2. A key whose label more than one dial uses gets the internal name of the one with
        geometry (m4_names.collision_renames): "Realistic" -> "FHMH4Realistic". Skipped when
        a key already has that name.
@@ -438,7 +439,13 @@ def apply_millennium4_cr2_names(obj, shapekeys, m4_names, basis_co, merge_record
     )
     if out["not_in_cr2"]:
         log.append(f'  {len(out["not_in_cr2"])} key(s) aren\'t in the CR2 (morphs from outside '
-                   "the figure's own files, or a CR2 for another figure); left as they are:")
+                   "the figure's own files, or a CR2 for another figure); left as they are.")
+        # Injected morph packs (Morphs++, character packs) live in the user's Poser scene, not
+        # in the figure's own readScript chain, so a pack's body morphs stay split in two. A
+        # CR2 saved from Poser's library after injecting has them inline (owner, 2026-12-06).
+        log.append("  If they come from an injected morph pack (Morphs++, …), save the figure "
+                   "to Poser's library after injecting, set that .cr2 as Figure CR2 and "
+                   "re-import:")
         log.extend(f"    {name}" for name in out["not_in_cr2"])
     if m4_names.unresolved_scripts:
         log.append(f"  WARNING: {len(m4_names.unresolved_scripts)} readScript file(s) the CR2 "
@@ -718,7 +725,7 @@ def format_consolidation_summary(report):
     if report['jsm_removed']:
         summary += f", removed {len(report['jsm_removed'])} JSM ({len(report['jsm_baked'])} baked into Basis)"
     if report.get('slices_merged'):
-        summary += f", merged {len(report['slices_merged'])} head-morph piece(s)"
+        summary += f", merged {len(report['slices_merged'])} morph piece(s)"
     if report.get('collision_renamed'):
         summary += f", renamed {len(report['collision_renamed'])} label collision(s)"
     if report.get('m4_cr2') == 'pending':

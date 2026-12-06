@@ -240,6 +240,17 @@ Standard scaffold layout. Four things worth knowing:
   field. The merge record keeps the body dial's empty
   stub (`Realistic.002`) among the head key's children: the re-run works from the stored record and
   can't tell a stub from a real child, and both paths must write the same record.
+- **Injected morph packs pair from a CR2 the user saves after injecting, not from a new input**
+  (owner, 2026-12-06; `docs/handoff-shapekey-improvements.md`, Phase 7 follow-up). Victoria 4's
+  Morphs++ body morphs are split like M4 head morphs (`WaistWidth` on the abdomen, hidden
+  `PBMWaistWidth` pieces on hip/chest/thighs), but the pack is injected in Poser, so the shipped
+  `Victoria 4.2.cr2` doesn't have them and 63 dials stayed two keys each. Saving the figure to
+  Poser's library after injecting writes every channel inline, and the existing pass pairs all 63
+  from that (the owner's save, `Mil4_Figures/Runtime/Libraries/Character/Custom/Victoria 4.cr2`;
+  the scene's `.pz3` and DAZ's `V4 Dev Example.cr2` agree). The report's not-in-the-CR2 line says so, as does the manual. Ruled out
+  (owner's call: a saved CR2 needs no new field): the Figure CR2 field taking a `.pz3`, a sibling
+  `.pz3` lookup like the posed OBJ, a separate Poser Scene field. A name rule stays out: on this
+  figure it would merge body morph `FBMYoung` into `Young`, which is head morph `PHMHeadYoung`.
 - **The CR2 parser (`core/cr2/`) came from `feature/poser-library`** (1e5941e, verbatim, then
   fixed here): it follows `readScript` (resolved case-insensitively against the CR2's Runtime,
   missing targets listed in `unresolved_scripts`), merges a channel seen again in a later file,
@@ -392,6 +403,10 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `FHMH4Realistic` "baked at 1.00, head dial"; tick `MouthLaugh` → it comes back at 0 and opens the
    mouth as it did before. **Bake Morphs** is greyed on a mesh with no shape keys and refuses one
    with nothing dialed; on a non-M4 figure (Aiko 3) it bakes the dialed keys with no bone changes.
+   Victoria 4 with Morphs++ (`Victoria4_Morphs++.fbx`) and the CR2 saved from Poser's library after
+   injecting (`Libraries/Character/Custom/Victoria 4.cr2` in the M4 runtime): no `WaistWidth`/`PBMWaistWidth`-style pairs left (342 keys), `Young` renamed
+   `PHMHeadYoung`, `FBMYoung` kept. With the shipped `Victoria 4.2.cr2` instead, the 63 pairs stay
+   and the report says to save a CR2 after injecting.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.

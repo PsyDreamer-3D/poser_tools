@@ -74,6 +74,13 @@ above. With the CR2 set, check the **Poser Shapekey Report** for its `Eye/jaw dr
 things aren't driven yet: the jaw rotation from Aiko 4's (and Victoria 4's) Stylized head morph,
 and the eye movement from expression dials (`PHM…`).
 
+### A body morph is two shape keys (Morphs++ and other injected packs)
+`WaistWidth` moves the waist and `PBMWaistWidth` moves the hips, or similar pairs: the morph pack
+was injected in Poser, and the **Figure CR2** you set doesn't have it. The **Poser Shapekey Report**
+lists those morphs as not in the CR2. Save the figure to Poser's library after injecting, set that
+`.cr2` as **Figure CR2** and import again. See
+[Figures with injected morph packs]({% link import.md %}#figures-with-injected-morph-packs).
+
 ### A morph is missing or only partly applied
 Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,
 Michael 4, Aiko 4, Hiro 4) put most full-body and head morphs in hidden parts, one per body part,

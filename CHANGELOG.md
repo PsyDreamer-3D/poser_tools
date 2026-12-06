@@ -15,6 +15,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - Victoria 4 and Michael 4 (and Aiko 4 and Hiro 4, built on them) no longer import with their feet pointed down and their toes under the floor. Poser exports these figures in their zero pose and keeps the pose it displays separately; the importer now applies that pose to the rest pose, so the figure arrives as it looks in Poser.
+- Body morphs from an injected morph pack, like Victoria 4's Morphs++, no longer arrive as two shape keys each (`WaistWidth` moving the waist and `PBMWaistWidth` the hips; 63 such pairs on Victoria 4). Poser splits these morphs across body parts like Millennium 4 head morphs, and the figure's own CR2 doesn't have an injected pack, so they couldn't be paired. Save the figure to Poser's library after injecting and set that `.cr2` as **Figure CR2**: every pair merges into the dial's shape key. The **Poser Shapekey Report** now says this when it finds shape keys the CR2 doesn't have, and the manual's Import page has the steps.
 - Aiko 4 and Hiro 4 keep their stylized eyes. Their 1.75× eye scale and moved eye and jaw joints are part of that same pose, and were being dropped, leaving Victoria 4's and Michael 4's eyes in the sockets.
 
 ### Changed

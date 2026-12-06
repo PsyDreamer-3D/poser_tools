@@ -101,7 +101,7 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
         obj.data[CR2_PATH_PROP] = cr2_path
         drivers = add_dial_drivers(obj, m4_names)
         summary = (f"Millennium 4 names applied from the CR2: merged {len(out['slices_merged'])} "
-                   f"head-morph piece(s), renamed {len(out['collision_renamed'])} label collision(s)")
+                   f"morph piece(s), renamed {len(out['collision_renamed'])} label collision(s)")
         if drivers["bones"]:
             summary += f"; head dials now drive {', '.join(drivers['bones'])}"
         if out["overlaps"]:
