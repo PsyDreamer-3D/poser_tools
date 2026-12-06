@@ -79,7 +79,8 @@ Poser can tell you the real shape:
    as Rest**.
 
 An OBJ saved elsewhere or under another name can be set as **Poser Pose OBJ** in the **Poser** tab's
-**Import** panel instead; that field wins over a same-name OBJ beside the FBX. It stays set for the
+**Import** panel instead (its folder button lists only `.obj` files); that field wins over a
+same-name OBJ beside the FBX. It stays set for the
 whole .blend, so clear it before importing another figure.
 
 With an OBJ found, the import takes the figure's rest shape from it. The status bar says how much
@@ -124,7 +125,7 @@ A Hiro 4 exported this way matches the same figure exported with **Bake all morp
 Exported with its morphs (**Bake all morphs** unticked), a Millennium 4 figure also needs its
 `.cr2`, the file Poser loads it from (Hiro 4's is
 `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`). Set **Figure CR2** in the **Poser** tab's
-**Import** panel before clicking **Import Poser FBX**; the import dialog shows which file it will
+**Import** panel before clicking **Import Poser FBX** (its folder button lists only `.cr2` files); the import dialog shows which file it will
 use under **Shape Keys**. The CR2 says which shape keys are pieces of the same head morph, and which
 dial a shared label belongs to. The FBX records neither, and guessing from the names merged morphs
 that don't belong together. The CR2 is only read if the FBX has Millennium 4 morph names, so it's

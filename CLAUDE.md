@@ -237,7 +237,12 @@ Standard scaffold layout. Four things worth knowing:
   The path is kept on the mesh as `poser_cr2_path`. The field is the scene's
   `poser_shapekeys_addon.cr2_path`, drawn in the sidebar's Import panel, not an import-operator
   property: the import dialog is a file browser and can't open a second one for a `FILE_PATH`
-  field. The merge record keeps the body dial's empty
+  field. That field and `posed_obj_path` are plain strings, not `FILE_PATH`, each drawn with a
+  `poser.browse_figure_file` button (`core/utils._draw_file_field()`) whose browser lists only
+  `.cr2` / `.obj` files (owner, 2026-12-06): a `FILE_PATH` property's own folder button runs
+  `buttons.file_browse` with its defaults, which can't be filtered. The button stores paths
+  relative to a saved .blend when the Relative Paths preference is on, as Blender's fields do;
+  every reader resolves them with `bpy.path.abspath`. The merge record keeps the body dial's empty
   stub (`Realistic.002`) among the head key's children: the re-run works from the stored record and
   can't tell a stub from a real child, and both paths must write the same record.
 - **Injected morph packs pair from a CR2 the user saves after injecting, not from a new input**
@@ -352,8 +357,9 @@ to `main` directly.
   Poser unhide script, M4 consolidation and CR2-backed naming, the posed-OBJ rest shape and the
   eye/jaw drivers (PRs #45-#50). Those were opened as a stack, each PR on the one before; on
   2026-12-05 the branch was cut from `main` and the stack merged into it in order (owner's call),
-  so the work could be documented as a whole before it reaches `main`. Its documentation pass is
-  `docs/m4-figures`.
+  so the work could be documented as a whole before it reaches `main`. Then, targeting the branch:
+  the documentation pass (#51), Bake Morphs (#53), the `.cr2`/`.obj`-only file browsers (#54) and
+  injected morph packs from a saved CR2 (#55), merged 2026-12-06. It goes to `main` as #52.
 
 ## Testing
 
@@ -380,7 +386,8 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
    An M4 figure exported after `poser_scripts/unhide_morphs_for_fbx.py`, with **Figure CR2** in the
-   **Import** panel set to its `.cr2` (the import dialog shows that file's name under Shape Keys) (Hiro 4: `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`): one full-body key
+   **Import** panel set to its `.cr2` (its folder button lists only `.cr2` files, **Poser Pose
+   OBJ**'s only `.obj`; the import dialog shows the CR2's name under Shape Keys) (Hiro 4: `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`): one full-body key
    (`FBMH4HiroBody` on Hiro 4) at its Poser value, no `JSM…` keys, no `PHMH4…`/`FHMH4…` piece beside
    its head key (`MouthLaugh`), `FHMH4Realistic` and `FHMH4HiroBase` instead of `Realistic` and
    `Hiro4`, `Stylized1` kept, `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
