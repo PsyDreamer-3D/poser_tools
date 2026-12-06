@@ -1,21 +1,31 @@
 name: Build & Deploy Manual
 
 # Builds the user manual in manual/ (Jekyll + Just the Docs) and publishes it
-# to https://psydreamer-3d.github.io/poser_tools/. Pull requests only build,
-# so a broken page shows up before it reaches main; pushes to main build and
-# deploy. Repo setting: Pages → Source → GitHub Actions.
+# to https://psydreamer-3d.github.io/poser_tools/. The site documents the
+# released add-on, so it only deploys from a release tag: after the release
+# workflow succeeds on a tag push, or by hand for a given tag. Merges to main
+# don't deploy, since main can carry features no release has yet. Pull
+# requests only build, so a broken page shows up before it's merged.
+# Repo setting: Pages -> Source -> GitHub Actions.
+#
+# The github-pages environment only allows deploys from main. A workflow_run
+# run has GITHUB_REF set to the default branch (it's checked against that,
+# not the tag), and workflow_dispatch is run from main, so neither needs a tag
+# rule there. Each checks out the tag's commit to build.
 
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "manual/**"
-      - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "manual/**"
       - ".github/workflows/docs.yml"
+  workflow_run:
+    workflows: ["Build & Publish Extension"]
+    types: [completed]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag whose manual to publish (e.g. v1.1.1)"
+        required: true
 
 permissions:
   contents: read
@@ -23,22 +33,34 @@ permissions:
   id-token: write
 
 # Grouped per ref: a single shared group let one PR's build cancel another
-# PR's. A new push to a PR cancels that PR's stale build. Runs on main are
-# never cancelled mid-flight, so a deploy always finishes; they queue one at a
-# time, and a newer push replaces any run still waiting (as in GitHub's Pages
-# starter workflow).
+# PR's. A new push to a PR cancels that PR's stale build. Deploy runs (all on
+# main) are never cancelled mid-flight, so a deploy always finishes; they
+# queue one at a time, and a newer one replaces any run still waiting (as in
+# GitHub's Pages starter workflow).
 concurrency:
   group: docs-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
+    # A failed release publishes nothing, so its manual doesn't go up either.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: manual
     steps:
+      # Pull requests check out the PR as usual. A release run builds the
+      # tagged commit; a manual run builds the tag it's given, never a branch.
       - uses: actions/checkout@v7
+        with:
+          ref: >-
+            ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha ||
+            github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) ||
+            '' }}
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
@@ -62,7 +84,8 @@ jobs:
           path: manual/_site
 
   deploy:
-    # Only main deploys; a manual run on another branch just builds.
+    # Release and manual runs are on main; a manual run started from another
+    # branch just builds (the environment would refuse it anyway).
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest

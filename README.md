@@ -68,6 +68,7 @@ AnimeBoy morphs). Other Poser figures should work too; if one doesn't, please
 
 ## Development
 
-The user manual's source is in `manual/` (Jekyll, deployed by `.github/workflows/docs.yml`).
+The user manual's source is in `manual/` (Jekyll, deployed by `.github/workflows/docs.yml` when a
+release is tagged, so the site matches the latest release).
 `CLAUDE.md` and `docs/` hold the design decisions and the manual test checklist; `tests/` runs with
 `python -m pytest tests/`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
