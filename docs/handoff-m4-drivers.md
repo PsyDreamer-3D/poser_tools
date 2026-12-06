@@ -254,6 +254,20 @@ One bug found on the way: writing edit bones one at a time double-moved the tong
 because setting a connected bone's head also moves its parent's tail. Every new head and tail is
 computed before any is written.
 
+**Widened to Bake Morphs** (owner, 2026-12-06; now `core/morph_bake.py`): any dialed keys on any
+mesh, eye/jaw handling only when drivers exist, and a **Keep Undialed Shape Keys** option (default
+on) that keeps keys at 0 live, their deltas moved with the eyes and jaw. Head-dial keys are always
+baked. Rechecked (`morph_bake_verify.py` in the notes folder): Hiro 4 with drivers, keep on and
+off, look kept to 0.0004 mm (float noise), kept `MouthLaugh` and copied-back `EyeCorneaBulge`
+respond exactly; Hiro 4 with the drivers deleted first, 0.0000 mm and `FHMH4HiroBase` kept as a
+plain key; a plain cube with no armature, including a kept key relative to a baked one, exact.
+
+Bare Victoria 4.2 and Michael 4 (owner saw the bake greyed, 2026-12-06): their CR2 chains carry
+every A4/H4 eye/jaw link, but the head channels for those morphs are `EMPTY-Aiko4`,
+`EMPTY-Realistic`, … (hidden, 0 deltas; 5 on V4.2, 6 on M4). The unhide script skips `EMPTY-`
+slots, so no keys exist, no drivers are built, and there's nothing to move. Injecting the A4/H4
+morphs in Poser before export would bring the drivers.
+
 ## Open questions for the owner
 
 - Answered by step 5 (2026-12-05): drivers aren't a separate option. They're built whenever the

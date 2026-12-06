@@ -3,7 +3,7 @@
 import bpy
 
 from ..core.functionsShapeKeys import M4_CR2_PENDING_PROP
-from ..core.head_dial_bake import prebake_copy
+from ..core.morph_bake import prebake_copy
 from ..core.utils import _TAB, _draw_selection_hint
 
 
@@ -41,11 +41,11 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
         row.scale_y = 1.5
         row.operator("poser.fix_poser_shapekeys")  # defined in operators/fixPoserShapekeys.py
 
-        # Millennium 4 head dials drive the eye/jaw bones; a new rig (Rigify, CloudRig) drops
-        # those drivers, so this bakes the look in first. Buttons grey out via poll().
+        # Rigging or sculpting wants a plain mesh, and on a Millennium 4 figure a new rig drops the
+        # eye/jaw drivers, so this bakes the chosen look in first. Buttons grey out via poll().
         layout.separator()
-        layout.label(text="Before rigging (Millennium 4):")
-        layout.operator("poser.bake_head_dials", icon='LOCKED')
+        layout.label(text="Before rigging or sculpting:")
+        layout.operator("poser.bake_morphs", icon='LOCKED')
         layout.operator("poser.copy_prebake_shape_keys", icon='SHAPEKEY_DATA')
         if obj is not None and obj.type == 'MESH':
             backup = prebake_copy(obj)

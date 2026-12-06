@@ -1,65 +1,67 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import bpy
-from bpy.props import CollectionProperty, IntProperty
+from bpy.props import BoolProperty, CollectionProperty, IntProperty
 
-from ..core.head_dial_bake import (
+from ..core.morph_bake import (
     BAKE_RECORD_PROP,
     PREBAKE_COLLECTION,
     BakeError,
-    bake_head_dials,
+    bake_morphs,
     copy_prebake_shape_keys,
     prebake_copy,
 )
-from ..core.m4_dial_drivers import _armature
 from ..core.utils import _write_report
 from ..properties.poserToolsAddonSettings import PoserPrebakeKey_Item
 
-_REPORT_TEXT = "Poser Head Dial Bake Report"
+_REPORT_TEXT = "Poser Morph Bake Report"
 
 
-def _has_dial_drivers(obj):
-    arm = _armature(obj)
-    key = obj.data.shape_keys
-    if arm is None or key is None or arm.animation_data is None:
-        return False
-    return any(t.id == key for fc in arm.animation_data.drivers
-               for v in fc.driver.variables for t in v.targets)
-
-
-class OT_BakeHeadDials_Operator(bpy.types.Operator):
-    bl_idname = "poser.bake_head_dials"
-    bl_label = "Bake Head Dials"
-    bl_description = ("Lock the current head-dial look into the mesh and the eye/jaw bones' rest "
-                      "pose and remove the dial drivers, before rigging. Flattens every shape key "
-                      "into the mesh; a copy of the figure is kept in a hidden collection")
+class OT_BakeMorphs_Operator(bpy.types.Operator):
+    bl_idname = "poser.bake_morphs"
+    bl_label = "Bake Morphs"
+    bl_description = ("Fold the dialed shape keys into the mesh, e.g. before rigging or sculpting. "
+                      "On a Millennium 4 figure the eye/jaw drivers are baked into the bones' rest "
+                      "and removed. A dialable copy of the figure is kept in a hidden collection")
     bl_options = {'REGISTER', 'UNDO'}
+
+    keep_undialed: BoolProperty(
+        name="Keep Undialed Shape Keys",
+        description="Keep shape keys at 0 as working sliders. Off: every shape key is folded in "
+                    "and removed, and Copy Shape Keys from Pre-Bake brings back the ones you want",
+        default=True,
+    )
 
     @classmethod
     def poll(cls, context):
         obj = context.active_object
         if obj is None or obj.type != 'MESH' or obj.mode != 'OBJECT':
             return False
-        return _has_dial_drivers(obj)
+        key = obj.data.shape_keys
+        return key is not None and len(key.key_blocks) > 1
 
     def invoke(self, context, event):
-        return context.window_manager.invoke_confirm(
-            self, event, title="Bake Head Dials",
-            message=("Every shape key is folded into the mesh at its current value and removed. "
-                     f"A copy of the figure goes into the hidden '{PREBAKE_COLLECTION}' collection, "
-                     "and Copy Shape Keys from Pre-Bake brings keys back from it."),
-            confirm_text="Bake")
+        return context.window_manager.invoke_props_dialog(self, width=420, confirm_text="Bake")
+
+    def draw(self, context):
+        col = self.layout.column()
+        col.label(text="Dialed shape keys become part of the mesh.")
+        col.label(text=f"A copy goes into the hidden '{PREBAKE_COLLECTION}' collection.")
+        col.separator()
+        col.prop(self, "keep_undialed")
 
     def execute(self, context):
         obj = context.active_object
         try:
-            out = bake_head_dials(context, obj)
+            out = bake_morphs(context, obj, self.keep_undialed)
         except BakeError as exc:
             self.report({'ERROR'}, f"Not baked: {exc}")
             return {'CANCELLED'}
-        summary = (f"Head dials baked: {out['dialed']} dialed key(s) in the mesh, "
-                   f"{out['drivers']} driver(s) removed, rest moved for "
-                   f"{', '.join(out['bones']) or 'no bones'}")
+        summary = (f"Morphs baked: {out['dialed']} dialed key(s) in the mesh, "
+                   f"{out['removed']} removed, {out['kept']} kept")
+        if out["drivers"]:
+            summary += (f"; {out['drivers']} eye/jaw driver(s) removed, rest moved for "
+                        f"{', '.join(out['bones']) or 'no bones'}")
         self.report({'INFO'}, f"{summary}. Copy saved as '{out['backup'].name}'")
         _write_report(context, _REPORT_TEXT, [summary, "", *out["log"]])
         return {'FINISHED'}
@@ -69,7 +71,7 @@ class OT_CopyPrebakeShapeKeys_Operator(bpy.types.Operator):
     bl_idname = "poser.copy_prebake_shape_keys"
     bl_label = "Copy Shape Keys from Pre-Bake"
     bl_description = ("Bring chosen shape keys (expressions) back from the figure's pre-bake copy, "
-                      "fitted to the baked eyes and jaw. They come in at 0")
+                      "(on a Millennium 4 figure, fitted to the baked eyes and jaw). They come in at 0")
     bl_options = {'REGISTER', 'UNDO'}
 
     items: CollectionProperty(type=PoserPrebakeKey_Item)

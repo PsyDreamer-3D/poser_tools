@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Lock a Millennium 4 figure's head dials into the mesh and rest pose, ready for rigging.
+"""Bake a figure's dialed morphs into its mesh, keeping a dialable copy to take keys back from.
 
-The eye/jaw drivers (core/m4_dial_drivers.py) read shape keys by name and write pose-bone
-channels, so they break when the rig is rebuilt (Rigify, CloudRig) and fight a rig's own controls.
-Before that, this bake folds the current shape-key mix into the mesh, moves the eye and jaw
-geometry to where the drivers had posed it, moves those bones' rest to match and removes the
-drivers. A copy of the figure (mesh and armature, drivers intact) goes into a hidden collection
-first, and copy_prebake_shape_keys() brings chosen keys (expressions) back from it.
+Shape keys are the wrong tool once a figure's shape is chosen: a rig generator (Rigify, CloudRig)
+or a sculpt wants a plain mesh. bake_morphs() folds every dialed key into the mesh (optionally
+every key), first copying the figure into a hidden collection; copy_prebake_shape_keys() brings
+chosen keys (expressions) back from that copy.
 
-Spike numbers in docs/handoff-m4-drivers.md ("Head-dial bake"): Hiro 4 with FHMH4Realistic
-dialed keeps its look within 0.001 mm, and other keys copied back respond as they did before.
+Millennium 4 figures add the eye/jaw drivers (core/m4_dial_drivers.py): they read head-dial keys
+by name and write pose-bone channels, so a rebuilt rig drops them. When a mesh has them, the bake
+also moves the eye and jaw geometry to where the drivers had posed it, moves those bones' rest to
+match and removes the drivers; kept and copied-back keys are moved with the eyes and jaw.
+Spike and numbers in docs/handoff-m4-drivers.md ("Head-dial bake"): Hiro 4 with FHMH4Realistic
+dialed keeps its look to 0.000 mm, and keys copied back respond as they did before.
 
-The bake models the Armature modifier as linear blend skinning over vertex groups, which is what
-it is with Preserve Volume and Bone Envelopes off (the import's setting); bake_head_dials refuses
+That eye/jaw step models the Armature modifier as linear blend skinning over vertex groups, which
+is what it is with Preserve Volume and Bone Envelopes off (the import's setting); the bake refuses
 anything else. Drivers write only scale and location, so every bone's change is a uniform scale
 plus a translation: normals keep their direction and need no update.
 """
@@ -27,10 +29,10 @@ from .m4_dial_drivers import REST_DIALS_PROP, _armature
 # On the baked object: the pre-bake copy (an Object pointer, None once the user deletes it).
 PREBAKE_PROP = "poser_prebake_object"
 # On the baked mesh data: what copy_prebake_shape_keys needs to transform a key into the baked
-# shape. JSON-like: version, bones {name: 16 floats, row-major, mesh-local}, deform (every deform
-# bone name, since an unmoved bone still dilutes a vertex's weight), values {key: value at bake},
-# dials [head-dial keys].
-BAKE_RECORD_PROP = "poser_head_dial_bake"
+# shape. JSON-like: version, bones {name: 16 floats, row-major, mesh-local; empty without eye/jaw
+# drivers}, deform (every deform bone name, since an unmoved bone still dilutes a vertex's
+# weight), values {key: value at bake}, dials [head-dial keys].
+BAKE_RECORD_PROP = "poser_morph_bake"
 PREBAKE_COLLECTION = "Poser Pre-Bake"
 _RECORD_VERSION = 1
 
@@ -116,9 +118,10 @@ def _subtree(arm, roots):
 
 
 def _make_prebake_copy(context, obj, arm, others):
-    """Duplicate the figure (its mesh, armature and other bound meshes) into a hidden collection.
+    """Duplicate the figure (its mesh, its armature if any, and `others`) into a hidden collection.
 
     The copy keeps its drivers, now reading its own shape keys, so it stays a dialable figure.
+    The armature is copied too, so the copy survives the original's rig being replaced.
     """
     coll = bpy.data.collections.get(PREBAKE_COLLECTION)
     if coll is None:
@@ -127,10 +130,12 @@ def _make_prebake_copy(context, obj, arm, others):
     if coll.name not in context.scene.collection.children:
         context.scene.collection.children.link(coll)
 
-    arm_copy = arm.copy()
-    arm_copy.data = arm.data.copy()
-    arm_copy.name = f"{arm.name} (Pre-Bake)"
-    coll.objects.link(arm_copy)
+    arm_copy = None
+    if arm is not None:
+        arm_copy = arm.copy()
+        arm_copy.data = arm.data.copy()
+        arm_copy.name = f"{arm.name} (Pre-Bake)"
+        coll.objects.link(arm_copy)
 
     copies = {}
     for src in [obj, *others]:
@@ -138,18 +143,19 @@ def _make_prebake_copy(context, obj, arm, others):
         # Mesh.copy duplicates the shape-key datablock too, so the copy's keys are its own.
         dup.data = src.data.copy()
         dup.name = f"{src.name} (Pre-Bake)"
-        for mod in dup.modifiers:
-            if mod.type == 'ARMATURE' and mod.object == arm:
-                mod.object = arm_copy
-        if dup.parent == arm:
-            dup.parent = arm_copy
+        if arm_copy is not None:
+            for mod in dup.modifiers:
+                if mod.type == 'ARMATURE' and mod.object == arm:
+                    mod.object = arm_copy
+            if dup.parent == arm:
+                dup.parent = arm_copy
         coll.objects.link(dup)
         copies[src] = dup
 
     # Object.copy keeps the drivers but they still read the original's keys.
     key_map = {src.data.shape_keys: dup.data.shape_keys for src, dup in copies.items()
                if src.data.shape_keys is not None}
-    if arm_copy.animation_data is not None:
+    if arm_copy is not None and arm_copy.animation_data is not None:
         for fc in arm_copy.animation_data.drivers:
             for var in fc.driver.variables:
                 for target in var.targets:
@@ -227,45 +233,55 @@ def _move_rest(context, arm, deform):
         view_layer.objects.active = active
 
 
-def bake_head_dials(context, obj):
-    """Bake obj's head dials into its mesh and its armature's rest; returns a report dict.
+def bake_morphs(context, obj, keep_undialed=True):
+    """Bake obj's dialed shape keys into its mesh; returns a report dict.
 
-    Raises BakeError, with nothing changed, when the figure can't be baked.
+    With `keep_undialed`, keys at 0 (or muted) stay as working keys; without, every key goes.
+    Head-dial keys (read by eye/jaw drivers) are always baked, even at 0: with their drivers
+    gone, a live one would reshape the face but leave the eyes and jaw behind.
+    Raises BakeError, with nothing changed, when the mesh can't be baked.
     """
-    if obj.data.shape_keys is None:
-        raise BakeError(f"{obj.name} has no shape keys")
-    arm = _armature(obj)
-    if arm is None:
-        raise BakeError(f"{obj.name} has no Armature modifier")
     key = obj.data.shape_keys
-    curves, driven_bones, dial_keys = _dial_drivers(arm, key)
-    if not curves:
-        raise BakeError(f"{arm.name} has no drivers reading {obj.name}'s shape keys: nothing to bake "
-                        "(already baked, or a figure without head-dial drivers)")
+    if key is None or len(key.key_blocks) < 2:
+        raise BakeError(f"{obj.name} has no shape keys to bake")
     if not key.use_relative:
         raise BakeError(f"{obj.name} uses absolute shape keys; the bake needs relative ones")
-    if not arm.visible_get(view_layer=context.view_layer):
-        raise BakeError(f"{arm.name} is hidden; show it so its rest pose can be edited")
-    others = [o for o in _bound_meshes(arm) if o != obj]
-    for o in [obj, *others]:
-        _check_modifier(o)
-    missing = sorted(b for b in driven_bones if b not in arm.data.bones)
-    if missing:
-        raise BakeError(f"drivers on {arm.name} name bones it doesn't have: {', '.join(missing)}")
+    blocks = key.key_blocks
+    arm = _armature(obj)
+    curves, driven_bones, dial_keys = _dial_drivers(arm, key) if arm else ([], set(), set())
+    values = {k.name: k.value for k in blocks[1:] if k.value != 0.0 and not k.mute}
+    if keep_undialed:
+        baked_names = set(values) | dial_keys
+        if not baked_names:
+            raise BakeError(f"no shape key on {obj.name} is dialed in: nothing to bake")
+    else:
+        baked_names = {k.name for k in blocks[1:]}
+
+    others = []
+    if curves:
+        if not arm.visible_get(view_layer=context.view_layer):
+            raise BakeError(f"{arm.name} is hidden; show it so its rest pose can be edited")
+        others = [o for o in _bound_meshes(arm) if o != obj]
+        for o in [obj, *others]:
+            _check_modifier(o)
+        missing = sorted(b for b in driven_bones if b not in arm.data.bones)
+        if missing:
+            raise BakeError(f"drivers on {arm.name} name bones it doesn't have: {', '.join(missing)}")
 
     log = []
-    subtree = _subtree(arm, driven_bones)
-    deform_names = {b.name for b in arm.data.bones if b.use_deform}
-    values = {k.name: k.value for k in key.key_blocks[1:] if k.value != 0.0 and not k.mute}
-
     backup, arm_backup = _make_prebake_copy(context, obj, arm, others)
-    log.append(f"Pre-bake copy: {backup.name} and {arm_backup.name} in the hidden "
-               f"'{PREBAKE_COLLECTION}' collection, drivers reading the copy's own keys")
+    log.append(f"Pre-bake copy: {backup.name}" + (f" and {arm_backup.name}" if arm_backup else "")
+               + f" in the hidden '{PREBAKE_COLLECTION}' collection"
+               + (", drivers reading the copy's own keys" if curves else ""))
 
-    deform_arm, saved_pose = _driven_deformation(context, arm, curves, subtree)
-    # Dials at the values the rest was built from still leave ~1e-9 of float noise; a micron
-    # (armature units are meters) is well under anything visible.
-    moved = {n: m for n, m in deform_arm.items() if not np.allclose(m, np.eye(4), atol=1e-6)}
+    moved, local, deform_names = {}, {}, set()
+    if curves:
+        subtree = _subtree(arm, driven_bones)
+        deform_names = {b.name for b in arm.data.bones if b.use_deform}
+        deform_arm, saved_pose = _driven_deformation(context, arm, curves, subtree)
+        # Dials at the values the rest was built from still leave ~1e-9 of float noise; a micron
+        # (armature units are meters) is well under anything visible.
+        moved = {n: m for n, m in deform_arm.items() if not np.allclose(m, np.eye(4), atol=1e-6)}
 
     # Bone deformation is in armature space; each mesh needs it in its own local space, as the
     # Armature modifier applies it.
@@ -274,28 +290,53 @@ def bake_head_dials(context, obj):
         t_inv = np.linalg.inv(t)
         return {n: t_inv @ m @ t for n, m in moved.items()}
 
-    # The figure mesh: its current mix becomes the mesh, every key goes.
     n = len(obj.data.vertices)
-    local = to_local(obj)
+    blend = None
+    if moved:
+        local = to_local(obj)
+        blend = _blend(obj, local, deform_names)
+    # The current mix is Blender's own evaluation of every key (values, mutes, vertex-group
+    # masks); keys at 0 add nothing, so it's the mesh with exactly the dialed keys applied.
     mix_key = obj.shape_key_add(name="__poser_bake_mix", from_mix=True)
     mix = _get_co(mix_key.data, n)
-    blend = _blend(obj, local, deform_names)
-    baked = apply_affine(blend, mix)
+    obj.shape_key_remove(mix_key)
+    baked = mix if blend is None else apply_affine(blend, mix)
+
+    # Kept keys are re-expressed against the new Basis, each offset moved with the eyes/jaw;
+    # all are read before anything is removed, since a kept key may be relative to a baked one.
+    kept = [k for k in blocks[1:] if k.name not in baked_names]
+    kept_co = {}
+    for k in kept:
+        delta = _get_co(k.data, n) - _get_co(k.relative_key.data, n)
+        kept_co[k.name] = baked + (delta if blend is None else apply_linear(blend, delta))
 
     for fc in curves:
         arm.animation_data.drivers.remove(fc)
-    obj.shape_key_clear()
+    if kept:
+        for name in baked_names:
+            obj.shape_key_remove(blocks[name])
+        basis = key.reference_key
+        _set_co(basis.data, baked)
+        for k in key.key_blocks[1:]:
+            _set_co(k.data, kept_co[k.name])
+            k.relative_key = basis
+    else:
+        obj.shape_key_clear()
     _set_co(obj.data.vertices, baked)
     obj.data.update()
-    log.append(f"{obj.name}: {len(values)} dialed key(s) folded into the mesh, all shape keys removed")
+    log.append(f"{obj.name}: {len(values)} dialed key(s) folded into the mesh; "
+               f"{len(baked_names)} key(s) removed, {len(kept)} kept")
     for name, value in sorted(values.items()):
         log.append(f"  {name} = {value:g}{'  (head dial)' if name in dial_keys else ''}")
+    for name in sorted(dial_keys - set(values)):
+        log.append(f"  {name} = 0  (head dial, removed with its driver)")
 
     # Other meshes on this armature (conforming items bound to it): move them the same way and
     # keep their keys, transformed with them so each still adds the same offset.
     for o in others:
-        o_local = to_local(o)
-        o_blend = _blend(o, o_local, deform_names)
+        if not moved:
+            break
+        o_blend = _blend(o, to_local(o), deform_names)
         if np.allclose(o_blend, _IDENTITY_3X4, atol=1e-12):
             continue
         m = len(o.data.vertices)
@@ -306,15 +347,19 @@ def bake_head_dials(context, obj):
         o.data.update()
         log.append(f"{o.name}: moved with the eyes/jaw, shape keys kept")
 
-    _move_rest(context, arm, deform_arm)
-    for pb in arm.pose.bones:
-        for ch in _POSE_CHANNELS:
-            if (pb.name, ch) in saved_pose:
-                setattr(pb, ch, saved_pose[(pb.name, ch)])
-            else:
-                setattr(pb, ch, _REST_CHANNELS[ch])
-    log.append(f"{arm.name}: {len(curves)} driver(s) removed; rest moved for "
-               f"{', '.join(sorted(moved)) or 'no bones (dials at their rest values)'}")
+    if curves:
+        _move_rest(context, arm, deform_arm)
+        for pb in arm.pose.bones:
+            for ch in _POSE_CHANNELS:
+                if (pb.name, ch) in saved_pose:
+                    setattr(pb, ch, saved_pose[(pb.name, ch)])
+                else:
+                    setattr(pb, ch, _REST_CHANNELS[ch])
+        log.append(f"{arm.name}: {len(curves)} eye/jaw driver(s) removed; rest moved for "
+                   f"{', '.join(sorted(moved)) or 'no bones (dials at their rest values)'}")
+        # Driver-rebuild state; it describes keys that no longer exist.
+        if REST_DIALS_PROP in obj.data:
+            del obj.data[REST_DIALS_PROP]
 
     obj.data[BAKE_RECORD_PROP] = {
         "version": _RECORD_VERSION,
@@ -324,12 +369,10 @@ def bake_head_dials(context, obj):
         "dials": sorted(dial_keys),
     }
     obj[PREBAKE_PROP] = backup
-    # Driver-rebuild state; it describes keys that no longer exist.
-    if REST_DIALS_PROP in obj.data:
-        del obj.data[REST_DIALS_PROP]
     context.view_layer.update()
     return {"backup": backup, "bones": sorted(moved), "drivers": len(curves),
-            "dialed": len(values), "others": len(others), "log": log}
+            "dialed": len(values), "removed": len(baked_names), "kept": len(kept),
+            "others": len(others), "log": log}
 
 
 def prebake_copy(obj):
@@ -340,8 +383,8 @@ def prebake_copy(obj):
 def copy_prebake_shape_keys(obj, names):
     """Add the named keys from obj's pre-bake copy to obj, fitted to the baked shape.
 
-    Each key's offset is moved by the bake's eye/jaw deformation, so at a given value it moves
-    the baked mesh the way it moved the posed one. Keys come in at 0: one that was dialed at the
+    When the bake moved the eyes/jaw, each key's offset is moved with them, so at a given value
+    it moves the baked mesh the way it moved the posed one. Keys come in at 0: one that was dialed at the
     bake is already in the mesh. Returns ``{"added": [...], "log": [...]}``; raises BakeError when
     nothing can be copied.
     """
@@ -361,7 +404,7 @@ def copy_prebake_shape_keys(obj, names):
                         "keys can't be copied between different meshes")
 
     bones = {name: np.array(flat).reshape(4, 4) for name, flat in record["bones"].items()}
-    blend = _blend(backup, bones, set(record["deform"]))
+    blend = _blend(backup, bones, set(record["deform"])) if bones else None
     values = record.get("values", {})
     dials = set(record.get("dials", []))
 
@@ -380,7 +423,7 @@ def copy_prebake_shape_keys(obj, names):
             continue
         delta = _get_co(src.data, n) - _get_co(src.relative_key.data, n)
         new = obj.shape_key_add(name=name, from_mix=False)
-        _set_co(new.data, basis + apply_linear(blend, delta))
+        _set_co(new.data, basis + (delta if blend is None else apply_linear(blend, delta)))
         new.slider_min, new.slider_max = src.slider_min, src.slider_max
         new.vertex_group = src.vertex_group
         new.interpolation = src.interpolation
