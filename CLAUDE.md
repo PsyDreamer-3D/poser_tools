@@ -343,7 +343,9 @@ the way it is.
 `docs/handoff-m4-drivers.md` — rebuilding Millennium 4 morph links as Blender drivers from the CR2
 chain, with a prefix-by-prefix trace of what drives what and the Diffeomorphic DAZ Importer as
 prior art. Step 5 (the eye/jaw transforms head dials drive) is spiked and built; steps 2-4 (joint
-correctives: JSM/JCM, then MCM and control dials) aren't started.
+correctives: JSM/JCM, then MCM and control dials) aren't started. Since 2026-12-06 that spike also
+covers Aiko 3 and LaFemme ("Beyond Millennium 4"): their CR2s hold the JCM and control-dial links
+too, which is the one thing a CR2 adds outside M4 (pairing gains nothing there, per Phase 5).
 
 ## Branching
 
