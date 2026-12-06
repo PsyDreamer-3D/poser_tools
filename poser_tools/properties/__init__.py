@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-from .poserToolsAddonSettings import PoserShapeKeysAddon_Settings
+from .poserToolsAddonSettings import PoserPrebakeKey_Item, PoserShapeKeysAddon_Settings
 
 classes = (
     PoserShapeKeysAddon_Settings,
+    PoserPrebakeKey_Item,
 )
 
 

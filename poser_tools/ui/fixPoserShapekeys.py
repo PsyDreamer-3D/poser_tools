@@ -2,7 +2,9 @@
 
 import bpy
 
-from ..core.utils import _TAB, _draw_selection_hint
+from ..core.functionsShapeKeys import M4_CR2_PENDING_PROP
+from ..core.morph_bake import prebake_copy
+from ..core.utils import _TAB, _draw_file_field, _draw_selection_hint
 
 
 class FixPoserShapekeys_Panel(bpy.types.Panel):
@@ -27,6 +29,36 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
         layout.label(text="Legacy Daz3D Figure:")
         layout.prop(options, "legacy_daz_mode", text="")
 
+        layout.label(text="Figure CR2 (Millennium 4):")
+        _draw_file_field(layout, context, "cr2_path", 'CR2')
+        obj = context.active_object
+        if obj is not None and obj.get(M4_CR2_PENDING_PROP):
+            box = layout.box()
+            box.label(text="Needs its CR2 to finish:", icon='ERROR')
+            box.label(text="set it above, then Consolidate")
+
         row = layout.row()
         row.scale_y = 1.5
         row.operator("poser.fix_poser_shapekeys")  # defined in operators/fixPoserShapekeys.py
+
+        # Rigging or sculpting wants a plain mesh, and on a Millennium 4 figure a new rig drops the
+        # eye/jaw drivers, so this bakes the chosen look in first. Buttons grey out via poll().
+        layout.separator()
+        layout.label(text="Before rigging or sculpting:")
+        layout.operator("poser.bake_morphs", icon='LOCKED')
+        layout.operator("poser.copy_prebake_shape_keys", icon='SHAPEKEY_DATA')
+        if obj is not None and obj.type == 'MESH':
+            backup = prebake_copy(obj)
+            if backup is not None:
+                layout.label(text=f"Pre-bake copy: {backup.name}", icon='DUPLICATE')
+
+
+class POSER_UL_prebake_keys(bpy.types.UIList):
+    """Shape keys on a pre-bake copy, each with a tick box, for Copy Shape Keys from Pre-Bake."""
+
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
+        row = layout.row(align=True)
+        row.prop(item, "selected", text="")
+        row.label(text=item.name)
+        if item.note:
+            row.label(text=item.note)

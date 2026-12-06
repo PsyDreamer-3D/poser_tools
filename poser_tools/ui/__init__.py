@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from .convertToUdim import ConvertToUdim_Panel
-from .fixPoserShapekeys import FixPoserShapekeys_Panel
+from .fixPoserShapekeys import FixPoserShapekeys_Panel, POSER_UL_prebake_keys
 from .importPoserFBX import ImportPoserFBX_Panel, draw_file_import_menu
 from .rigNaming import RigNaming_Panel, RigNamingBones_Panel, RigNamingVertexGroups_Panel
 
 # Registration order is the order the panels appear in the sidebar tab, and a
 # sub-panel must be registered after its parent.
 classes = (
+    POSER_UL_prebake_keys,
     ImportPoserFBX_Panel,
     FixPoserShapekeys_Panel,
     RigNaming_Panel,

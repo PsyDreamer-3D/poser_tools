@@ -2,7 +2,7 @@
 
 import bpy
 
-from ..core.utils import _TAB
+from ..core.utils import _TAB, _draw_file_field
 
 
 class ImportPoserFBX_Panel(bpy.types.Panel):
@@ -18,6 +18,14 @@ class ImportPoserFBX_Panel(bpy.types.Panel):
         if not hasattr(bpy.types, "POSER_OT_import_poser_fbx"):
             layout.label(text="FBX Importer unavailable", icon="ERROR")
             return
+
+        # The import reads the CR2 and the pose OBJ from here: the import dialog can't host a
+        # file field (see operators/importPoserFBX.py). The Shape Key Consolidation panel draws
+        # the CR2 property too, for re-runs.
+        layout.label(text="Figure CR2 (Millennium 4):")
+        _draw_file_field(layout, context, "cr2_path", 'CR2')
+        layout.label(text="Poser Pose OBJ (if not beside the FBX):")
+        _draw_file_field(layout, context, "posed_obj_path", 'OBJ')
 
         op_row = layout.row(align=True)
         op_row.scale_y = 1.5

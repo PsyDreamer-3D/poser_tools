@@ -10,7 +10,8 @@ nav_order: 8
 The add-on explains itself in text blocks, not in the system console. Open a **Text Editor** area and
 pick one from its list:
 
-- **Poser Import Report**: why Poser's pose couldn't be applied, when the import warns about it.
+- **Poser Import Report**: how far a posed OBJ moved the rest shape, bone by bone, or why it wasn't
+  used; and why Poser's pose couldn't be applied, when the import warns about it.
 - **Poser Shapekey Report**: what shape-key consolidation merged, kept, renamed and removed.
 - **Poser UDIM Report**: the UDIM plan, the files written, and any warnings.
 
@@ -32,14 +33,66 @@ becomes its rest pose. Export again from the figure's default pose, or untick **
 Rest** to get its zero pose. The zero pose gives Victoria 4 and Michael 4 pointed feet, and Aiko 4
 and Hiro 4 smaller eyes.
 
+### The figure looks right in Poser, but its shape is off in Blender
+With **Use Poser Pose as Rest** on, the bones land where Poser has them, but the skin around bent
+joints is worked out from the FBX's skin weights, which only approximate how Poser bends a figure.
+On Hiro 4 that pinches the groin, twists the ankles and leaves the upper teeth behind the lips.
+Export an OBJ beside the FBX to get Poser's exact shape; see
+[Match Poser's shape exactly]({% link import.md %}#match-posers-shape-exactly-export-an-obj-too).
+If the whole figure is in a pose it shouldn't have, that's the export pose instead; see the entry
+above.
+
 ### "Poser pose not applied"
 The importer couldn't apply Poser's pose, so the figure came in at its zero pose. The **Poser Import
 Report** text block has the details; please [report it](#reporting-a-problem) with that text.
+
+### "Poser Pose OBJ … not used"
+The OBJ didn't match the FBX, so the rest shape was worked out from the skin weights instead. The
+message says why. Usually the OBJ is of another figure or pose, was exported at a scale other than
+100 %, or has hair, clothing or props in it, so no mesh in the FBX has its vertex count. Export the
+OBJ again right after the FBX, of the figure alone; see
+[Match Poser's shape exactly]({% link import.md %}#match-posers-shape-exactly-export-an-obj-too).
 
 ### My shape keys weren't merged
 Check the import dialog had **Consolidate Shape Keys** on. If it was off, select the mesh and click
 **Consolidate Shape Keys** in the **Shape Key Consolidation** panel. If a Millennium 3 / 4 figure's morphs still
 look split, try **Legacy Daz3D Figure → Force On**.
+
+### A head morph is two shape keys, or Realistic changes the face
+On a Millennium 4 figure this means it was imported without its CR2: the **Poser Shapekey Report**
+and the **Shape Key Consolidation** panel both say so. Set **Figure CR2** in that panel to the
+figure's `.cr2` and click **Consolidate Shape Keys**. See
+[Point the import at the figure's CR2]({% link import.md %}#point-the-import-at-the-figures-cr2).
+
+If the report says the CR2 couldn't be read, or that some of its files weren't found, check the
+`.cr2` is the one in the Runtime folder the figure's morph files are in: Daz3D's figures read most of
+their morphs from other files in that Runtime.
+
+### Turning a head morph doesn't move the eyes or jaw
+The eye and jaw drivers are only added to a Millennium 4 figure imported with its CR2; see the entry
+above. With the CR2 set, check the **Poser Shapekey Report** for its `Eye/jaw drivers` line. Two
+things aren't driven yet: the jaw rotation from Aiko 4's (and Victoria 4's) Stylized head morph,
+and the eye movement from expression dials (`PHM…`).
+
+### A body morph is two shape keys (Morphs++ and other injected packs)
+`WaistWidth` moves the waist and `PBMWaistWidth` moves the hips, or similar pairs: the morph pack
+was injected in Poser, and the **Figure CR2** you set doesn't have it. The **Poser Shapekey Report**
+lists those morphs as not in the CR2. Save the figure to Poser's library after injecting, set that
+`.cr2` as **Figure CR2** and import again. See
+[Figures with injected morph packs]({% link import.md %}#figures-with-injected-morph-packs).
+
+### A morph is missing or only partly applied
+Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,
+Michael 4, Aiko 4, Hiro 4) put most full-body and head morphs in hidden parts, one per body part,
+driven by a visible dial. The dial comes through empty and is removed on import; the **Poser
+Shapekey Report** lists it. A morph that was dialed in when you exported can arrive partly
+applied: Hiro 4's head shape comes through, but not his body, neck or eye shape.
+
+The add-on can't rebuild those shapes from the FBX, because they aren't in it. Export the figure
+again after running the unhide script in Poser; see
+[Exporting Millennium 4 figures]({% link import.md %}#exporting-millennium-4-figures). If you only
+need the figure as Poser shows it, export it with **Bake all morphs** ticked instead: the mesh then
+has every dialed-in morph applied, but no shape keys to dial.
 
 ### Some vertex groups don't match their bones
 Renaming the bones renames the groups on meshes the armature deforms. For any other mesh, select it

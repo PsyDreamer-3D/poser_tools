@@ -83,6 +83,10 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         items=_LEGACY_DAZ_MODE_ITEMS,
         default='AUTO',
     )
+    # No CR2 property here: this dialog is itself Blender's file browser, and a FILE_PATH
+    # field drawn in it can't open a second one ("Cannot activate a file selector dialog,
+    # one already open"). The CR2 is the scene's poser_shapekeys_addon.cr2_path, set in
+    # the sidebar; the dialog only shows which file that is.
 
     def draw(self, context):
         # No property split: at the file browser's default width the split's
@@ -98,6 +102,15 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         header.label(text="Armature")
         if body:
             body.prop(self, "use_poser_pose")
+            # The sidebar field overrides the same-name OBJ beside the FBX; it lives
+            # there, like the CR2, because this dialog can't host a file field.
+            obj_path = context.scene.poser_shapekeys_addon.posed_obj_path
+            sub = body.column()
+            sub.enabled = self.use_poser_pose
+            if obj_path:
+                sub.label(text=f"Pose OBJ: {bpy.path.basename(obj_path)}", icon='FILE')
+            else:
+                sub.label(text="Pose OBJ: same-name .obj beside the FBX", icon='INFO')
             body.prop(self, "ignore_leaf_bones")
             body.prop(self, "force_connect_children")
             body.prop(self, "automatic_bone_orientation")
@@ -115,8 +128,40 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             sub.enabled = self.consolidate_shapekeys
             sub.label(text="Legacy Daz3D Figure:")
             sub.prop(self, "legacy_daz_mode", text="")
+            cr2_path = context.scene.poser_shapekeys_addon.cr2_path
+            sub.label(text="Figure CR2 (Millennium 4):")
+            if cr2_path:
+                sub.label(text=bpy.path.basename(cr2_path), icon='FILE')
+            else:
+                sub.label(text="None: set it in the Poser tab", icon='INFO')
 
-    def _report_pose_bake(self, context, pose_bake):
+    def _report_posed_obj(self, context, posed_obj, obj_file):
+        """Status line plus a Poser Import Report listing how far Poser's OBJ was from the estimate."""
+        from ..core.utils import _write_report
+        status = posed_obj["status"]
+        obj_name = bpy.path.basename(obj_file)
+        if status == "used":
+            msg = (f"Rest shape taken from Poser's OBJ ({obj_name}): {posed_obj['over_1mm']} vertices moved "
+                   f"more than 1 mm from the skin-weight estimate, up to {posed_obj['max_mm']:.1f} mm")
+            self.report({'INFO'}, msg)
+        elif status == "unused":
+            msg = f"Poser Pose OBJ ({obj_name}) not needed: {posed_obj['message']}"
+            self.report({'INFO'}, msg)
+        else:
+            msg = (f"Poser Pose OBJ ({obj_name}) not used, rest shape estimated from skin weights: "
+                   f"{posed_obj['message']}")
+            self.report({'WARNING'}, f"{msg} (see the 'Poser Import Report' text block)")
+        lines = [msg, ""]
+        if posed_obj.get("parts"):
+            # A small pose change between the OBJ and the FBX passes the match check;
+            # this list is where it would show (one body part far off, the rest near 0).
+            lines.append("Largest difference between the OBJ and the skin-weight estimate, by bone:")
+            lines += [f"  {name}: {mm:.2f} mm" for name, mm in posed_obj["parts"] if mm >= 0.1]
+        _write_report(context, "Poser Import Report", lines)
+
+    def _report_pose_bake(self, context, pose_bake, obj_file):
+        if pose_bake.error is None and pose_bake.posed_obj is not None:
+            self._report_posed_obj(context, pose_bake.posed_obj, obj_file)
         if pose_bake.error is not None:
             from ..core.utils import _write_report
             _write_report(context, "Poser Import Report", [
@@ -143,7 +188,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
 
     def execute(self, context):
         from ..vendor.io_scene_fbx import import_fbx
-        from ..core.fbx_rest_pose import poser_pose_baked
+        from ..core.fbx_rest_pose import poser_pose_baked, sibling_obj_path
         from ..core.functionsArmature import (
             fix_camera_target_bones,
             center_neck_bone_tail,
@@ -174,7 +219,9 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             wm.progress_update(0)
             # Bakes Poser's displayed pose into the parsed file before the importer
             # builds anything; see core/fbx_rest_pose.py for why it's needed.
-            with poser_pose_baked(self.use_poser_pose) as pose_bake:
+            obj_path = context.scene.poser_shapekeys_addon.posed_obj_path
+            obj_file = bpy.path.abspath(obj_path) if obj_path else sibling_obj_path(self.filepath)
+            with poser_pose_baked(self.use_poser_pose, obj_file) as pose_bake:
                 result = import_fbx.load(
                     self, context,
                     filepath=self.filepath,
@@ -290,41 +337,84 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         finally:
             wm.progress_end()
 
-        self._report_pose_bake(context, pose_bake)
+        self._report_pose_bake(context, pose_bake, obj_file)
         if mirrored:
             self.report({'INFO'}, f"Moved {len(mirrored)} bone(s) back to their own side: {', '.join(mirrored)}")
+
+        if 'FINISHED' in result:
+            # What the eye/jaw drivers need to know about this import, kept on the mesh so the
+            # re-run button can build them later too (core/m4_dial_drivers.py).
+            from ..core.m4_dial_drivers import POSED_OBJ_PROP, REST_BAKED_PROP
+            rest_baked = bool(self.use_poser_pose and pose_bake.error is None)
+            obj_used = obj_file if (pose_bake.posed_obj or {}).get("status") == "used" else ""
+            for obj in mesh_objects:
+                obj.data[REST_BAKED_PROP] = rest_baked
+                if obj_used:
+                    obj.data[POSED_OBJ_PROP] = obj_used
 
         # Shape-key consolidation runs outside the import's progress context
         # (consolidate_poser_shapekeys drives its own progress bar). The only
         # early return above ('FINISHED' not in result) exits before this point.
         if self.consolidate_shapekeys and 'FINISHED' in result:
+            from ..core.m4_dial_drivers import add_dial_drivers
             from ..core.functionsShapeKeys import (
+                CR2_PATH_PROP,
                 consolidate_poser_shapekeys,
                 format_consolidation_summary,
             )
+            from ..core.morph_names import CR2ReadError, has_millennium4_names, read_millennium4_cr2
             from ..core.utils import _write_report
 
             report_lines = []
             done = 0
-            any_overlap = False
+            any_warning = False
+            pending = 0
+            driven_bones = []
+            scene_cr2 = context.scene.poser_shapekeys_addon.cr2_path
+            cr2_path = bpy.path.abspath(scene_cr2) if scene_cr2 else ""
+            m4_names = None
+            cr2_tried = False
             for obj in mesh_objects:
                 if obj.data.shape_keys is None or obj.get("morphs_consolidated"):
                     continue
-                rep = consolidate_poser_shapekeys(
-                    obj, obj.data.shape_keys.key_blocks, self.legacy_daz_mode
-                )
+                key_blocks = obj.data.shape_keys.key_blocks
+                cr2_lines = []
+                # Reading a Millennium 4 CR2 follows ~1,000 readScript files (about a
+                # second), so it's done once, and only for a mesh that needs it.
+                if cr2_path and not cr2_tried and has_millennium4_names(k.name for k in key_blocks):
+                    cr2_tried = True
+                    try:
+                        m4_names = read_millennium4_cr2(cr2_path)
+                    except CR2ReadError as exc:
+                        cr2_lines.append(f"WARNING: CR2 not used: {exc}")
+                        self.report({'WARNING'}, f"Figure CR2 not used: {exc}")
+                rep = consolidate_poser_shapekeys(obj, key_blocks, self.legacy_daz_mode, m4_names)
                 obj["morphs_consolidated"] = True
+                drv_lines = []
+                if rep["m4_cr2"] == "applied":
+                    obj.data[CR2_PATH_PROP] = cr2_path
+                    drivers = add_dial_drivers(obj, m4_names)
+                    driven_bones += drivers["bones"]
+                    drv_lines = drivers["log"]
                 done += 1
-                any_overlap = any_overlap or bool(rep["overlaps"])
+                pending += rep["m4_cr2"] == "pending"
+                any_warning = any_warning or bool(rep["overlaps"]) or rep["m4_cr2"] == "pending"
                 report_lines += [
                     f"=== {obj.name} ===",
                     format_consolidation_summary(rep),
+                    *cr2_lines,
+                    *drv_lines,
                     *rep["log"],
                     "",
                 ]
             if report_lines:
                 _write_report(context, "Poser Shapekey Report", report_lines)
                 msg = f"Consolidated shape keys on {done} mesh(es) — see the 'Poser Shapekey Report' text block"
-                self.report({'WARNING'} if any_overlap else {'INFO'}, msg)
+                if driven_bones:
+                    msg += f". Head dials now drive {', '.join(driven_bones)}"
+                if pending:
+                    msg += (f". {pending} mesh(es) have Millennium 4 morphs and need the figure's CR2: "
+                            "set it in the Shape Key Consolidation panel and press Consolidate Shape Keys")
+                self.report({'WARNING'} if any_warning else {'INFO'}, msg)
 
         return result

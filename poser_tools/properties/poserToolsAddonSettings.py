@@ -19,6 +19,32 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
         default='AUTO',
     )
 
+    cr2_path: StringProperty(
+        name="Figure CR2",
+        description="Required for Daz3D Millennium 4 figures (V4/M4/A4/H4): the figure's .cr2, "
+                    "in its Runtime folder. Used by Import Poser FBX and by Consolidate Shape Keys "
+                    "(where empty means the CR2 the mesh was imported with). Change it when "
+                    "importing a different Millennium 4 figure. With an injected morph pack "
+                    "(Morphs++, …), use a .cr2 saved to Poser's library after injecting",
+        # Not FILE_PATH: its built-in browser can't be limited to .cr2 files, so the panels draw
+        # poser.browse_figure_file beside the field instead.
+        subtype='NONE',
+        default="",
+    )
+
+    posed_obj_path: StringProperty(
+        name="Poser Pose OBJ",
+        description="Optional: a Wavefront OBJ exported from Poser in the same pose as the FBX. "
+                    "Only needed when it isn't saved beside the FBX under the same name, which is "
+                    "found without this. Use Poser Pose as Rest then takes the rest shape from it "
+                    "instead of estimating it from the FBX's skin weights, which pinch the groin and "
+                    "miss the upper jaw on Daz3D Millennium 4 figures",
+        # Not FILE_PATH: its built-in browser can't be limited to .obj files, so the Import panel
+        # draws poser.browse_figure_file beside the field instead.
+        subtype='NONE',
+        default="",
+    )
+
     weight_group_prefix: StringProperty(
         name="Vertex Group Prefix",
         description="Prefix to add to every vertex group name",
@@ -31,3 +57,8 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
         default="DEF-"
     )
 
+
+class PoserPrebakeKey_Item(bpy.types.PropertyGroup):
+    """One row in Copy Shape Keys from Pre-Bake's list; `name` is the shape key's."""
+    selected: BoolProperty(name="Copy", default=False)
+    note: StringProperty(default="")

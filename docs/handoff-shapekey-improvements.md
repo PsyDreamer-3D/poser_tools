@@ -1,6 +1,7 @@
 # Shape-Key Handling Improvements — record
 
-All five phases are resolved (four shipped, Phase 5 ruled out). This is now a record of what was
+Phases 1–7 are resolved (six shipped, Phase 5 ruled out except for Millennium 4, which Phase 7
+built on). This is a record of what was
 done and why — the per-phase sections and the decisions log are the reference for anyone touching
 `core/functionsShapeKeys.py`. Read `../CLAUDE.md` first for layout and design notes.
 
@@ -31,7 +32,7 @@ Each phase is independently shippable. Follow this repo's phased-work discipline
   - `get_parent_name(sh_name, _is_daz)` — strips the child marker; **can return `None` silently** if neither condition matches
   - `build_parent_shapekey_list()` / `build_child_shapekey_list()` / `build_fbm_shapekey_list()` — group children under parents; promotes orphaned numbered children with no parent present
   - `accumulate_fbm_shapekey()` — sums each child's delta (`child_co - basis_co`) onto the FBM, unconditionally, no overlap check
-  - `consolidate_poser_shapekeys()` — orchestrates: mute all, read basis, pre-read all child coords, accumulate per FBM, delete merged children, unmute processed, rename promoted orphans. Returns a summary dict (`consolidated` / `working_kept` / `empty_skipped` / `promoted` / `renamed` / `children_deleted` / `log`); `build_fbm_shapekey_list()` and `build_parent_shapekey_list()` take an optional `log` list
+  - `consolidate_poser_shapekeys()` — orchestrates: mute all, read basis, pre-read all child coords, accumulate per FBM, delete merged children, unmute processed, rename promoted orphans. Returns a summary dict (`consolidated` / `working_kept` / `empty_removed` / `promoted` / `renamed` / `children_deleted` / `log`); `build_fbm_shapekey_list()` and `build_parent_shapekey_list()` take an optional `log` list
 - `poser_tools/properties/poserToolsAddonSettings.py` — `PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup)`, currently has `is_daz`, `weight_group_prefix`, `bone_prefix`.
 - `poser_tools/ui/fixPoserShapekeys.py` — `FixPoserShapekeys_Panel`, draws the `is_daz` checkbox and the operator button.
 - `poser_tools/core/utils.py` — `_write_report(context, text_name, lines)` (the scaffold's text-block diagnostics helper) and the shared `_TAB` panel-category constant. Already present; Phase 2 wires it in.
@@ -128,7 +129,7 @@ Branch `feature/shapekey-diagnostics`. Implemented:
 - Added guards: `self.report({'ERROR'}, …)` when the active mesh has no shape keys (was an
   `AttributeError`); `self.report({'INFO'}, …)` on the already-consolidated no-op.
 - No behavior change to the consolidation math or grouping. The summary-dict keys
-  (`consolidated` / `working_kept` / `empty_skipped` / `promoted` / `renamed` / `children_deleted` /
+  (`consolidated` / `working_kept` / `empty_skipped`, since renamed `empty_removed` / `promoted` / `renamed` / `children_deleted` /
   `jcm_removed` / `overlaps` / `merge_record` / `log`) — add keys, don't change the signature.
 
 ---
@@ -177,7 +178,7 @@ returns, and also returns it as `result["merge_record"]`:
 ```
 - Keyed by the **final** shape-key name (post promoted-orphan rename). `renamed` maps original → final.
 - `merges` holds only the FBMs that actually absorbed children (`result["consolidated"]`); childless
-  `working_kept` / `empty_skipped` morphs aren't listed. JCM removals and overlap hits stay in the
+  `working_kept` morphs aren't listed, nor are deleted `empty_removed` ones. JCM removals and overlap hits stay in the
   report text block, not this record — bump `version` if a consumer needs them.
 - `obj["morphs_consolidated"] = True` stays as the fast re-run guard.
 
@@ -221,6 +222,13 @@ Phases 1–4 made the flow robust and inspectable. Revisit only if a concrete ne
 future "apply Poser pose" operator that genuinely needs canonical names).
 
 Spike scripts: `scratchpad/spike_cr2_names.py` (not committed).
+
+**Exception: Millennium 4 (Phase 7).** Blocker 1 doesn't hold for DAZ's Millennium 4 figures
+(Victoria 4, Michael 4, Aiko 4, Hiro 4): their CR2 is mostly `readScript` lines that pull in every
+morph channel, label, ERC link and delta from `!DAZ/…` files in the same Runtime. Blocker 3 was
+fixed for that case (the parser follows `readScript` and reads M4's ERC syntax). Blocker 2 doesn't
+arise: the pass only needs labels and internal names, both of which the M4 FBX uses verbatim. For
+every other figure the ruling stands.
 
 ---
 
@@ -269,6 +277,159 @@ Forcing `OFF` on Aiko3 as a sanity check undercounts as expected (64 merges / 34
 
 ---
 
+## Phase 7 — Millennium 4 names from the CR2 — **DONE**
+
+Replaces PR #47's prefix-stripping slice merge (`slice_target()`). Branch `feat/m4-cr2-naming`.
+
+**Problem.** Two things the FBX can't show:
+
+1. **Label collisions.** The owner saw the `Realistic` shape key on Hiro 4 change the face, where
+   Poser's body Realistic dial doesn't. Tracing the CR2 chain (2026-12-05, `Mil4_Figures/Runtime`)
+   showed DAZ gave a body dial and a head channel the same label on the character add-ons:
+
+   | Figure | Shared label | Body dial | Head channel |
+   |---|---|---|---|
+   | Hiro 4 | `Hiro4` | `FBMH4HiroBody` | `FHMH4HiroBase` |
+   | Hiro 4 | `Realistic` | `FBMH4HiroRealistic` | `FHMH4Realistic` |
+   | Aiko 4 | `Aiko4` | `FBMA4AikoBody` | `FHMA4AikoBase` |
+   | Aiko 4 | `Realistic` | `FBMA4Realistic` | `FHMA4Realistic` |
+   | Aiko 4 | `Stylized` | `FBMA4Stylized` | `FHMA4Stylized` |
+
+   Michael 4 and Victoria 4.2 have none. In `H4_Morphs_Unhidden_H4Only-v2.fbx` the key `Realistic`
+   is the head channel (11,891 head deltas); the body dial's stub is empty, and its hidden pieces
+   arrive as `FBMH4HiroRealistic`. The data was right; the name pointed at the wrong dial.
+2. **Which keys are pieces of which.** A head morph is a visible head channel under its label plus
+   hidden channels on other parts under its internal name. #47 paired them by stripping
+   `PHM`/`FHM` and a figure code. That missed `FHMH4HiroBase` (its head part is labelled `Hiro4`)
+   and **wrongly merged six unrelated pairs**: `PHMBrowInnerUpL` is a base-M4 hidden brow morph on
+   the head, driven by the `BrowInnerUp-DownL` dial, while the `BrowInnerUpL` key is Hiro 4's own
+   `PHMH4BrowInnerUpL`. Same for the other five `PHMBrow…` keys.
+
+**Owner's decisions (2026-12-05).**
+- **Millennium 4 figures require the CR2.** A user who exported the figure to FBX has it.
+- **Without one,** the import still runs the generic pass, skips the M4 pass, warns, and sets
+  `obj["poser_m4_cr2_pending"]`. The re-run button finishes the job once a CR2 is set.
+- **Only real collisions are renamed**, to the internal name of the dial with geometry
+  (`Realistic` → `FHMH4Realistic`, `Hiro4` → `FHMH4HiroBase`). `Stylized1`, `American1` and the
+  PHM dials keep their Poser labels. The earlier proposal (rename every FHM key, add a `Base` rule)
+  was dropped: it guessed from names what the CR2 states.
+- **The CR2 decides the pairing.** `slice_target()` and its prefix rule are gone.
+- **No merge-record version bump.** Its shape is unchanged; renames go in `renamed` as before.
+- **Unchanged:** the JSM bake, JCM deletion and the M4 legacy-detection veto stay name-based until
+  the driver spike (`handoff-m4-drivers.md`).
+- **The CR2 parser moved over from `feature/poser-library`** (verbatim first, then fixed), since
+  it'll need the same fixes there.
+
+**What shipped.**
+- `core/cr2/` (from `feature/poser-library` 1e5941e), then fixed for M4 chains:
+  `parse_file(follow_scripts=True)` splices `readScript` targets in, resolved case-insensitively
+  against the CR2's Runtime, with missing ones in `figure.unresolved_scripts`; repeated channels
+  merge (slot, then ERC, then delta injection); `valueOpTimes`/`Minus`/… are parsed; a bare
+  `Figure` target (no number) is handled; `hidden` and `delta_count` (from `indexes`, not
+  `numbDeltas`, which is the actor's vertex count) are stored; `skip_deltas` skips `d` lines.
+  Checked against the scratch tracer on all four figures: same labels, hidden flags, delta
+  presence and links; 0 unresolved scripts; ~1 s and ~45 MB per figure.
+- `core/morph_names.py`: `millennium4_cr2_names(figure)` returns `slice_targets` (N → L where a
+  visible targetGeom N with deltas is labelled L ≠ N and hidden N channels with deltas sit on other
+  actors), `collision_renames` (a label on more than one visible dial where exactly one has
+  geometry), `ambiguous_labels` (several with geometry: reported, left alone), `known_names`, and
+  `unresolved_scripts`. `read_millennium4_cr2(path)` wraps the parse and raises `CR2ReadError`.
+- `core/functionsShapeKeys.py`: `apply_millennium4_cr2_names()` merges pieces, renames
+  collisions, logs keys the CR2 doesn't name and unresolved scripts, and updates the merge record
+  (a merged piece's own entry folds into the head key's; renamed keys are re-keyed and composed
+  into `renamed`). `consolidate_poser_shapekeys(..., m4_names=None)` runs it after the generic
+  pass; `finish_millennium4_names()` is the re-run path on an already-consolidated mesh.
+- A **Figure CR2** field (`scene.poser_shapekeys_addon.cr2_path`), drawn in the sidebar's Import
+  and Shape Key Consolidation panels; the import dialog only shows the file name. It was first an
+  operator property in the dialog, but that dialog is Blender's file browser and a `FILE_PATH`
+  field there can't open a second one (owner's GUI test, 2026-12-05: "Cannot activate a file
+  selector dialog, one already open"). Ruled out: a plain paste-only string (no browsing), a second
+  file browser after import (the pending re-run already covers that), finding the CR2 from the FBX
+  (it carries no figure identity). The scene-wide field persists between imports, so a second M4
+  figure needs it changed; the manual says so. The import reads it once, only if a mesh
+  has M4 names, and stores it on the mesh as `poser_cr2_path`. A CR2 that can't be read is a
+  warning plus a report line; the import carries on as if none was given.
+
+**Results** (`H4_Morphs_Unhidden_H4Only-v2.fbx`, pose bake off):
+- With the CR2: 215 keys (#47: 210). 20 pieces merged (6 FHM, 14 PHM), `FHMH4HiroBase` and
+  `FHMH4Realistic` renamed, no `Hiro4`/`Realistic` keys; the six `PHMBrow…` keys #47 wrongly
+  merged are their own keys again. Against NoMorphs: 0.149 mm worst vertex, 0 over 1 mm, same as
+  #47 and as the raw import.
+- Without: 235 keys, pending flag set, same 0.149 mm. The re-run with the CR2 then gives the same
+  keys, values and merge record as the import with it, and a third press reports "already
+  consolidated".
+- Aiko 3, Aiko 3 SP and LaFemme: keys, values, merge record and report byte-identical to #47.
+  They have no M4 names, so the CR2 is never read.
+- Naming map on the runtime: collisions exactly as the table above, none ambiguous; 66 PHM + 6 FHM
+  piece pairs on Hiro 4, 64 + 8 on Aiko 4, 11 PHM on Michael 4, 9 + 3 on Victoria 4.2.
+
+**Dropped from the plan.** Removing the body dial's empty stub (`Realistic.002`) from the merge
+record's children. The re-run path works from the stored record after those keys are gone, so it
+can't tell a stub from a real child; doing it only at import would make the two paths write
+different records. The stub stays listed: a resolver mapping it to the head key gets a key that
+moves nothing for that name, which is what Poser's export gave it.
+
+**Not verified.**
+- Aiko 4: no unhidden export exists yet, so only the naming map is checked (its three
+  collisions come out as the table says). Needs an owner export.
+- A conforming item (clothing, hair) whose morphs carry M4 names gets the figure's CR2 applied
+  too. Only keys the CR2 pairs or renames are touched, but no such export has been tested.
+- In the import dialog, the CR2 field's browse button opens a file browser from inside one;
+  whether Blender allows that hasn't been checked in the GUI. Typing or pasting the path works
+  either way, and the re-run panel's field is outside the file browser.
+- The GUI smoke test (owner).
+
+### Follow-up: injected morph packs (Victoria 4 Morphs++, 2026-12-06)
+
+**The bug.** The owner's `Victoria4_Morphs++.fbx` import (Figure CR2 = the shipped
+`Victoria 4.2.cr2`) left 63 dials as two keys each: `WaistWidth` moved the abdomen,
+`PBMWaistWidth` the hip, chest and thighs; `HipsCrest`/`PBMHipsCrest` likewise; 47 `PBM` and 16
+`PHM` pairs in all. The report listed 238 keys as not in the CR2.
+
+**Cause.** Morphs++ body morphs are built like M4 head morphs: a visible channel on one actor
+under the dial label, hidden pieces on other actors under the internal name. The pass already
+handles that shape, but Morphs++ is injected in Poser (`.pz2` injection), so its channels aren't
+in the shipped CR2's `readScript` chain and the pass had nothing to pair them from.
+
+**Fix: no code path change; the user gives a CR2 that has the channels** (owner, 2026-12-06:
+"Have the user save a new CR2 in Poser containing the morphs. This way, we don't have to add a
+new field."). Saving the figure to Poser's library after injecting writes every channel inline.
+Options considered and not taken: the Figure CR2 field also accepting the scene's `.pz3`; finding
+a same-name `.pz3` beside the FBX, like the posed OBJ; a separate Poser Scene field. All three add
+an input or a lookup the saved CR2 makes unnecessary. A name rule was ruled out again: it would
+merge `FBMYoung` (body) into `Young`, which is `PHMHeadYoung` (head) on this figure.
+
+**Evidence.**
+- The owner's save, `Mil4_Figures/Runtime/Libraries/Character/Custom/Victoria 4.cr2` (Poser 13,
+  Morphs++ injected; 44 MB, no `readScript`, every channel inline). Parsed with `skip_deltas`:
+  ~10 s, ~190 MB. `millennium4_cr2_names()` on it gives 129 slice pairs, covering all 63
+  leftovers, and one collision, `Young` → `PHMHeadYoung` (the `Realistic` case again).
+  `FBMYoung` stays its own key.
+- Import of `Victoria4_Morphs++.fbx` with it: 342 keys (was 412), no `PBMx`/`x` or `PHMx`/`x`
+  pair left, no key reported as not in the CR2, 78 pieces merged. Each merged key equals the sum
+  of the old pair to float precision (`WaistWidth`: 4,265 verts).
+- `Victoria4_Morphs++.pz3`, the scene the FBX came from, gives the same 129 pairs and the same
+  imported key list: Poser writes the same figure block to both.
+- Owner's GUI smoke test (2026-12-06): a fresh import of `Victoria4_Morphs++.fbx` with the saved
+  CR2 consolidated as expected; `Test_Poser_Assets/Victoria4_Morphs++.blend` now holds that
+  import (342 keys, `poser_cr2_path` = the saved CR2, same key list as the headless run).
+- DAZ's `V4 Dev Example.cr2` in the runtime has Morphs++ body morphs in Poser's library-save
+  layout (controlProp blocks, no `readScript`); it pairs `PBMWaistWidth` and `PBMHipsCrest` too.
+- Hiro 4 (`Hiro4_2026-12-05@1249.fbx`, `H4_Morphs_Unhidden_H4Only-v2.fbx`), Aiko 3, LaFemme and
+  V4 with the shipped CR2: same keys as before the change.
+
+**What changed.** The report line for keys not in the CR2 now says to save the figure to Poser's
+library after injecting and set that CR2; the summary says "morph piece(s)", not "head-morph
+piece(s)", since body pieces merge too; the Figure CR2 tooltip mentions injected packs; tests cover
+the body-morph layout, the Dev Example CR2, and all 63 pairs from both the owner's saved CR2
+and the pz3 (each skipped when its file is absent).
+
+**Limits.** A mesh already imported with the shipped CR2 needs a re-import; the re-run button
+only finishes a mesh whose M4 pass never ran. Other injected packs (Aiko 4 / Hiro 4 Morphs++,
+character packs) aren't tested, but they're built the same way.
+
+---
+
 ## Decisions log
 
 - ~~Phase 2 (diagnostics): `core/` package now, or keep flat?~~ Done — shipped on `feature/shapekey-diagnostics`.
@@ -277,6 +438,11 @@ Forcing `OFF` on Aiko3 as a sanity check undercounts as expected (64 merges / 34
 - ~~Phase 1: does `startswith('JCM')` survive FBX export?~~ Yes — verified against LaFemme / Aiko3 / Kira.
 - ~~Phase 3: overlap-safe accumulation — fix or detect?~~ Detect only — real Poser splits are disjoint (probed).
 - ~~Phase 5: vendor a trimmed CR2 parser, or shared library?~~ Moot — Phase 5 ruled out; the CR2 rarely has the morphs.
+- ~~Phase 7: rename every FHM key, or only collisions?~~ Only collisions, from the CR2 (owner, 2026-12-05).
+- ~~Phase 7: name rules or the CR2 for M4?~~ The CR2, required for M4; without it the M4 pass waits for the re-run button.
+- ~~Phase 7: bump the merge-record version for renames?~~ No — the record's shape didn't change.
+- ~~Phase 7: where does the parser live?~~ Moved from `feature/poser-library` to `core/cr2/`; that branch picks up the fixes on its next merge of `main`.
+- ~~Phase 7: how do injected morph packs (Morphs++) get paired?~~ From a CR2 the user saves to Poser's library after injecting, set as Figure CR2; no `.pz3` input or new field (owner, 2026-12-06).
 
 Test data: `~/Desktop/{LaFemme,Aiko3,Kira}.fbx` (binary FBX 7500, real morphs). `../FBX_Weightmap_Tests/`
 has `.cr2` sources + weight-map FBX exports (no morphs). Blender is runnable headless (`/snap/bin/blender`).
