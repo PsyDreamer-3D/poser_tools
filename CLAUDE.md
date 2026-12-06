@@ -151,6 +151,34 @@ Standard scaffold layout. Four things worth knowing:
   silently cuts a driver expression at 255 characters (checked on 5.3); the builder refuses a longer
   one rather than let it be cut. Assumes the head chain was unrotated at export, as in every M4
   default pose.
+- **Morphs are baked into the mesh before rigging, with a dialable copy kept** (owner, 2026-12-05/06;
+  `core/morph_bake.py`, **Bake Morphs**; spike in `docs/handoff-m4-drivers.md`, "Head-dial bake").
+  It started as an M4 head-dial bake: the eye/jaw drivers read keys by name and write pose-bone
+  channels, so a generated rig (Rigify, CloudRig) drops them. The owner then widened it to any
+  dialed keys on any mesh, since locking a chosen look in is useful beyond M4. The current mix
+  (Blender's own `shape_key_add(from_mix=True)`) becomes the mesh. **Keep Undialed Shape Keys**
+  (default on; owner chose to offer both) keeps keys at 0 or muted, re-expressed against the new
+  Basis; off, every key goes. Head-dial keys are always baked, even at 0: without their drivers a
+  live one reshapes the face but not the eyes. With eye/jaw drivers, each vertex (and each kept
+  key's delta) also moves by the driven pose with the mesh's own weights (linear blend skinning,
+  as the Armature modifier does with Preserve Volume and envelopes off, which it refuses
+  otherwise), the driven bones and their children get their driven positions as rest through edit
+  bones, and the drivers are deleted. Hiro 4, Realistic dialed: under 0.001 mm from the pre-bake
+  look either way, rest heads and tails within 0.0001 mm, kept keys respond exactly. Channels a
+  driver doesn't write (the user's own pose) are zeroed while the deformation is read and restored
+  after. Edit-bone positions are all computed before any is written: setting a connected bone's
+  head moves its parent's tail, which double-moved the tongue chain. Before anything changes, the
+  mesh, its armature and (with drivers) other meshes bound to it are duplicated into a hidden
+  `Poser Pre-Bake` collection, drivers repointed to the copy's keys (`obj["poser_prebake_object"]`,
+  the latest copy). **Copy Shape Keys from Pre-Bake** adds chosen keys from it at 0, each delta
+  moved by the bake's per-vertex linear part, using the bone matrices, deform-bone list and
+  bake-time values saved in `mesh["poser_morph_bake"]`. Prior art: without drivers, Blender's
+  **Apply All Shape Keys** flattens too; the add-on's part is the kept copy, the copy-back and the
+  keep option. Ruled out for the driver case: **Apply All** (drivers go invalid, eyes 23 mm off
+  once the pose is cleared), and the native Save as Shape Key / Apply to Basis / Apply Pose as Rest
+  recipe (exact, but six steps with two traps, and other keys' eye deltas unscaled, 0.35 mm). Bare
+  Victoria 4 / Michael 4 have no eye/jaw drivers: their CR2 chains carry the A4/H4 links, but the
+  head slots are `EMPTY-…` (hidden, no deltas), which the unhide script skips.
 - **Import Animation was removed; the operator always passes `use_anim=False`** (owner, 2026-12-04).
   The vendored animation path calls `action.fcurves.new()`, gone with Blender 5's slotted actions, so
   it crashed on every supported Blender. Blender 5.3's bundled `io_scene_fbx` fixes that in four lines
@@ -228,7 +256,8 @@ Standard scaffold layout. Four things worth knowing:
   missing targets listed in `unresolved_scripts`), merges a channel seen again in a later file,
   reads M4's `valueOpTimes`/`Minus`/… and bare `Figure` targets, and stores `hidden` and
   `delta_count` (from `indexes`; `numbDeltas` is the actor's vertex count). `skip_deltas` keeps a
-  full M4 chain to ~1 s and ~45 MB. That branch picks the fixes up on its next merge of `main`.
+  full M4 chain to ~1 s and ~45 MB. That branch picks the fixes up on its first merge of `main` after
+  `feature/m4-figures` lands there.
 - **Empty morph dials are deleted during consolidation** (owner, 2026-12-04) — a parent whose own key
   and every child match the basis, listed in the report as `empty_removed` (was `empty_skipped`, which
   muted them and kept them). Poser's FBX export writes a visible dial with no deltas of its own as a
@@ -302,10 +331,10 @@ cross-reference that was spiked and ruled out, legacy Daz3D auto-detection, and 
 pairing and label collisions from the CR2 (Phase 7), all resolved. Read it before touching `core/functionsShapeKeys.py` — it records why each piece is shaped
 the way it is.
 
-`docs/handoff-m4-drivers.md` — planned spike: rebuilding Millennium 4 morph links (JSM/JCM first,
-then MCM, control dials and the eye/jaw transforms head dials drive) as Blender drivers from the
-CR2 chain, with a prefix-by-prefix trace of
-what drives what and the Diffeomorphic DAZ Importer as prior art.
+`docs/handoff-m4-drivers.md` — rebuilding Millennium 4 morph links as Blender drivers from the CR2
+chain, with a prefix-by-prefix trace of what drives what and the Diffeomorphic DAZ Importer as
+prior art. Step 5 (the eye/jaw transforms head dials drive) is spiked and built; steps 2-4 (joint
+correctives: JSM/JCM, then MCM and control dials) aren't started.
 
 ## Branching
 
@@ -319,6 +348,12 @@ to `main` directly.
   it). Those PRs had merged straight into `main`; on 2026-11-20 `main` was reset to before #12 (the
   merge of #11) plus PR #22's release-index commit, the one change from that range that stands on
   its own, and force-pushed (owner's call). Nothing was lost: the old `main` is that branch's history.
+- `feature/m4-figures` holds Millennium 4 figure support (V4/M4/A4/H4): empty-dial removal, the
+  Poser unhide script, M4 consolidation and CR2-backed naming, the posed-OBJ rest shape and the
+  eye/jaw drivers (PRs #45-#50). Those were opened as a stack, each PR on the one before; on
+  2026-12-05 the branch was cut from `main` and the stack merged into it in order (owner's call),
+  so the work could be documented as a whole before it reaches `main`. Its documentation pass is
+  `docs/m4-figures`.
 
 ## Testing
 
@@ -354,13 +389,20 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `H4_Morphs_Unhidden_H4Only-v2.fbx`). Importing `Hiro4.fbx` with **Poser Pose OBJ** empty picks
    up `Hiro4.obj` beside it; **Poser Pose OBJ** set to an OBJ of another name (`Hiro4.obj` for
    `Hiro4_2026-12-05@1249.fbx`) overrides that. Either way: an Info line naming the OBJ the rest shape came from, no groin pinch, upper teeth inside the lips, and a per-bone list in the **Poser Import
-   Report**; `Hiro4_Realistic.obj` instead gives a warning and the skinned shape. The same import
-   With the CR2 set, the **Poser Shapekey Report** has `Eye/jaw drivers: 18 on lEye, lowerJaw, rEye,
-   upperJaw`; setting `FHMH4HiroBase` to 0 and `FHMH4Realistic` to 1 shrinks the eyes and moves them
-   and the jaw forward, the gums with the teeth. The same import
-   with **Figure CR2** cleared: a warning that the
+   Report**; `Hiro4_Realistic.obj` instead gives a warning and the skinned shape. With the CR2 set,
+   the **Poser Shapekey Report** has `Eye/jaw drivers: 18 on lEye, lowerJaw, rEye, upperJaw`;
+   setting `FHMH4HiroBase` to 0 and `FHMH4Realistic` to 1 shrinks the eyes and moves them and the
+   jaw forward, the gums with the teeth. The same import with **Figure CR2** cleared: a warning that the
    figure needs its CR2, `Realistic`/`Hiro4` and the pieces left as they are, and the panel says so;
    set the panel's **Figure CR2** and press **Consolidate Shape Keys** to get the keys above.
+   Then, Realistic dialed in: **Shape Key Consolidation** → **Bake Morphs** → **Bake** (Keep
+   Undialed on). The figure looks the same, the dialed and `FHMH4…` keys and the drivers are gone,
+   the undialed keys still work (`MouthLaugh` opens the mouth), the eye/jaw bones' rest heads sit
+   on the posed eyes and jaw, and `Michael_4 (Pre-Bake)` with its armature sits in the hidden
+   **Poser Pre-Bake** collection, still dialable. Undo and bake with Keep Undialed off: no keys left. **Copy Shape Keys from Pre-Bake**: the list marks
+   `FHMH4Realistic` "baked at 1.00, head dial"; tick `MouthLaugh` → it comes back at 0 and opens the
+   mouth as it did before. **Bake Morphs** is greyed on a mesh with no shape keys and refuses one
+   with nothing dialed; on a non-M4 figure (Aiko 3) it bakes the dialed keys with no bone changes.
    Victoria 4 with Morphs++ (`Victoria4_Morphs++.fbx`) and the CR2 saved from Poser's library after
    injecting (`Libraries/Character/Custom/Victoria 4.cr2` in the M4 runtime): no `WaistWidth`/`PBMWaistWidth`-style pairs left (342 keys), `Young` renamed
    `PHMHeadYoung`, `FBMYoung` kept. With the shipped `Victoria 4.2.cr2` instead, the 63 pairs stay

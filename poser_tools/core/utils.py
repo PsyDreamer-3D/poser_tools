@@ -18,6 +18,17 @@ def _draw_selection_hint(layout, context, obj_type: str, text: str) -> None:
         layout.label(text=text, icon='INFO')
 
 
+def _draw_file_field(layout, context, prop: str, target: str) -> None:
+    """A scene path setting with a browse button that lists only its file type.
+
+    The settings are plain strings, not FILE_PATH, whose own folder button can't be filtered;
+    operators/browseFigureFile.py has the button.
+    """
+    row = layout.row(align=True)
+    row.prop(context.scene.poser_shapekeys_addon, prop, text="")
+    row.operator("poser.browse_figure_file", text="", icon='FILEBROWSER').target = target
+
+
 def _write_report(context, text_name: str, lines: list[str]) -> None:
     """Write *lines* to a bpy.data.texts block and focus any open Text Editor on it.
 

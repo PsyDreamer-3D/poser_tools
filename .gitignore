@@ -60,3 +60,6 @@ manual/_site/
 manual/.jekyll-cache/
 manual/.bundle/
 manual/vendor/
+
+# Claude Code desktop: per-machine preview-server config (paths to local gems)
+.claude/launch.json

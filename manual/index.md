@@ -17,9 +17,12 @@ the seams.
 
 - **[Import]({% link import.md %})** a Poser FBX in the pose Poser shows, with the armature,
   materials and mesh cleaned up: camera-target bone fixed, neck centered, bone rolls recalculated, seam vertices removed, Poser's
-  material order restored, and conforming hair and clothing split into their own armatures.
+  material order restored, and conforming hair and clothing split into their own armatures. With
+  an OBJ exported from Poser beside the FBX, the rest shape matches Poser exactly.
 - **[Shape keys]({% link shape-keys.md %})**: Poser's split morphs become one slider each, and
-  joint-corrective morphs that can't work in Blender are removed. This runs during import.
+  joint-corrective morphs that can't work in Blender are removed. On Millennium 4 figures, given
+  the figure's CR2, head morphs are put back together and turning one moves the eyes and jaw as in
+  Poser. This runs during import.
 - **[Rig naming]({% link rig-naming.md %})**: `Left_Shoulder` becomes `Shoulder.L`, so mirroring,
   Rigify and CloudRig work, with an optional prefix such as `DEF-`.
 - **[Textures]({% link textures.md %})**: for figures like Victoria 3, Michael 3 and Aiko 3, each

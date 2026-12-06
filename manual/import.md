@@ -7,7 +7,7 @@ nav_order: 4
 
 **Poser** tab → **Import** → **Import Poser FBX**, or **File → Import → Poser FBX (.fbx)**.
 
-![The Import Poser FBX file browser, with the import options on the right: Custom Normals, the Armature section and the Shape Keys section](assets/import-dialog.png)
+![The Import Poser FBX file browser, with the import options on the right: Custom Normals, the Armature section with the Pose OBJ line under Use Poser Pose as Rest, and the Shape Keys section ending with the Figure CR2 line](assets/import-dialog.png)
 
 The importer is based on Blender's legacy FBX importer, which handles Poser's axes and bones better
 than the current one. After loading the file it fixes the things Poser exports get wrong:
@@ -32,12 +32,40 @@ than the current one. After loading the file it fixes the things Poser exports g
 The main armature is named `Armature`. Conforming figures' armatures are hidden; their meshes follow
 the main one.
 
+## Poser's FBX export options
+
+These settings in Poser's FBX **Export Options** were tested:
+
+- **Export standard units**: **Poser native units**, **Scale** 100 %. Keep the scale at 100 if you
+  also export an OBJ (below), or the two don't line up.
+- Ticked: **Include Normals**, **Include Rigging**, **Export every frame as keyframe**, **Embed
+  Media** and **Include Geometry**.
+- **Bake all morphs**: your choice. Unticked, every morph comes through as a shape key you can dial
+  in Blender. Ticked, Poser applies the dialed-in morphs to the mesh and exports no shape keys. For
+  Millennium 4 figures it decides more than that; see
+  [Exporting Millennium 4 figures](#exporting-millennium-4-figures).
+- Unticked: **Triangles Only**, **Bake diffuse color into diffuse texture**, **Bake transparency to
+  diffuse texture alpha**, **Compile texture atlas** and **Maximum texture size**.
+- **Invert transparency map** unticked. Ticked, it flips the figure's transparency maps, so what
+  should be transparent (black) comes out opaque and the other way round; unticked keeps them as
+  the figure's artist made them.
+- **FBX File Type** Binary, **FBX Format Version** FBX 2019.
+
 ## Match Poser's shape exactly: export an OBJ too
 
 **Use Poser Pose as Rest** has to work out the posed shape from the FBX's skin weights, and those
 are only an approximation of how Poser bends a figure. Most of the figure comes out exact, but
 around bent joints it can be off: on Hiro 4 the groin pinches and the ankles twist by up to 2 cm,
-and the upper teeth and gums don't follow the jaw forward. Poser can tell you the real shape:
+and the upper teeth and gums don't follow the jaw forward.
+
+**When you need it:** when the figure's shape in Blender doesn't match Poser around bent joints. The
+bones are in the right place; it's the skin around them that's off. Daz3D's Millennium 4 figures
+(Victoria 4, Michael 4, Aiko 4, Hiro 4) are the main case, since their default pose bends the feet
+and moves the eyes and jaw. So far only Hiro 4 has been measured. A figure whose default pose bends a
+joint slightly, like LaFemme's knees, may benefit too. A figure Poser exports in its zero pose
+doesn't need one: the import says so and leaves the OBJ unused.
+
+Poser can tell you the real shape:
 
 1. Right after exporting the FBX, without changing anything in the scene, export the same figure
    with **File → Export → Wavefront OBJ**. Save it in the FBX's folder under the FBX's name:
@@ -68,9 +96,17 @@ from Poser's default pose can show the same kind of pinching.
 
 Poser's FBX export leaves out morphs marked hidden. Daz3D's Millennium 4 figures (Victoria 4,
 Michael 4, Aiko 4, Hiro 4) keep most full-body and head morphs in hidden parts, one per body part,
-driven by a visible dial, so those shapes never reach the FBX. Run the
-[Unhide Morphs for FBX](https://github.com/PsyDreamer-3D/poser_tools/blob/main/poser_scripts/unhide_morphs_for_fbx.py)
-script in Poser before exporting:
+driven by a visible dial, so those shapes never reach the FBX. First decide whether you'll dial
+morphs in Blender:
+
+- **No: tick Bake all morphs.** Poser applies every dialed-in morph to the mesh, hidden parts
+  included, so the figure arrives as Poser shows it, with no shape keys. You don't need the script
+  below or the figure's CR2, and the file is smaller and quicker to import (Hiro 4: 17 MB instead of
+  46 MB). To change the figure's shape later, change it in Poser and export again.
+- **Yes, for expressions or to reshape the figure in Blender: leave Bake all morphs unticked.** Then
+  run the
+  [Unhide Morphs for FBX](https://github.com/PsyDreamer-3D/poser_tools/blob/main/poser_scripts/unhide_morphs_for_fbx.py)
+  script in Poser before exporting, and point the import at the figure's CR2 (below):
 
 1. Download `unhide_morphs_for_fbx.py`
    ([raw file](https://raw.githubusercontent.com/PsyDreamer-3D/poser_tools/main/poser_scripts/unhide_morphs_for_fbx.py)).
@@ -80,11 +116,13 @@ script in Poser before exporting:
    visible in Poser.
 
 On import, each morph's body-part pieces merge back into one shape key, set to the value Poser had.
-A Hiro 4 exported this way matches Poser's own fully-morphed export to within 0.15 mm.
+A Hiro 4 exported this way matches the same figure exported with **Bake all morphs** to within
+0.15 mm.
 
 ### Point the import at the figure's CR2
 
-A Millennium 4 figure also needs its `.cr2`, the file Poser loads it from (Hiro 4's is
+Exported with its morphs (**Bake all morphs** unticked), a Millennium 4 figure also needs its
+`.cr2`, the file Poser loads it from (Hiro 4's is
 `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`). Set **Figure CR2** in the **Poser** tab's
 **Import** panel before clicking **Import Poser FBX**; the import dialog shows which file it will
 use under **Shape Keys**. The CR2 says which shape keys are pieces of the same head morph, and which
@@ -116,8 +154,8 @@ Where Daz3D gave a body dial and a head morph the same label, the head morph's s
 internal name instead, so it isn't mistaken for the body dial: on Hiro 4, `FHMH4HiroBase` (labelled
 `Hiro4` in Poser) and `FHMH4Realistic` (`Realistic`); on Aiko 4, also `FHMA4Stylized`.
 
-Without the CR2 the figure still imports, but head morphs stay split in two and the shared labels
-aren't fixed. The status bar and the **Poser Shapekey Report** say so. Set **Figure CR2** in the
+Without the CR2 the figure still imports, but head morphs stay split in two, the shared labels
+aren't fixed, and turning a head morph doesn't move the eyes or jaw. The status bar and the **Poser Shapekey Report** say so. Set **Figure CR2** in the
 **Shape Key Consolidation** panel afterwards and click **Consolidate Shape Keys** to finish; see
 [Shape keys]({% link shape-keys.md %}#running-it-again).
 
