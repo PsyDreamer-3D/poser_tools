@@ -25,7 +25,9 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
                     "in its Runtime folder. Used by Import Poser FBX and by Consolidate Shape Keys "
                     "(where empty means the CR2 the mesh was imported with). Change it when "
                     "importing a different Millennium 4 figure",
-        subtype='FILE_PATH',
+        # Not FILE_PATH: its built-in browser can't be limited to .cr2 files, so the panels draw
+        # poser.browse_figure_file beside the field instead.
+        subtype='NONE',
         default="",
     )
 
@@ -36,7 +38,9 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
                     "found without this. Use Poser Pose as Rest then takes the rest shape from it "
                     "instead of estimating it from the FBX's skin weights, which pinch the groin and "
                     "miss the upper jaw on Daz3D Millennium 4 figures",
-        subtype='FILE_PATH',
+        # Not FILE_PATH: its built-in browser can't be limited to .obj files, so the Import panel
+        # draws poser.browse_figure_file beside the field instead.
+        subtype='NONE',
         default="",
     )
 

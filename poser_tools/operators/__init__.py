@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+from .browseFigureFile import OT_BrowseFigureFile_Operator
 from .convertToUdim import OT_ConvertToUdim_Operator
 from .fixPoserShapekeys import OT_FixPoserShapekeys_Operator
 from .importPoserFBX import OT_ImportPoserFBX
@@ -8,6 +9,7 @@ from .renameWeightGroups import OT_RenameWeightGroups_Operator, OT_PrefixWeightG
 
 classes = (
     OT_ImportPoserFBX,
+    OT_BrowseFigureFile_Operator,
     OT_FixPoserShapekeys_Operator,
     OT_ConvertToUdim_Operator,
     OT_RenameArmatureBones_Operator,
