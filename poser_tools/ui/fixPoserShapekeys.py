@@ -4,7 +4,7 @@ import bpy
 
 from ..core.functionsShapeKeys import M4_CR2_PENDING_PROP
 from ..core.morph_bake import prebake_copy
-from ..core.utils import _TAB, _draw_selection_hint
+from ..core.utils import _TAB, _draw_file_field, _draw_selection_hint
 
 
 class FixPoserShapekeys_Panel(bpy.types.Panel):
@@ -30,7 +30,7 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
         layout.prop(options, "legacy_daz_mode", text="")
 
         layout.label(text="Figure CR2 (Millennium 4):")
-        layout.prop(options, "cr2_path", text="")
+        _draw_file_field(layout, context, "cr2_path", 'CR2')
         obj = context.active_object
         if obj is not None and obj.get(M4_CR2_PENDING_PROP):
             box = layout.box()
