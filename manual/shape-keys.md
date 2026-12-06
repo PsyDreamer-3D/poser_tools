@@ -13,7 +13,7 @@ This runs on import (**Consolidate Shape Keys** in the import dialog, on by defa
 panel in the **Poser** tab is closed by default: you only need it to run consolidation again,
 or on a mesh imported some other way.
 
-![The Poser tab with the Import panel (Figure CR2 and Poser Pose OBJ fields, Import Poser FBX button) above the expanded Shape Key Consolidation panel: the Legacy Daz3D Figure dropdown set to Auto-Detect, the Figure CR2 field and the Consolidate Shape Keys button](assets/shape-keys-panel.png)
+![The Poser tab with the Import panel (Figure CR2 and Poser Pose OBJ fields, Import Poser FBX button) above the expanded Shape Key Consolidation panel: the Legacy Daz3D Figure dropdown set to Auto-Detect, the Figure CR2 field, the Consolidate Shape Keys button, and under Before rigging or sculpting the Bake Morphs button, with Copy Shape Keys from Pre-Bake greyed out until a bake has been done](assets/shape-keys-panel.png)
 
 ## What happens to the shape keys
 
