@@ -45,8 +45,10 @@ These settings in Poser's FBX **Export Options** were tested:
   Millennium 4 figures it decides more than that; see
   [Exporting Millennium 4 figures](#exporting-millennium-4-figures).
 - Unticked: **Triangles Only**, **Bake diffuse color into diffuse texture**, **Bake transparency to
-  diffuse texture alpha**, **Invert transparency map**, **Compile texture atlas** and **Maximum
-  texture size**.
+  diffuse texture alpha**, **Compile texture atlas** and **Maximum texture size**.
+- **Invert transparency map** unticked. Ticked, it flips the figure's transparency maps, so what
+  should be transparent (black) comes out opaque and the other way round; unticked keeps them as
+  the figure's artist made them.
 - **FBX File Type** Binary, **FBX Format Version** FBX 2019.
 
 ## Match Poser's shape exactly: export an OBJ too
