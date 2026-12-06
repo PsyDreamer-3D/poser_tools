@@ -56,3 +56,8 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
         default="DEF-"
     )
 
+
+class PoserPrebakeKey_Item(bpy.types.PropertyGroup):
+    """One row in Copy Shape Keys from Pre-Bake's list; `name` is the shape key's."""
+    selected: BoolProperty(name="Copy", default=False)
+    note: StringProperty(default="")

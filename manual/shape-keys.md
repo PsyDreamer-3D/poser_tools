@@ -13,7 +13,7 @@ This runs on import (**Consolidate Shape Keys** in the import dialog, on by defa
 panel in the **Poser** tab is closed by default: you only need it to run consolidation again,
 or on a mesh imported some other way.
 
-![The Shape Key Consolidation panel in the Poser tab, expanded: the Legacy Daz3D Figure dropdown set to Auto-Detect and the Consolidate Shape Keys button](assets/shape-keys-panel.png)
+![The Poser tab with the Import panel (Figure CR2 and Poser Pose OBJ fields, Import Poser FBX button) above the expanded Shape Key Consolidation panel: the Legacy Daz3D Figure dropdown set to Auto-Detect, the Figure CR2 field and the Consolidate Shape Keys button](assets/shape-keys-panel.png)
 
 ## What happens to the shape keys
 
@@ -67,6 +67,11 @@ Each run writes a **Poser Shapekey Report** text block: what was merged into wha
 renamed, which JCMs, JSMs and empty morphs were removed, and whether the figure was treated as a legacy Daz3D figure. Open a
 Text Editor and pick it from the list.
 
+On a Millennium 4 figure it also says whether the CR2 was read, which head-morph pieces were merged
+and which labels renamed, which bones the head dials now drive (`Eye/jaw drivers: 18 on lEye,
+lowerJaw, rEye, upperJaw` on Hiro 4), how many upper-jaw vertices were reweighted, and any link
+that isn't driven.
+
 What was merged is also saved on the mesh (`poser_shapekey_merges` in the mesh's custom properties).
 
 ## Running it again
@@ -78,6 +83,69 @@ One exception: a Millennium 4 figure imported without its CR2. The panel says it
 **Figure CR2** to the figure's `.cr2` and click **Consolidate Shape Keys**: only the Millennium 4
 step runs (merging head-morph pieces, renaming shared labels and adding the eye and jaw drivers),
 with the same result as importing with the CR2 set. If **Figure CR2** is empty, the CR2 the mesh was imported with is used.
+
+On a figure baked with **Keep Undialed Shape Keys** off (below), there are no shape keys left to
+consolidate: use **Copy Shape Keys from Pre-Bake** instead.
+
+## Baking morphs into the mesh
+
+Once you've chosen a figure's look, a plain mesh is easier to rig or sculpt than one held up by
+dialed shape keys. **Bake Morphs** turns the dials you've set into the mesh itself, and keeps a
+working copy of the figure in case you want a shape key back later. It works on any mesh with
+shape keys, not only Poser figures.
+
+1. Select the mesh. Dial the shape keys to the look you want. Anything dialed now becomes part of
+   the mesh.
+2. In **Shape Key Consolidation**, click **Bake Morphs**. Choose whether to keep the other shape
+   keys, then click **Bake**.
+
+- **Keep Undialed Shape Keys** (on by default): the dialed shape keys are folded into the mesh and
+  removed; the ones at 0 stay as sliders, and still work as before.
+- Off: every shape key goes, and the mesh is just the shape you see. Bring back the ones you want
+  afterwards (below).
+
+The figure looks exactly as it did. Before it changes anything, the bake copies the figure (the mesh
+and its armature) into a hidden **Poser Pre-Bake** collection, named `… (Pre-Bake)`. The copy keeps
+all its shape keys (and drivers), so it's still a working, dialable figure: show the collection in
+the Outliner to use it, or delete it once you're done with it. Each bake makes a new copy.
+
+### Millennium 4 figures: eyes and jaw
+
+On a Victoria 4, Michael 4, Aiko 4 or Hiro 4 imported with its CR2, the head morphs also move the
+eye and jaw bones, through drivers. A new rig (Rigify, CloudRig, your own) replaces those bones and
+drops the drivers, so bake before rigging. The bake handles them too:
+
+- The eyes and jaws move to where the drivers had them, their bones' rest pose moves with them (the
+  eye bones take the new size as length), and the drivers are removed. On Hiro 4 the eyes and jaws
+  stay within 0.02 mm of Poser's own export.
+- The head morphs that drive them (`FHMH4Realistic`, `FHMH4HiroBase`, …) are always baked, even at
+  0: without their drivers they would reshape the face but leave the eyes behind.
+- Shape keys you keep or copy back are fitted to the moved eyes and jaw, so they still move the
+  mesh exactly as they did.
+- A pose you'd given the figure, an opened jaw or a turned head, stays a pose: it isn't baked in.
+  Other meshes bound to the same armature move with the eyes and jaw and keep their own shape keys.
+
+Victoria 4 and Michael 4 on their own have no such drivers: their CR2s have the slots for Aiko 4's
+and Hiro 4's head morphs, but empty (`EMPTY-Realistic`). The drivers only appear when those
+morphs are injected in Poser before exporting.
+
+For this step the bake needs the armature visible (it edits the rest pose) and the figure's
+Armature modifier as the import left it: **Preserve Volume**, **Bone Envelopes** and **Multi
+Modifier** off, no vertex group set. It refuses otherwise and says why.
+
+### Bringing shape keys back
+
+**Copy Shape Keys from Pre-Bake** opens a list of the copy's shape keys. Tick the ones you want
+(expressions like `MouthLaugh`, usually) and click **Copy**; the filter under the list finds keys by
+name. Each one moves the mesh exactly as it did before the bake. They come in at 0:
+
+- A key that was dialed at the bake is already in the mesh at that value. The list marks it
+  (`baked at 0.50`); turning it up adds on top.
+- A Millennium 4 head morph comes back as a shape only. Its eye and jaw movement is part of the rest
+  pose now, and turning it doesn't move them. The list marks it `head dial`.
+
+A key that's already on the mesh is skipped. The **Poser Morph Bake Report** text block lists what
+was baked and what was copied. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes a bake or a copy.
 
 ## Legacy Daz3D figures
 
