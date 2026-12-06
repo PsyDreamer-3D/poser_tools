@@ -9,9 +9,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - A Poser script, `poser_scripts/unhide_morphs_for_fbx.py`, to run before exporting a Millennium 4 figure. Poser's FBX export leaves out hidden morphs, and Victoria 4, Michael 4, Aiko 4 and Hiro 4 keep most full-body and head morphs in hidden per-body-part pieces. With the script, Hiro 4 arrives matching Poser to within 0.15 mm instead of up to 41 mm out. The manual's Import page has the steps.
-
 - Poser's posed OBJ as the rest shape. Export the figure from Poser as an OBJ right after the FBX, under the same name in the same folder (`Hiro4.obj` beside `Hiro4.fbx`), and **Use Poser Pose as Rest** takes the rest shape from it instead of estimating it from the FBX's skin weights. The estimate pinches Hiro 4's groin, twists the ankles by up to 2 cm and leaves the upper teeth and gums behind the jaw; the OBJ matches Poser exactly. An OBJ saved elsewhere or under another name can be set as **Poser Pose OBJ** in the **Poser** tab's **Import** panel. An OBJ that doesn't match the FBX is ignored with a warning.
-
 - Millennium 4 head dials resize and move the eyes and move the jaw in Blender, as they do in Poser. With **Figure CR2** set, the import adds drivers to the eye and jaw bones from the CR2's links: on Hiro 4, turning `FHMH4HiroBase` down and `FHMH4Realistic` up leaves the eyes, jaws and tongue within 0.02 mm of Poser's own export, where before the eyes stayed up to 23 mm out. The upper jaw's vertices are weighted fully to the upper jaw bone so the gums follow it. Not driven yet: the jaw rotation from some Aiko 4 / Victoria 4 head morphs, and eye movement from expression dials.
 
 ### Fixed

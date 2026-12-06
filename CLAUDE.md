@@ -217,7 +217,8 @@ Standard scaffold layout. Four things worth knowing:
   missing targets listed in `unresolved_scripts`), merges a channel seen again in a later file,
   reads M4's `valueOpTimes`/`Minus`/… and bare `Figure` targets, and stores `hidden` and
   `delta_count` (from `indexes`; `numbDeltas` is the actor's vertex count). `skip_deltas` keeps a
-  full M4 chain to ~1 s and ~45 MB. That branch picks the fixes up on its next merge of `main`.
+  full M4 chain to ~1 s and ~45 MB. That branch picks the fixes up on its first merge of `main` after
+  `feature/m4-figures` lands there.
 - **Empty morph dials are deleted during consolidation** (owner, 2026-12-04) — a parent whose own key
   and every child match the basis, listed in the report as `empty_removed` (was `empty_skipped`, which
   muted them and kept them). Poser's FBX export writes a visible dial with no deltas of its own as a
@@ -291,10 +292,10 @@ cross-reference that was spiked and ruled out, legacy Daz3D auto-detection, and 
 pairing and label collisions from the CR2 (Phase 7), all resolved. Read it before touching `core/functionsShapeKeys.py` — it records why each piece is shaped
 the way it is.
 
-`docs/handoff-m4-drivers.md` — planned spike: rebuilding Millennium 4 morph links (JSM/JCM first,
-then MCM, control dials and the eye/jaw transforms head dials drive) as Blender drivers from the
-CR2 chain, with a prefix-by-prefix trace of
-what drives what and the Diffeomorphic DAZ Importer as prior art.
+`docs/handoff-m4-drivers.md` — rebuilding Millennium 4 morph links as Blender drivers from the CR2
+chain, with a prefix-by-prefix trace of what drives what and the Diffeomorphic DAZ Importer as
+prior art. Step 5 (the eye/jaw transforms head dials drive) is spiked and built; steps 2-4 (joint
+correctives: JSM/JCM, then MCM and control dials) aren't started.
 
 ## Branching
 
@@ -308,6 +309,12 @@ to `main` directly.
   it). Those PRs had merged straight into `main`; on 2026-11-20 `main` was reset to before #12 (the
   merge of #11) plus PR #22's release-index commit, the one change from that range that stands on
   its own, and force-pushed (owner's call). Nothing was lost: the old `main` is that branch's history.
+- `feature/m4-figures` holds Millennium 4 figure support (V4/M4/A4/H4): empty-dial removal, the
+  Poser unhide script, M4 consolidation and CR2-backed naming, the posed-OBJ rest shape and the
+  eye/jaw drivers (PRs #45-#50). Those were opened as a stack, each PR on the one before; on
+  2026-12-05 the branch was cut from `main` and the stack merged into it in order (owner's call),
+  so the work could be documented as a whole before it reaches `main`. Its documentation pass is
+  `docs/m4-figures`.
 
 ## Testing
 
@@ -343,11 +350,10 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `H4_Morphs_Unhidden_H4Only-v2.fbx`). Importing `Hiro4.fbx` with **Poser Pose OBJ** empty picks
    up `Hiro4.obj` beside it; **Poser Pose OBJ** set to an OBJ of another name (`Hiro4.obj` for
    `Hiro4_2026-12-05@1249.fbx`) overrides that. Either way: an Info line naming the OBJ the rest shape came from, no groin pinch, upper teeth inside the lips, and a per-bone list in the **Poser Import
-   Report**; `Hiro4_Realistic.obj` instead gives a warning and the skinned shape. The same import
-   With the CR2 set, the **Poser Shapekey Report** has `Eye/jaw drivers: 18 on lEye, lowerJaw, rEye,
-   upperJaw`; setting `FHMH4HiroBase` to 0 and `FHMH4Realistic` to 1 shrinks the eyes and moves them
-   and the jaw forward, the gums with the teeth. The same import
-   with **Figure CR2** cleared: a warning that the
+   Report**; `Hiro4_Realistic.obj` instead gives a warning and the skinned shape. With the CR2 set,
+   the **Poser Shapekey Report** has `Eye/jaw drivers: 18 on lEye, lowerJaw, rEye, upperJaw`;
+   setting `FHMH4HiroBase` to 0 and `FHMH4Realistic` to 1 shrinks the eyes and moves them and the
+   jaw forward, the gums with the teeth. The same import with **Figure CR2** cleared: a warning that the
    figure needs its CR2, `Realistic`/`Hiro4` and the pieces left as they are, and the panel says so;
    set the panel's **Figure CR2** and press **Consolidate Shape Keys** to get the keys above.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
