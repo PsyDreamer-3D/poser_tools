@@ -25,6 +25,10 @@ From a Poser FBX to a Blender-ready rig in a few clicks.
 3. **Check the shape keys.** Select the figure mesh and look at **Object Data Properties → Shape
    Keys**. Poser's morphs are now one slider each. The **Poser Shapekey Report** text block (open a
    Text Editor to read it) lists what was merged and removed.
+   Once the look is set, **Bake Morphs** in **Shape Key Consolidation** folds the dialed shape keys
+   into the mesh, keeping a dialable copy. Do it before rigging (Rigify, CloudRig) a Victoria 4,
+   Michael 4, Aiko 4 or Hiro 4: a new rig drops the drivers that move the eyes and jaw. See
+   [Baking morphs into the mesh]({% link shape-keys.md %}#baking-morphs-into-the-mesh).
 4. **Rename the rig.** Select the armature and, in **Rig Naming → Bones**, click **Add .L/.R
    Suffixes**. The figure's vertex groups are renamed to match.
 5. **Optional: add a prefix.** Still in **Bones**, type a prefix (default `DEF-`) and click **Add

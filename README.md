@@ -51,7 +51,10 @@ tick **Bake all morphs** in Poser's FBX export options. If you will, run
 most of its morphs are left out of the FBX, and set **Figure CR2** in the **Import** panel to the
 figure's `.cr2` before importing. For any figure, an OBJ exported from Poser beside the FBX, under
 the same name, makes the rest shape match Poser exactly. The manual's
-[Import](https://psydreamer-3d.github.io/poser_tools/import.html) page has the steps.
+[Import](https://psydreamer-3d.github.io/poser_tools/import.html) page has the steps. Before rigging
+such a figure, **Shape Key Consolidation → Bake Morphs** locks its dialed morphs into the mesh and
+the eye and jaw bones, since a new rig drops the drivers that move them
+([Shape keys](https://psydreamer-3d.github.io/poser_tools/shape-keys.html#baking-morphs-into-the-mesh)).
 
 ---
 
