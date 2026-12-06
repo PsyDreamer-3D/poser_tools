@@ -410,6 +410,9 @@ merge `FBMYoung` (body) into `Young`, which is `PHMHeadYoung` (head) on this fig
   of the old pair to float precision (`WaistWidth`: 4,265 verts).
 - `Victoria4_Morphs++.pz3`, the scene the FBX came from, gives the same 129 pairs and the same
   imported key list: Poser writes the same figure block to both.
+- Owner's GUI smoke test (2026-12-06): a fresh import of `Victoria4_Morphs++.fbx` with the saved
+  CR2 consolidated as expected; `Test_Poser_Assets/Victoria4_Morphs++.blend` now holds that
+  import (342 keys, `poser_cr2_path` = the saved CR2, same key list as the headless run).
 - DAZ's `V4 Dev Example.cr2` in the runtime has Morphs++ body morphs in Poser's library-save
   layout (controlProp blocks, no `readScript`); it pairs `PBMWaistWidth` and `PBMHipsCrest` too.
 - Hiro 4 (`Hiro4_2026-12-05@1249.fbx`, `H4_Morphs_Unhidden_H4Only-v2.fbx`), Aiko 3, LaFemme and
