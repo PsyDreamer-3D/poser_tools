@@ -345,6 +345,10 @@ chain, with a prefix-by-prefix trace of what drives what and the Diffeomorphic D
 prior art. Step 5 (the eye/jaw transforms head dials drive) is spiked and built; steps 2-4 (joint
 correctives: JSM/JCM, then MCM and control dials) aren't started.
 
+`docs/handoff-conforming-items.md` — what the M4 work does with conforming hair and clothing on: what
+already works, and three scoped gaps (the posed OBJ fixes the body only, clothing morphs don't
+follow the body's dials, one CR2 per import), each waiting on a clothed test export.
+
 ## Branching
 
 `main` carries finished, releasable work only. A large feature that spans many PRs gets a long-lived
