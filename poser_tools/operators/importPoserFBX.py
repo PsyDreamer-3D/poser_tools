@@ -178,6 +178,12 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         msg = f"Applied Poser's pose to the rest pose: {len(summary['bones_moved'])} bone(s) moved"
         if summary["bones_scaled"]:
             msg += f", scale baked on {', '.join(summary['bones_scaled'])}"
+        conformed = summary.get("conformed") or []
+        if conformed:
+            msg += f"; {len(conformed)} conformed item(s) posed to match the figure"
+            skipped = sum(n for _, n in conformed)
+            if skipped:
+                msg += f" ({skipped} bone(s) left out: rotation order differs from the figure's)"
         if summary["skipped"]:
             msg += f"; not adjusted: {'; '.join(summary['skipped'])}"
         self.report({'WARNING'} if summary["skipped"] else {'INFO'}, msg)
