@@ -154,7 +154,9 @@ Standard scaffold layout. Four things worth knowing:
   expression dials also move the eyes, but with them an eye driver needs ~20 terms and Blender
   silently cuts a driver expression at 255 characters (checked on 5.3); the builder refuses a longer
   one rather than let it be cut. Assumes the head chain was unrotated at export, as in every M4
-  default pose.
+  default pose. A mesh with none of the head-dial keys leaves the drivers alone: conforming
+  clothing is bound to the figure's armature and gets the M4 pass for its `FBM`/`PBM` names, and
+  rebuilding from it removed the figure's 18 drivers (Hiro 4) and added none.
 - **Morphs are baked into the mesh before rigging, with a dialable copy kept** (owner, 2026-12-05/06;
   `core/morph_bake.py`, **Bake Morphs**; spike in `docs/handoff-m4-drivers.md`, "Head-dial bake").
   It started as an M4 head-dial bake: the eye/jaw drivers read keys by name and write pose-bone

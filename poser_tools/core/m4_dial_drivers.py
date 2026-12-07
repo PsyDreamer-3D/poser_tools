@@ -70,6 +70,15 @@ def add_dial_drivers(obj, m4_names):
 
     key = obj.data.shape_keys
     blocks = key.key_blocks
+    # Conforming clothing and hair are consolidated too, and are bound to the figure's armature.
+    # Millennium 4 clothing carries FBM/PBM body-morph names, so it gets the M4 pass, but it has
+    # no head-dial keys: rebuilding from it would remove the figure's drivers and add none.
+    dials = {d for links_by_actor in (links.scale, links.translate)
+             for per_actor in links_by_actor.values() for d in per_actor}
+    if not any(m4_names.key_name(d) in blocks for d in dials):
+        log.append(f"Eye/jaw drivers: {obj.name} has none of the head-dial shape keys; "
+                   "the armature's drivers are left as they are")
+        return out
     rest_baked = obj.data.get(REST_BAKED_PROP)
     if rest_baked is None:
         # Meshes imported before this property existed; Use Poser Pose as Rest is the default.
