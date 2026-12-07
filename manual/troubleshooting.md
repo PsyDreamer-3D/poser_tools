@@ -42,6 +42,19 @@ Export an OBJ beside the FBX to get Poser's exact shape; see
 If the whole figure is in a pose it shouldn't have, that's the export pose instead; see the entry
 above.
 
+### Clothing doesn't quite fit, or skin pokes through it
+Conformed clothing gets the figure's pose, but its shape around bent joints comes from the skin
+weights, like the figure's own. The OBJ described above only corrects the figure, so clothing can
+still be a little off around the feet and other bent joints, and skin can show through tight
+clothing. Both are quick to fix in Blender:
+
+- **Clothing out of shape:** select the clothing and smooth or push it back into place in
+  **Sculpt Mode**.
+- **Skin poking through:** on the figure's mesh, put the vertices that poke through into a new
+  vertex group (in **Edit Mode**, select them, then **Object Data Properties → Vertex Groups → +**
+  and **Assign**). Add a **Mask** modifier, set its vertex group to that one and tick **Invert**
+  (the double arrow) so those vertices are hidden and the rest stay.
+
 ### "Poser pose not applied"
 The importer couldn't apply Poser's pose, so the figure came in at its zero pose. The **Poser Import
 Report** text block has the details; please [report it](#reporting-a-problem) with that text.
