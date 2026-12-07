@@ -15,8 +15,12 @@ records what that work does with clothes on, the gaps, and the options.
 
 ## What already works
 
-- **Use Poser Pose as Rest.** The bake deforms every mesh in the FBX with its own skin clusters and
-  moves binds by FBX uuid, so clothing gets the same pose as the body.
+- **Use Poser Pose as Rest, after PR #62.** The bake deforms every mesh with its own skin clusters,
+  but Poser writes each conformed item's skeleton at zero in the take, so on its own it left
+  clothing in the zero pose (Aiko 4's socks and shoes behind her legs, toes under the floor). #62
+  gives an all-zero skeleton the figure's pose by bone name; on `Aiko4_Clothes.fbx` the socks'
+  median distance to the body went from 17.1 to 6.0 mm. This scope first listed the bake as
+  working with clothing, from reading the code, before a clothed export showed otherwise.
 - **Eye/jaw drivers.** They sit on the main armature's pose bones, and conforming meshes are bound
   to that armature, so a conformed beard or hair follows through its weights.
 - **Bake Morphs.** `_bound_meshes()` finds every mesh bound to the figure's armature. Clothing is
@@ -35,12 +39,13 @@ any.
 
 ## Test data on hand
 
-No clothed Millennium 4 export exists yet. What there is:
+What there is:
 
 | File | Conforming items | Shared shape-key names with the body |
 |---|---|---|
 | `Futapen_Sera.blend` | `BodySuit_v3` (bound), `ShortHair` (bone-parented to `Head`) | 3 (`bust_small`, `hip_small`, `waist_size`), all at 0 |
 | `AnimeDoll_Clothed.blend` | `Main3` (bound); `Base1`, `Front_ask`, eyes unparented | none with the body |
+| `Aiko4_Clothes.fbx` (owner, 2026-12-06) | `Skirt`, `Shirt`, `Cardigan`, `SocksShoes` (conformed), `ClassicBobHair` (prop parented to `Head`) | not yet checked |
 | DAZ runtime (wine) | `H4 Urbane` Pants/Top/Shoes, Steam Cowboy for M4 (6 pieces), `AustinHair` | CR2s only, no exports |
 
 These .blends may have been edited after import, so they show the shapes the data can take, not
@@ -113,9 +118,29 @@ clothing gets the "needs the figure's CR2" pending flag and warning too.
 
   Decide this when that spike reaches clothing, not before.
 
+## Bone-parented props (hair props, held items)
+
+Poser exports a prop parented to a body part (`ClassicBobHair` on `Head` in `Aiko4_Clothes.fbx`) as
+a mesh Model under that limb, offset back to the world origin (`Lcl Translation` 0, −171.4, 4.2
+cm). Blender's own FBX importer places it right; this import leaves it bone-parented and it lands
+67 m below the floor (z −67.8 m), probably from the 0.01 `transform_apply`, unconfirmed. The
+owner's manual fix: clear the bone parent, parent to the armature as Object, then follow the bone.
+
+**Owner's decision (2026-12-06): how it follows depends on the prop.**
+- **Hair props:** a vertex group named after the bone, all vertices at 1.0, plus an Armature
+  modifier, the same as conformed clothing. It then renames with the bone (Rig Naming), counts as
+  a bound mesh for Bake Morphs, and follows a generated rig's `DEF-` bones the same way.
+- **Props meant to be held or moved** (a sword in a hand): an Armature or Child Of constraint on
+  the bone, so the prop stays a rigid object the animator can re-target or let go of.
+
+Open: how the import tells the two apart. The FBX only says "mesh under a limb". Candidates: the
+parent bone (`Head`/`Neck` → hair-like, a hand → held), the prop's name, or always the constraint
+with a button that converts to the vertex-group binding. Decide before building.
+
 ## Order
 
 1. Gap 3's tag and skip (small, no test export needed; it also removes a misleading warning).
+   PR #61. The rest-pose fix for conformed skeletons is PR #62.
 2. The clothed exports, then measure gap 1 and answer gap 2's sync question.
 3. Gap 2 (follow + bake together), then gap 1 if the numbers call for it.
 4. Gap 3's clothing CR2, with the JCM-driver spike.
