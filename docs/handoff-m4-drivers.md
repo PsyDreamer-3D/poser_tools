@@ -312,8 +312,9 @@ What it shows:
   Unmeasured either way.
 - **Scope boundary.** This drives existing morph values from bone rotations and uses the FBX's
   weights as they are. It doesn't rebuild joint zones, weight maps or TriAx deformation, so it sits
-  outside the permanent weight-mapped/TriAx ruling. The owner should confirm that reading before a
-  build.
+  outside the permanent weight-mapped/TriAx ruling (owner, 2026-12-06). The line it must not
+  cross: no reconstructing Poser's joint deformation (zones, falloff, weight maps, TriAx bending)
+  in Blender, and no editing weights beyond the rigid-part fix the jaw already has.
 
 ### Spike steps for these figures
 
@@ -352,5 +353,5 @@ them, since the axis-map code is shared.
   reverses two documented decisions, for M4 and, after the "Beyond Millennium 4" spike, for any
   figure imported with a CR2. Without a CR2 they're deleted as now: the **Figure CR2** field stays
   optional outside M4.
-- New (2026-12-06): does driving JCMs from bone rotations on a weight-mapped figure (LaFemme) sit
-  outside the weight-mapped/TriAx ruling, as read in "Scope boundary" above?
+- Answered (2026-12-06): driving JCMs from bone rotations on a weight-mapped figure (LaFemme) sits
+  outside the weight-mapped/TriAx ruling; see "Scope boundary" above for where the line is.

@@ -332,6 +332,11 @@ Weight-mapped / TriAx rigging support. Ruled out after real evaluation — the P
 already solved it and reimplementing it worse isn't worth the scope. Don't resurrect it here or in
 `cr2_importer`.
 
+Not covered by that ruling (owner, 2026-12-06): driving existing morphs (JCMs, control dials) from
+bone rotations through the CR2's links, on any figure, weight-mapped ones included. That keeps the
+FBX's skin weights as they are and rebuilds none of Poser's joint deformation, which is what the
+ruling is about. Reconstructing zones, falloff, weight maps or TriAx bending stays out.
+
 ## Shape-key consolidation history
 
 `docs/handoff-shapekey-improvements.md` — phased passes over the consolidation flow: diagnostics
