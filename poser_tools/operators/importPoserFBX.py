@@ -210,6 +210,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             rename_conforming_vertex_groups,
             reparent_conforming_meshes,
         )
+        from ..core.functionsShapeKeys import CONFORMING_PROP
 
         wm = context.window_manager
         wm.progress_begin(0, 100)
@@ -325,7 +326,10 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                         conforming_armatures,
                         context.view_layer.objects,
                     )
-                    reparent_conforming_meshes(armature, conforming_armatures)
+                    # Tagged so later steps can tell the figure from its hair and clothing
+                    # (docs/handoff-conforming-items.md); consolidation skips the M4 CR2 pass.
+                    for conf in reparent_conforming_meshes(armature, conforming_armatures):
+                        conf.data[CONFORMING_PROP] = True
                     for arm_obj in conforming_armatures:
                         arm_obj.hide_viewport = True
                     context.view_layer.objects.active = armature
@@ -361,6 +365,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 CR2_PATH_PROP,
                 consolidate_poser_shapekeys,
                 format_consolidation_summary,
+                is_conforming,
             )
             from ..core.morph_names import CR2ReadError, has_millennium4_names, read_millennium4_cr2
             from ..core.utils import _write_report
@@ -381,7 +386,8 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 cr2_lines = []
                 # Reading a Millennium 4 CR2 follows ~1,000 readScript files (about a
                 # second), so it's done once, and only for a mesh that needs it.
-                if cr2_path and not cr2_tried and has_millennium4_names(k.name for k in key_blocks):
+                if cr2_path and not cr2_tried and not is_conforming(obj) \
+                        and has_millennium4_names(k.name for k in key_blocks):
                     cr2_tried = True
                     try:
                         m4_names = read_millennium4_cr2(cr2_path)

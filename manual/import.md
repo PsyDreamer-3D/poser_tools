@@ -160,6 +160,9 @@ aren't fixed, and turning a head morph doesn't move the eyes or jaw. The status 
 **Shape Key Consolidation** panel afterwards and click **Consolidate Shape Keys** to finish; see
 [Shape keys]({% link shape-keys.md %}#running-it-again).
 
+Hair and clothing conformed to the figure don't need the CR2. Their morphs come out whole, so the
+import merges them without it, and the warning is only about the figure.
+
 The script leaves two things hidden. Daz3D's empty morph slots stay hidden, because unhiding them
 exports thousands of empty shape keys. Body parts that are switched off, like Hiro 4's eyebrows, are
 skipped too: Poser leaves out their geometry but would write their morphs onto another part's

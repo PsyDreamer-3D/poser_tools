@@ -7,6 +7,7 @@ from ..core.functionsShapeKeys import (
     consolidate_poser_shapekeys,
     finish_millennium4_names,
     format_consolidation_summary,
+    is_conforming,
 )
 from ..core.m4_dial_drivers import add_dial_drivers
 from ..core.morph_names import CR2ReadError, has_millennium4_names, read_millennium4_cr2
@@ -55,7 +56,7 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
 
         shapekeys = obj.data.shape_keys.key_blocks
         m4_names = None
-        if cr2_path and has_millennium4_names(sh.name for sh in shapekeys):
+        if cr2_path and not is_conforming(obj) and has_millennium4_names(sh.name for sh in shapekeys):
             m4_names = self._read_cr2(cr2_path)
             if m4_names is None:
                 return {'CANCELLED'}
