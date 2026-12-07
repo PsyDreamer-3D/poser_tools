@@ -1,7 +1,7 @@
 # Conforming hair and clothing — scope
 
-**Status: scoped 2026-12-06, nothing built.** Three gaps, each needing an owner decision and a
-clothed test export before code. Read `../CLAUDE.md` first; `handoff-m4-drivers.md` covers the
+**Status: scoped 2026-12-06.** Gap 1 decided (document, no build); gap 2 needs an owner decision
+and a test export; gap 3's first step is PR #61; bone-parented props need a detection rule. Read `../CLAUDE.md` first; `handoff-m4-drivers.md` covers the
 eye/jaw drivers and the joint-corrective spike this touches.
 
 ## Why this exists
@@ -45,7 +45,7 @@ What there is:
 |---|---|---|
 | `Futapen_Sera.blend` | `BodySuit_v3` (bound), `ShortHair` (bone-parented to `Head`) | 3 (`bust_small`, `hip_small`, `waist_size`), all at 0 |
 | `AnimeDoll_Clothed.blend` | `Main3` (bound); `Base1`, `Front_ask`, eyes unparented | none with the body |
-| `Aiko4_Clothes.fbx` (owner, 2026-12-06) | `Skirt`, `Shirt`, `Cardigan`, `SocksShoes` (conformed), `ClassicBobHair` (prop parented to `Head`) | not yet checked |
+| `Aiko4_Clothes.fbx` (owner, 2026-12-06) | `Skirt`, `Shirt`, `Cardigan`, `SocksShoes` (conformed), `ClassicBobHair` (prop parented to `Head`) | not yet checked; with #62 the socks fit (gap 1) |
 | DAZ runtime (wine) | `H4 Urbane` Pants/Top/Shoes, Steam Cowboy for M4 (6 pieces), `AustinHair` | CR2s only, no exports |
 
 These .blends may have been edited after import, so they show the shapes the data can take, not
@@ -77,8 +77,13 @@ Options:
   the skin follow the nearest surface.
 - **C. Keep documenting it** (today's state).
 
-Recommendation: measure the clothing error first, from the clothed OBJ against the import. If it's
-under ~1 mm at the groin and ankles, C stands. Otherwise A if the OBJ's layout allows it, B if not.
+**Decided (owner, 2026-12-06): C.** Tested on `Aiko4_Clothes.fbx` with #62: the socks and shoes
+sit on the feet, with some deformation left in the feet and some skin poking through. The owner
+fixes the first in Sculpt Mode and the second with a vertex group of the poking vertices on the
+body and a Mask modifier; poke-through is expected with clothing bound to the body's bones, and
+masking is the usual Blender answer. Neither justifies an OBJ split (A) or a Surface Deform
+transfer (B). The manual's troubleshooting page gives both fixes. Revisit only if a figure's
+clothing is off by more than a sculpt pass can fix.
 
 ## Gap 2: clothing morphs don't follow the body's dials
 
@@ -141,6 +146,7 @@ with a button that converts to the vertex-group binding. Decide before building.
 
 1. Gap 3's tag and skip (small, no test export needed; it also removes a misleading warning).
    PR #61. The rest-pose fix for conformed skeletons is PR #62.
-2. The clothed exports, then measure gap 1 and answer gap 2's sync question.
-3. Gap 2 (follow + bake together), then gap 1 if the numbers call for it.
+2. A clothed export with a body dial turned up, to answer gap 2's sync question (gap 1 is decided:
+   document it).
+3. Gap 2 (follow + bake together).
 4. Gap 3's clothing CR2, with the JCM-driver spike.
