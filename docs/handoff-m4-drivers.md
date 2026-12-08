@@ -1,7 +1,8 @@
 # Millennium 4 morph drivers — spike plan
 
 **Status: step 5 (eye/jaw transforms) spiked, go, and built** (2026-12-05; results under "Eye/jaw
-spike result" below, the build in `core/m4_dial_drivers.py`, design note in `../CLAUDE.md`). Steps 2-4 (joint correctives) not started. A spike decides go/no-go before any UI or
+spike result" below, the build in `core/m4_dial_drivers.py`, design note in `../CLAUDE.md`). Steps 2-4 (joint correctives) not started; since 2026-12-06 they also cover
+Aiko 3 and LaFemme ("Beyond Millennium 4" below). A spike decides go/no-go before any UI or
 operator work. Read `../CLAUDE.md` first; `handoff-shapekey-improvements.md` covers consolidation.
 
 ## Why this exists
@@ -132,9 +133,9 @@ this repo's GPL-3.0-or-later; credit if code is borrowed), active as of April 20
 - **The runtime has to be on disk.** No CR2 chain, no links. The FBX path keeps working without it.
 - **Euler order.** Each actor lists its rotation channels in order (`rThigh`: yrot, zrot, xrot).
   That's presumably the Euler order the driver variable needs. Unverified.
-- **Parser gap.** `feature/poser-library`'s `core/cr2/cr2_parser.py` parses `valueOpDeltaAdd` but
-  not `valueOpTimes`/`valueOpMinus`, and doesn't follow `readScript` itself. `injection_package.py`
-  and `poser_paths.py` do resolve `readScript` targets case-insensitively.
+- **Parser gap (closed by Phase 7).** The parser now in `core/cr2/` follows `readScript` and reads
+  `valueOpTimes`/`valueOpMinus` and `valueOpKey` (see `CLAUDE.md`, "The CR2 parser"). Still
+  missing for correctives: a channel's `min`/`max`/`forceLimits` aren't stored.
 
 ## Spike steps
 
@@ -268,6 +269,80 @@ every A4/H4 eye/jaw link, but the head channels for those morphs are `EMPTY-Aiko
 slots, so no keys exist, no drivers are built, and there's nothing to move. Injecting the A4/H4
 morphs in Poser before export would bring the drivers.
 
+## Beyond Millennium 4: Aiko 3 and LaFemme (scoped 2026-12-06)
+
+The owner asked whether figures that don't need their CR2 would gain from it. For shape-key
+pairing, little: Phase 5's naming blocker (FBX keys match the CR2's internal name or its label with
+no rule) still holds outside M4, and the name heuristic is right on every tested figure. The gain is
+the links the FBX drops: joint correctives and bone-driving control dials. Everything above about
+the axis map applies unchanged; nothing in steps 2-4 is M4-specific. Surveyed with the Phase 7
+parser (`skip_deltas`, under 2 s each, no unresolved scripts), in `Test_Poser_Assets/`:
+
+| | `!Aiko 3.cr2` (2005, inline deltas) | `LaFemme Pro tmp.cr2` (Poser 13, `.pmd` deltas) |
+|---|---|---|
+| Skinning | `skinType 0`, joint zones | `skinType 3`, weight maps (`is_weight_mapped`) |
+| JCMs driven by a joint | 10 (18 actor pieces, 20 links), all in the FBX | 34 (156 links); about 35 in the FBX |
+| Link shape | one `deltaAdd` per piece, e.g. `JCMlKneeBend` += 0.000125 × `lShin` `xrot` | `valueOpKey` on a joint (`lThigh` `zrot`: 0 → 0, 89 → 1), `× JCMmasterOverride`, then `+ key(BODY JCMlThighSide89)`; some add `× rThigh xrot × −0.009` |
+| Limits | `forceLimits 4`, min −1, max 1 | BODY dial `forceLimits 1`, ±1; actor pieces ±100000 |
+| FBX key names | internal (`JCMlKneeBend`) | labels (`JCM Left Thigh Side-Side`), so match through the CR2's `name` |
+| Bone channels driven by dials | scale ×45, translate ×6 | rotate ×117 (Grasp/Spread-style hand dials), scale ×412 |
+
+`Aiko3 All SP Morphs.cr2`, a CR2 saved with Aiko 3's injected morphs, has the same 10 JCMs. Hiro 3's
+FBX has 8 JCM keys; there's no Hiro 3 CR2 in the test assets. Survey script:
+`cr2_corrective_survey.py` in the session notes folder, not committed.
+
+What it shows:
+
+- **Aiko 3's links are the easy case.** Each is a straight factor per degree, reaching 1 at
+  about 50° for the collars (±0.02), 67° for the thighs (−0.015, plus −0.013 from the buttock
+  actor, so two joints feed one JCM), 71° for the shoulders (±0.014) and 125° for the elbows
+  (±0.008). The knees are the exception: 0.000125 per degree is 0.0175 at a 140° bend, so they
+  barely fire in Poser either. A `SCRIPTED` sum-of-factors driver, the shape Diffeomorphic uses,
+  covers all of them.
+- **LaFemme is where correctives matter,** and her links are a different shape: keyed curves
+  (`valueOpKey`) rather than a factor, a master switch (`JCMMasterDial` → `JCMmasterOverride`, key
+  0 → 1, 1 → 0, which the `"ON <- Use JCM -> OFF"` control morph that consolidation keeps feeds),
+  and products of two joints. A driver's F-curve with keyframes can hold the keyed curve, but two
+  things are unknown: whether Poser interpolates `valueKey` points linearly or with a spline, and
+  how an op chain combines (read here as `(key × master) + key(BODY dial)`, evaluated in order).
+- **Weight maps may help, not hurt.** LaFemme's FBX skin weights are presumably Poser's own weight
+  maps, so Blender's linear-blend skinning should bend her close to how Poser does, and her JCMs
+  would fit. Aiko 3's FBX weights are a stand-in for joint zones (the 21 mm ankle error on Hiro 4
+  came from the same kind of figure), so a JCM tuned for Poser's bend may over- or under-correct.
+  Unmeasured either way.
+- **Scope boundary.** This drives existing morph values from bone rotations and uses the FBX's
+  weights as they are. It doesn't rebuild joint zones, weight maps or TriAx deformation, so it sits
+  outside the permanent weight-mapped/TriAx ruling (owner, 2026-12-06). The line it must not
+  cross: no reconstructing Poser's joint deformation (zones, falloff, weight maps, TriAx bending)
+  in Blender, and no editing weights beyond the rigid-part fix the jaw already has.
+
+### Spike steps for these figures
+
+Run after M4 steps 2-4 settle the axis map and the Use Poser Pose as Rest offset, or alongside
+them, since the axis-map code is shared.
+
+1. **Ground truth (owner, in Poser).** Export FBX + OBJ for:
+   - LaFemme at the default pose, and with `lThigh` `zrot` at 45 and 89 (45 tells linear from
+     spline), plus 89 with **Use JCM** off;
+   - Aiko 3 at the default pose and with `lCollar` `zrot` at −50 (the collar JCM at 1).
+2. **One LaFemme JCM.** Headless: import with Use Poser Pose as Rest off, keep `JCMlThighSide89`
+   (scratch-skip its deletion), add a driver (keyed F-curve on the `lThigh` rotation × the master
+   switch), pose the bone, and compare the evaluated mesh to each export with the unhide metrics
+   (max/mean error, verts > 1 mm). Also measure without the JCM, so the gain is a number.
+3. **Op-chain semantics.** The 89 + JCM-off export settles the master switch; one `× rThigh xrot`
+   JCM (`JCMrThighBendSide`) settles products.
+4. **Aiko 3 collar.** Same as step 2 with a `deltaAdd` driver. If the residual without the JCM is
+   already under ~1 mm at −50°, the correctives aren't worth driving on Millennium 3: record no-go
+   for it and stop there.
+5. **Rig flow.** After **Add .L/.R Suffixes** and **Add Prefix**, do the drivers still read the
+   renamed bones? (Unverified whether Blender rewrites a driver's bone target on rename.) After a
+   Rigify generate, the drivers still point at the import armature; check that retargeting to the
+   generated rig's `DEF-` bones by name is enough.
+6. **Parser.** Store `min`/`max`/`forceLimits` on `Channel`, with a test, before any build.
+7. **Write up go/no-go per figure family,** with numbers. A go reverses "JCMs are deleted during
+   consolidation" for figures imported with a CR2 (see Open questions). Control dials (LaFemme's
+   hand rotations) follow as their own phase, as for M4.
+
 ## Open questions for the owner
 
 - Answered by step 5 (2026-12-05): drivers aren't a separate option. They're built whenever the
@@ -275,4 +350,8 @@ morphs in Poser before export would bring the drivers.
   needs is all they read. They live on `feature/m4-figures`, not `feature/poser-library`: the CR2
   parser was brought over (`CLAUDE.md`, "The CR2 parser").
 - Still open, for steps 2-4: keep JCMs/JSMs as driven keys instead of deleting/baking them? That
-  reverses two documented decisions for M4 figures only.
+  reverses two documented decisions, for M4 and, after the "Beyond Millennium 4" spike, for any
+  figure imported with a CR2. Without a CR2 they're deleted as now: the **Figure CR2** field stays
+  optional outside M4.
+- Answered (2026-12-06): driving JCMs from bone rotations on a weight-mapped figure (LaFemme) sits
+  outside the weight-mapped/TriAx ruling; see "Scope boundary" above for where the line is.

@@ -332,6 +332,11 @@ Weight-mapped / TriAx rigging support. Ruled out after real evaluation — the P
 already solved it and reimplementing it worse isn't worth the scope. Don't resurrect it here or in
 `cr2_importer`.
 
+Not covered by that ruling (owner, 2026-12-06): driving existing morphs (JCMs, control dials) from
+bone rotations through the CR2's links, on any figure, weight-mapped ones included. That keeps the
+FBX's skin weights as they are and rebuilds none of Poser's joint deformation, which is what the
+ruling is about. Reconstructing zones, falloff, weight maps or TriAx bending stays out.
+
 ## Shape-key consolidation history
 
 `docs/handoff-shapekey-improvements.md` — phased passes over the consolidation flow: diagnostics
@@ -343,7 +348,9 @@ the way it is.
 `docs/handoff-m4-drivers.md` — rebuilding Millennium 4 morph links as Blender drivers from the CR2
 chain, with a prefix-by-prefix trace of what drives what and the Diffeomorphic DAZ Importer as
 prior art. Step 5 (the eye/jaw transforms head dials drive) is spiked and built; steps 2-4 (joint
-correctives: JSM/JCM, then MCM and control dials) aren't started.
+correctives: JSM/JCM, then MCM and control dials) aren't started. Since 2026-12-06 that spike also
+covers Aiko 3 and LaFemme ("Beyond Millennium 4"): their CR2s hold the JCM and control-dial links
+too, which is the one thing a CR2 adds outside M4 (pairing gains nothing there, per Phase 5).
 
 ## Branching
 
