@@ -99,7 +99,14 @@ Standard scaffold layout. Four things worth knowing:
   thigh/shin/foot rotations. So the option stays on by default and the manual tells users to export
   from Poser's default pose or untick it (owner, 2026-12-04). The pass deforms vertices, `ByVertice` normals and shape-key deltas with the
   FBX's own skin clusters and moves binds and `Lcl` values to the posed joints, matching bones by FBX
-  uuid (conforming figures share bone names). Binds stay **rotation-free**, as Poser writes them: the
+  uuid (conforming figures share bone names). Conformed items (clothing, hair) are their own
+  skeletons in the FBX, with every take value at zero, while in Poser their bones follow the
+  figure's; baked as written, Aiko 4's socks kept the zero pose (toes 6.5 cm under hers, the shin
+  part 1.8 cm behind the leg). `conform_to_figure()` gives each all-zero skeleton the figure's
+  rotation, scale and translation change by bone name, the figure being the skeleton with the most
+  bones (as `suggest_primary_root()` decides); nothing in the FBX links an item to its figure. A
+  skeleton with any rotation of its own is an independently posed figure and keeps it. Binds stay
+  **rotation-free**, as Poser writes them: the
   importer orients leaf bones from the bind rotation, and rotated binds pointed `lToe` into the floor.
   Ruled out: `use_anim` (see the Import Animation bullet below); writing the
   frame-0 values into `Lcl` and letting the importer pose the bones (it poses this rig wrong: toes at

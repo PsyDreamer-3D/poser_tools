@@ -108,6 +108,69 @@ def test_non_limb_models_are_ignored():
     assert 20 not in rp.frame0_values(tree())
 
 
+# --- conform_to_figure: conformed items take the figure's pose by bone name ---
+
+def skeleton(root_id, bones, rot_order=None):
+    """A Root model plus a chain of limbs; *bones* is [(uuid, name, Lcl Translation)]."""
+    models = [elem(b"Model", root_id, b"Body\x00\x01Model", b"Root")]
+    links = []
+    parent = root_id
+    for uuid, name, translation in bones:
+        props = [(b"Lcl Translation", translation)]
+        if rot_order is not None:
+            props.append((b"RotationOrder", [rot_order]))
+        models.append(elem(b"Model", uuid, name.encode() + b"\x00\x01Model", b"Limb", children=[p70(*props)]))
+        links.append(elem(b"C", b"OO", uuid, parent))
+        parent = uuid
+    return models, links
+
+
+def two_skeletons(item_rot_order=None):
+    fig, fig_links = skeleton(1, [(10, "Hip", [0.0, 100.0, 0.0]), (11, "Left_Shin", [10.0, -50.0, 0.0]),
+                                  (12, "Left_Foot", [0.0, -40.0, 0.0])])
+    item, item_links = skeleton(2, [(20, "Hip", [0.0, 101.0, 0.0]), (22, "Left_Foot", [0.0, -90.0, 0.0])],
+                                rot_order=item_rot_order)
+    return elem(b"", children=[elem(b"Objects", children=fig + item),
+                               elem(b"Connections", children=fig_links + item_links)])
+
+
+FIGURE_POSE = {
+    10: {b"Lcl Translation": [0.0, 100.5, 0.0], b"Lcl Rotation": [0.0, 0.0, 0.0]},
+    11: {b"Lcl Rotation": [3.0, 0.0, 0.0]},
+    12: {b"Lcl Rotation": [-20.0, -10.0, 0.0], b"Lcl Scaling": [1.0, 1.0, 1.0]},
+}
+
+
+def test_a_zero_posed_item_takes_the_figures_pose_by_bone_name():
+    posed = {**FIGURE_POSE, 20: {b"Lcl Rotation": [0.0, 0.0, 0.0]}, 22: {b"Lcl Rotation": [0.0, 0.0, 0.0]}}
+    out, conformed = rp.conform_to_figure(two_skeletons(), posed)
+    assert out[22][b"Lcl Rotation"] == [-20.0, -10.0, 0.0]
+    assert out[22][b"Lcl Scaling"] == [1.0, 1.0, 1.0]
+    # The figure's hip moved 0.5 from its own offset; the item's moves by the same from its own.
+    assert out[20][b"Lcl Translation"] == [0.0, 101.5, 0.0]
+    assert conformed == [(2, 0)]
+    assert posed[22][b"Lcl Rotation"] == [0.0, 0.0, 0.0]     # the input is left alone
+
+
+def test_an_item_with_its_own_rotation_is_left_alone():
+    posed = {**FIGURE_POSE, 22: {b"Lcl Rotation": [5.0, 0.0, 0.0]}}
+    out, conformed = rp.conform_to_figure(two_skeletons(), posed)
+    assert out[22][b"Lcl Rotation"] == [5.0, 0.0, 0.0]
+    assert conformed == []
+
+
+def test_a_bone_with_another_rotation_order_is_skipped():
+    posed = dict(FIGURE_POSE)
+    out, conformed = rp.conform_to_figure(two_skeletons(item_rot_order=3), posed)
+    assert 22 not in out and 20 not in out
+    assert conformed == [(0, 2)]      # reported, so the import can say which bones it left out
+
+
+def test_one_skeleton_is_returned_unchanged():
+    out, conformed = rp.conform_to_figure(tree(), {10: {b"Lcl Rotation": [-20.0, 6.0, 7.0]}})
+    assert out == {10: {b"Lcl Rotation": [-20.0, 6.0, 7.0]}} and conformed == []
+
+
 # --- Poser's posed OBJ as the rest mesh ---
 
 def test_obj_reader_keeps_file_order_and_skips_other_lines(tmp_path):

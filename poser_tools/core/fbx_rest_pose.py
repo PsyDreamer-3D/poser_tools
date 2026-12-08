@@ -298,6 +298,79 @@ class PoseBakePlan:
     summary: dict = field(default_factory=dict)
 
 
+def _p70_value(elem, prop):
+    """A Model's own Properties70 entry *prop* as a list of floats, or None if it isn't set."""
+    p70 = _first(elem, b"Properties70")
+    entry = next((e for e in (p70.elems if p70 is not None else ()) if e.props[0] == prop), None)
+    return [float(x) for x in entry.props[4:]] if entry is not None else None
+
+
+def conform_to_figure(root, posed_values):
+    """Give conformed items' skeletons the figure's pose; returns ``(posed values, conformed)``.
+
+    Poser's FBX writes each conformed item (clothing, hair) as its own skeleton and, in the
+    take, every one of its bones at zero, while in Poser those bones follow the figure's. Baked
+    as written, the figure's legs bent to Aiko 4's stance while her socks stayed straight with
+    pointed feet (toes 6.5 cm below hers). Nothing in the FBX links an item to its figure, so it
+    goes by bone name: the skeleton with the most bones is the figure (the same rule the
+    importer uses to pick the main armature), and a skeleton whose take rotations are all zero
+    takes the figure's rotation and scale, and its translation change, bone by bone. A skeleton
+    with any rotation of its own is posed independently and left alone. A bone whose rotation
+    order differs from the figure's is skipped, since its Euler values would mean another turn.
+
+    *conformed* lists ``(bones matched, bones skipped)`` per skeleton that took the pose.
+    """
+    graph = _index(root)
+    by_id = graph.by_id
+    skeletons = {}
+    for mid, elem in by_id.items():
+        if not _is_limb(elem):
+            continue
+        top = mid
+        while top in graph.parent:
+            top = graph.parent[top]
+        skeletons.setdefault(top, []).append(mid)
+    if len(skeletons) < 2:
+        return posed_values, []
+
+    figure_root = max(skeletons, key=lambda r: len(skeletons[r]))
+    figure = {_name(by_id[m]): m for m in skeletons[figure_root]}
+
+    def own_rotation(mid):
+        return any(abs(v) > _MOVED_EPS for v in posed_values.get(mid, {}).get(b"Lcl Rotation", ()))
+
+    out = {mid: dict(values) for mid, values in posed_values.items()}
+    conformed = []
+    for top, members in skeletons.items():
+        if top == figure_root or any(own_rotation(m) for m in members):
+            continue
+        matched = skipped = 0
+        for mid in members:
+            src = figure.get(_name(by_id[mid]))
+            if src is None or src not in posed_values:
+                continue
+            if _p70_value(by_id[mid], b"RotationOrder") != _p70_value(by_id[src], b"RotationOrder"):
+                skipped += 1
+                continue
+            source = posed_values[src]
+            values = out.setdefault(mid, {})
+            for prop in (b"Lcl Rotation", b"Lcl Scaling"):
+                if prop in source:
+                    values[prop] = list(source[prop])
+            if b"Lcl Translation" in source:
+                # The figure's change from its exported offset, not the offset itself: an item's
+                # joints sit where its own skeleton puts them, close to the figure's but not equal.
+                fig_rest = _p70_value(by_id[src], b"Lcl Translation") or [0.0, 0.0, 0.0]
+                own = values.get(b"Lcl Translation") or _p70_value(by_id[mid], b"Lcl Translation") \
+                    or [0.0, 0.0, 0.0]
+                values[b"Lcl Translation"] = [o + p - r for o, p, r in
+                                              zip(own, source[b"Lcl Translation"], fig_rest)]
+            matched += 1
+        if matched or skipped:
+            conformed.append((matched, skipped))
+    return out, conformed
+
+
 def plan_pose_bake(root, posed_obj=None):
     """Compute the bake for a parsed Poser FBX. Raises on anything unexpected; the tree is untouched.
 
@@ -313,7 +386,7 @@ def plan_pose_bake(root, posed_obj=None):
 
     graph = _index(root)
     by_id = graph.by_id
-    posed_values = frame0_values(root)
+    posed_values, conformed = conform_to_figure(root, frame0_values(root))
 
     model_template = None
     definitions = _first(root, b"Definitions")
@@ -362,7 +435,8 @@ def plan_pose_bake(root, posed_obj=None):
                 scaled.append(_name(by_id[mid]))
 
     plan = PoseBakePlan(summary={
-        "bones_moved": sorted(moved), "bones_scaled": sorted(scaled),
+        # By name: a conformed item's bones repeat the figure's names.
+        "bones_moved": sorted(set(moved)), "bones_scaled": sorted(set(scaled)), "conformed": conformed,
         "meshes": 0, "shape_keys": 0, "skipped": [], "posed_obj": None,
     })
     if not moved:
