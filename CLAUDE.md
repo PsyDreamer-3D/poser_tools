@@ -255,8 +255,13 @@ Standard scaffold layout. Four things worth knowing:
   `PBMWaistWidth` pieces on hip/chest/thighs), but the pack is injected in Poser, so the shipped
   `Victoria 4.2.cr2` doesn't have them and 63 dials stayed two keys each. Saving the figure to
   Poser's library after injecting writes every channel inline, and the existing pass pairs all 63
-  from that (the owner's save, `Mil4_Figures/Runtime/Libraries/Character/Custom/Victoria 4.cr2`;
-  the scene's `.pz3` and DAZ's `V4 Dev Example.cr2` agree). The report's not-in-the-CR2 line says so, as does the manual. Ruled out
+  from that (the owner's save, `Mil4_Figures/Runtime/Libraries/Character/Custom/Victoria 4
+  Morphs++.cr2`; the scene's `.pz3` and DAZ's `V4 Dev Example.cr2` agree). Michael 4's, Aiko 4's
+  and Hiro 4's Morphs++ leave the pieces *visible* under the internal name, each tied to the
+  carrier's channel by a `deltaAdd` (`hip:PBMWaistWidth` ← `abdomen:PBMWaistWidth`), so
+  `millennium4_cr2_names()` counts a visible piece too, but only with that link: a visible
+  channel that merely shares the carrier's internal name isn't swept in (owner's saves of all
+  three beside Victoria's, 2026-12-07; 49 body morphs each). The report's not-in-the-CR2 line says so, as does the manual. Ruled out
   (owner's call: a saved CR2 needs no new field): the Figure CR2 field taking a `.pz3`, a sibling
   `.pz3` lookup like the posed OBJ, a separate Poser Scene field. A name rule stays out: on this
   figure it would merge body morph `FBMYoung` into `Young`, which is head morph `PHMHeadYoung`.
@@ -415,9 +420,13 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    mouth as it did before. **Bake Morphs** is greyed on a mesh with no shape keys and refuses one
    with nothing dialed; on a non-M4 figure (Aiko 3) it bakes the dialed keys with no bone changes.
    Victoria 4 with Morphs++ (`Victoria4_Morphs++.fbx`) and the CR2 saved from Poser's library after
-   injecting (`Libraries/Character/Custom/Victoria 4.cr2` in the M4 runtime): no `WaistWidth`/`PBMWaistWidth`-style pairs left (342 keys), `Young` renamed
+   injecting (`Libraries/Character/Custom/Victoria 4 Morphs++.cr2` in the M4 runtime): no `WaistWidth`/`PBMWaistWidth`-style pairs left (342 keys), `Young` renamed
    `PHMHeadYoung`, `FBMYoung` kept. With the shipped `Victoria 4.2.cr2` instead, the 63 pairs stay
-   and the report says to save a CR2 after injecting.
+   and the report says to save a CR2 after injecting. The same for `Michael4_`, `Aiko4_` and
+   `Hiro4_Morphs++.fbx` with `Custom/{Michael,Aiko,Hiro} 4 Morphs++.cr2` (their pieces are
+   visible, not hidden): 348, 476 and 488 keys, `ChestSize` → `PBMChestSize` and `Jeremy` →
+   `PHMHeadJeremy` on Michael and Hiro; Aiko and Hiro keep `BrowInnerUpL` beside
+   `PHMBrowInnerUpL` (separate morphs).
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.

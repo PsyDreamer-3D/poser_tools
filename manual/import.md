@@ -134,8 +134,8 @@ importing a different Millennium 4 figure, or that figure gets the wrong CR2.
 
 #### Figures with injected morph packs
 
-Morph packs like Victoria 4's Morphs++ are injected into the figure in Poser, so the figure's own
-`.cr2` doesn't have them. Their body morphs are split across body parts the same way head morphs
+Morph packs like Morphs++ (for Victoria 4, Michael 4, Aiko 4 and Hiro 4) are injected into the
+figure in Poser, so the figure's own `.cr2` doesn't have them. Their body morphs are split across body parts the same way head morphs
 are, and without them in the CR2 each dial arrives as two shape keys (`WaistWidth` and
 `PBMWaistWidth`). To fix that, save the figure as a new CR2 once its morphs are in:
 

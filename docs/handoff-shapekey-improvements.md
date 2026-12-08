@@ -400,7 +400,8 @@ an input or a lookup the saved CR2 makes unnecessary. A name rule was ruled out 
 merge `FBMYoung` (body) into `Young`, which is `PHMHeadYoung` (head) on this figure.
 
 **Evidence.**
-- The owner's save, `Mil4_Figures/Runtime/Libraries/Character/Custom/Victoria 4.cr2` (Poser 13,
+- The owner's save, `Mil4_Figures/Runtime/Libraries/Character/Custom/Victoria 4.cr2` (since
+  renamed `Victoria 4 Morphs++.cr2`; Poser 13,
   Morphs++ injected; 44 MB, no `readScript`, every channel inline). Parsed with `skip_deltas`:
   ~10 s, ~190 MB. `millennium4_cr2_names()` on it gives 129 slice pairs, covering all 63
   leftovers, and one collision, `Young` → `PHMHeadYoung` (the `Realistic` case again).
@@ -425,8 +426,44 @@ the body-morph layout, the Dev Example CR2, and all 63 pairs from both the owner
 and the pz3 (each skipped when its file is absent).
 
 **Limits.** A mesh already imported with the shipped CR2 needs a re-import; the re-run button
-only finishes a mesh whose M4 pass never ran. Other injected packs (Aiko 4 / Hiro 4 Morphs++,
-character packs) aren't tested, but they're built the same way.
+only finishes a mesh whose M4 pass never ran. Other injected packs (character packs) aren't
+tested. Michael 4's, Aiko 4's and Hiro 4's Morphs++ turned out not to be built the same way; see
+the next follow-up.
+
+### Follow-up: Morphs++ for Michael 4, Aiko 4 and Hiro 4 (2026-12-07)
+
+**The bug.** With the owner's saved CR2s (`Custom/{Michael,Aiko,Hiro} 4 Morphs++.cr2`, each
+saved after injecting, like Victoria's), `{Michael,Aiko,Hiro}4_Morphs++.fbx` still left 62, 66
+and 68 dials as two keys (`WaistWidth`/`PBMWaistWidth`, `HipsCrest`/`PBMHipsCrest`, …).
+`millennium4_cr2_names()` gave no `PBM` pairs at all for them, against 47 for Victoria.
+
+**Cause.** Their Morphs++ leaves the pieces visible. Victoria's `hip:PBMWaistWidth` is
+`hidden 1`; Michael's is `hidden 0`, labelled with its internal name, and carries
+`valueOpDeltaAdd` from `abdomen:PBMWaistWidth`, the carrier (labelled `WaistWidth`). The pass
+counted only hidden channels as pieces. It isn't the save: Michael's saved CR2 still has 7,156 of
+its 8,582 targetGeoms hidden.
+
+**Fix.** A visible targetGeom N with deltas on another actor counts as a piece when one of its
+`deltaAdd` links reads channel N on the carrier's actor. The link is required so a visible dial
+that only shares the carrier's internal name isn't merged (`test_cr2_names_pair_visible_linked_pieces`
+has that decoy). Hidden pieces need no link, as before.
+
+**Evidence.**
+- Pairs: Michael 136 (was 72), Aiko 191 (was 121), Hiro 197 (was 125); 49 `PBM` each. Victoria's
+  saved CR2 and the shipped `Victoria 4.2`, `Michael 4`, `Aiko 4`, `Hiro 4` and `V4 Dev Example`
+  CR2s give the same pairs, collisions and ambiguous labels as before the change.
+- `PBMLineaAlbaCrease`/`Gone` pair to `PHMLineaAlbaCrease`/`Gone`: DAZ's own labels, with a `PHM`
+  prefix, so the FBX key is that.
+- New collisions on Michael and Hiro, by the existing rule: `ChestSize` → `PBMChestSize` (the
+  scaling dial `SCLChestSize` shares the label but has no deltas) and `Jeremy` → `PHMHeadJeremy`
+  (body morph `FBMJeremy`, no visible geometry). Both apply after the pieces merge.
+- Headless imports with the saved CR2s: Michael 348 keys (was 412), Aiko 476 (was 546), Hiro 488
+  (was 560), Victoria 342 (unchanged); 82, 95 and 97 pieces merged; no key reported as not in the
+  CR2. Aiko 3 and LaFemme don't reach this code (no M4 names).
+- Aiko 4 keeps six `BrowInnerUpL`/`PHMBrowInnerUpL`-style pairs by name. They're separate morphs:
+  base M4's `PHMBrowInnerUpL` is a head dial of its own (driven by `PHMBrowInnerUp-DownL`), not a
+  piece of Aiko's `PHMA4BrowInnerUpL`, which carries the `BrowInnerUpL` label. Same as the six
+  `PHMBrow…` keys on Hiro 4 noted under the prefix-rule replacement above.
 
 ---
 

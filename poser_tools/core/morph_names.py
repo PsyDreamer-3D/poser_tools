@@ -96,6 +96,8 @@ def millennium4_cr2_names(figure):
     carrier_labels = {}      # N -> labels of visible targetGeoms N that have deltas
     carrier_actors = {}      # N -> actors those sit on
     hidden_pieces = {}       # N -> actors with a hidden targetGeom N that has deltas
+    linked_pieces = {}       # N -> {(actor, source actor)} for visible targetGeoms N with deltas
+                             #      that a deltaAdd ties to channel N on another actor
     dials_by_label = {}      # label -> internal names of visible dials with that label
     with_geometry = set()    # (label, N) where a visible targetGeom N labelled so has deltas
 
@@ -113,6 +115,10 @@ def millennium4_cr2_names(figure):
                 if has_deltas:
                     hidden_pieces.setdefault(n, set()).add(actor.name)
                 continue
+            if has_deltas:
+                for op in ch.value_operations:
+                    if op.op_type == 'deltaAdd' and op.target_channel == n and op.target_actor != actor.name:
+                        linked_pieces.setdefault(n, set()).add((actor.name, op.target_actor))
             if not label:
                 continue
             dials_by_label.setdefault(label, set()).add(n)
@@ -122,8 +128,14 @@ def millennium4_cr2_names(figure):
                     carrier_labels.setdefault(n, set()).add(label)
                     carrier_actors.setdefault(n, set()).add(actor.name)
 
+    # Pieces are hidden in DAZ's own M4 morphs and in Victoria 4's Morphs++, but Michael 4's,
+    # Aiko 4's and Hiro 4's Morphs++ leave them visible under the internal name (hip:PBMWaistWidth
+    # beside the abdomen's WaistWidth dial). A visible one counts only when it follows the
+    # carrier's own channel N, so an unrelated dial that happens to share N isn't swept in.
     for n, labels in carrier_labels.items():
-        elsewhere = hidden_pieces.get(n, set()) - carrier_actors[n]
+        carriers = carrier_actors[n]
+        linked = {a for a, source in linked_pieces.get(n, ()) if source in carriers}
+        elsewhere = (hidden_pieces.get(n, set()) | linked) - carriers
         if len(labels) == 1 and elsewhere:
             names.slice_targets[n] = next(iter(labels))
 
