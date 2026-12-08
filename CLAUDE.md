@@ -286,8 +286,8 @@ Standard scaffold layout. Four things worth knowing:
   missing targets listed in `unresolved_scripts`), merges a channel seen again in a later file,
   reads M4's `valueOpTimes`/`Minus`/… and bare `Figure` targets, and stores `hidden` and
   `delta_count` (from `indexes`; `numbDeltas` is the actor's vertex count). `skip_deltas` keeps a
-  full M4 chain to ~1 s and ~45 MB. That branch picks the fixes up on its first merge of `main` after
-  `feature/m4-figures` lands there.
+  full M4 chain to ~1 s and ~45 MB. That branch picks the fixes up on its next merge of `main`
+  (`feature/m4-figures` landed there as #52 on 2026-12-06).
 - **Empty morph dials are deleted during consolidation** (owner, 2026-12-04) — a parent whose own key
   and every child match the basis, listed in the report as `empty_removed` (was `empty_skipped`, which
   muted them and kept them). Poser's FBX export writes a visible dial with no deltas of its own as a
@@ -374,8 +374,10 @@ covers Aiko 3 and LaFemme ("Beyond Millennium 4"): their CR2s hold the JCM and c
 too, which is the one thing a CR2 adds outside M4 (pairing gains nothing there, per Phase 5).
 
 `docs/handoff-conforming-items.md` — what the M4 work does with conforming hair and clothing on: what
-already works, and three scoped gaps (the posed OBJ fixes the body only, clothing morphs don't
-follow the body's dials, one CR2 per import), each waiting on a clothed test export.
+already works (the rest-pose bake poses conformed clothing, #62; the M4 pass skips it, #61) and what's
+open: the posed OBJ fixes the body only (decided: document, sculpt and mask), clothing morphs don't
+follow the body's dials (needs a clothed export with a body dial up), a per-mesh CR2 for clothing
+correctives (with the JCM spike), and bone-parented props (needs a detection rule).
 
 ## Branching
 
@@ -395,7 +397,8 @@ to `main` directly.
   2026-12-05 the branch was cut from `main` and the stack merged into it in order (owner's call),
   so the work could be documented as a whole before it reaches `main`. Then, targeting the branch:
   the documentation pass (#51), Bake Morphs (#53), the `.cr2`/`.obj`-only file browsers (#54) and
-  injected morph packs from a saved CR2 (#55), merged 2026-12-06. It goes to `main` as #52.
+  injected morph packs from a saved CR2 (#55), merged 2026-12-06. It merged into `main` as #52 the
+  same day; follow-ups since (#57-#63) went to `main` directly as small fixes.
 
 ## Testing
 

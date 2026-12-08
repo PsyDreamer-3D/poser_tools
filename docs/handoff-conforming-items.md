@@ -1,7 +1,9 @@
 # Conforming hair and clothing — scope
 
-**Status: scoped 2026-12-06.** Gap 1 decided (document, no build); gap 2 needs an owner decision
-and a test export; gap 3's first step is PR #61; bone-parented props need a detection rule. Read `../CLAUDE.md` first; `handoff-m4-drivers.md` covers the
+**Status: scoped 2026-12-06; first fixes merged 2026-12-07.** Merged: the eye/jaw-driver wipe
+(#59), gap 3's tag and skip (#61), conformed clothing posed by the rest-pose bake (#62). Gap 1 is
+decided (document, no build). Open: gap 2 needs an owner decision and a test export, gap 3's
+per-mesh CR2 waits on the JCM-driver spike, and bone-parented props need a detection rule. Read `../CLAUDE.md` first; `handoff-m4-drivers.md` covers the
 eye/jaw drivers and the joint-corrective spike this touches.
 
 ## Why this exists
@@ -15,7 +17,7 @@ records what that work does with clothes on, the gaps, and the options.
 
 ## What already works
 
-- **Use Poser Pose as Rest, after PR #62.** The bake deforms every mesh with its own skin clusters,
+- **Use Poser Pose as Rest (PR #62).** The bake deforms every mesh with its own skin clusters,
   but Poser writes each conformed item's skeleton at zero in the take, so on its own it left
   clothing in the zero pose (Aiko 4's socks and shoes behind her legs, toes under the floor). #62
   gives an all-zero skeleton the figure's pose by bone name; on `Aiko4_Clothes.fbx` the socks'
@@ -109,7 +111,7 @@ They also stop the user from dialing a clothing key on its own unless the driver
 the M4 pass does nothing useful there (its pieces merge without a CR2, above), and without a CR2 the
 clothing gets the "needs the figure's CR2" pending flag and warning too.
 
-- **Now (small):** tag conforming meshes at import (`mesh["poser_conforming"]`, from the meshes
+- **Done (PR #61):** tag conforming meshes at import (`mesh["poser_conforming"]`, from the meshes
   `reparent_conforming_meshes()` rebinds) and skip the M4 pass and the pending flag for them. The
   same tag is what gaps 1 and 2 need to tell the figure from its clothing.
 - **Later, with the JCM-driver spike:** the clothing's own correctives (`H4 Urbane Pants`: 6 JCMs
@@ -144,8 +146,8 @@ with a button that converts to the vertex-group binding. Decide before building.
 
 ## Order
 
-1. Gap 3's tag and skip (small, no test export needed; it also removes a misleading warning).
-   PR #61. The rest-pose fix for conformed skeletons is PR #62.
+1. ~~Gap 3's tag and skip~~ (PR #61, merged 2026-12-07). The rest-pose fix for conformed
+   skeletons is PR #62, merged the same day.
 2. A clothed export with a body dial turned up, to answer gap 2's sync question (gap 1 is decided:
    document it).
 3. Gap 2 (follow + bake together).
