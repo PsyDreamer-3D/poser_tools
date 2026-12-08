@@ -120,6 +120,12 @@ On import, each morph's body-part pieces merge back into one shape key, set to t
 A Hiro 4 exported this way matches the same figure exported with **Bake all morphs** to within
 0.15 mm.
 
+The script only changes the selected figure, so hair and clothing are left alone, and they don't
+need it. Their morphs aren't hidden: none are in the Millennium 4 clothing and hair checked (H4
+Urbane, Steam Cowboy for M4, Austin Hair). An item saved after injecting morphs into it might have
+hidden ones. If a clothing mesh's section of the **Poser Shapekey Report** lists empty morphs
+removed, select that item in Poser, run the script on it too, and export again.
+
 ### Point the import at the figure's CR2
 
 Exported with its morphs (**Bake all morphs** unticked), a Millennium 4 figure also needs its
@@ -159,6 +165,9 @@ Without the CR2 the figure still imports, but head morphs stay split in two, the
 aren't fixed, and turning a head morph doesn't move the eyes or jaw. The status bar and the **Poser Shapekey Report** say so. Set **Figure CR2** in the
 **Shape Key Consolidation** panel afterwards and click **Consolidate Shape Keys** to finish; see
 [Shape keys]({% link shape-keys.md %}#running-it-again).
+
+Hair and clothing conformed to the figure don't need the CR2. Their morphs come out whole, so the
+import merges them without it, and the warning is only about the figure.
 
 The script leaves two things hidden. Daz3D's empty morph slots stay hidden, because unhiding them
 exports thousands of empty shape keys. Body parts that are switched off, like Hiro 4's eyebrows, are

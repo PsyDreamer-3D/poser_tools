@@ -240,6 +240,12 @@ Standard scaffold layout. Four things worth knowing:
   `PHMBrow…` keys into Hiro 4's own brow morphs. No CR2 (or one that can't be read): the M4 pass is
   skipped with a warning and `obj["poser_m4_cr2_pending"]` is set; the re-run button with a CR2
   then runs only that pass (`finish_millennium4_names()`), giving the same keys and merge record.
+  Conforming items never get the pass (owner, 2026-12-06; `docs/handoff-conforming-items.md`,
+  gap 3): the import tags the meshes `reparent_conforming_meshes()` rebinds with
+  `mesh["poser_conforming"]`. M4 clothing has `FBM`/`PBM` names, but its morphs are visible and
+  linked to its own dial, so the parent/child pass merges them, and the figure's CR2 doesn't
+  describe it; it was being flagged pending and warned about. With **Separate Figures** off there's
+  no tag and clothing goes through the pass as before.
   The path is kept on the mesh as `poser_cr2_path`. The field is the scene's
   `poser_shapekeys_addon.cr2_path`, drawn in the sidebar's Import panel, not an import-operator
   property: the import dialog is a file browser and can't open a second one for a `FILE_PATH`

@@ -90,23 +90,30 @@ def strip_trailing_digits_from_bones(obj):
 
 
 def reparent_conforming_meshes(main_armature, conforming_armatures):
-    """Re-parent conforming-figure meshes to the main armature.
+    """Re-parent conforming-figure meshes to the main armature; returns the meshes it moved.
 
     Searches all scene objects rather than relying on obj.parent being
     set correctly after armature.separate(), which varies by Blender version.
     """
     conf_arm_set = set(conforming_armatures)
+    moved = []
     for obj in bpy.data.objects:
         if obj.type != 'MESH':
             continue
+        was_conforming = False
         if obj.parent in conf_arm_set:
             world_matrix = obj.matrix_world.copy()
             obj.parent = main_armature
             obj.matrix_parent_inverse = main_armature.matrix_world.inverted()
             obj.matrix_world = world_matrix
+            was_conforming = True
         for mod in obj.modifiers:
             if mod.type == 'ARMATURE' and mod.object in conf_arm_set:
                 mod.object = main_armature
+                was_conforming = True
+        if was_conforming:
+            moved.append(obj)
+    return moved
 
 
 def rename_conforming_vertex_groups(conforming_armatures, scene_objects):

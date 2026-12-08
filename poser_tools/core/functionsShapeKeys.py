@@ -346,6 +346,15 @@ M4_CR2_PENDING_PROP = "poser_m4_cr2_pending"
 # The CR2 a mesh was consolidated with, so the re-run button can reuse it.
 CR2_PATH_PROP = "poser_cr2_path"
 
+# Set by the import on a conforming item's mesh (hair, clothing): one whose armature was split
+# off from the figure's and whose Armature modifier now points at the figure's armature.
+CONFORMING_PROP = "poser_conforming"
+
+
+def is_conforming(obj):
+    """True for a conforming item's mesh, as tagged by the import (see CONFORMING_PROP)."""
+    return bool(obj.data.get(CONFORMING_PROP))
+
 _DEDUP_SUFFIX_RE = re.compile(r'\.[0-9]{3}$')
 
 
@@ -494,7 +503,8 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
     m4_names is the figure's CR2 read by core/morph_names.read_millennium4_cr2(), or None.
     A mesh with Millennium 4 morph names needs it for apply_millennium4_cr2_names(); without
     it that pass is skipped, the report says so, and obj[M4_CR2_PENDING_PROP] is set so the
-    re-run button can finish the job once a CR2 is given.
+    re-run button can finish the job once a CR2 is given. A conforming item's mesh
+    (is_conforming()) never gets that pass, with or without m4_names.
 
     Returns a summary dict:
         consolidated      – FBM names that absorbed one or more children
@@ -686,7 +696,14 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
         "renamed": dict(result["renamed"]),
     }
 
-    if is_m4 and m4_names is not None:
+    if is_m4 and is_conforming(obj):
+        # Millennium 4 clothing carries FBM/PBM names, but its morphs aren't hidden: each is
+        # split per body part and linked to the item's own dial, so the parent/child pass above
+        # already merged it. The CR2 pass reads the figure's CR2, which doesn't describe the
+        # item, so it's skipped rather than flagged as pending.
+        log.append("Conforming item: Millennium 4 CR2 step skipped (the figure's CR2 doesn't "
+                   "describe it, and its morphs merge without one).")
+    elif is_m4 and m4_names is not None:
         m4 = apply_millennium4_cr2_names(obj, shapekeys, m4_names, basis_co, merge_record, log)
         result["m4_cr2"] = "applied"
         result["slices_merged"] = m4["slices_merged"]
