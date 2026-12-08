@@ -448,7 +448,9 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    figure — only override it (**Force On**/**Force Off**) if detection guessed wrong. The dialog has
    no **Import Animation** checkbox, and no action is created (Dope Sheet empty). Check: mesh +
    armature import, material-slot order restored, loose verts gone, bone rolls sane, neck centered,
-   conforming figures split into their own armatures; on LaFemme, the Info log lists the four lower
+   conforming figures split into their own armatures, each named after its mesh
+   (`Aiko4_Clothes.fbx`: `Skirt_Armature`, `Shirt_Armature`, `Cardigan_Armature`,
+   `SocksShoes_Armature`); on LaFemme, the Info log lists the four lower
    cheek/lip bones moved back to their own side. A prop attached to a body part sits where it does
    in Poser, bone-parented, and follows that bone when posed: `Aiko4_Clothes.fbx`'s
    `ClassicBobHair` on `Head`, with an Info line naming it. On an M4 figure (V4/M4/A4/H4 in

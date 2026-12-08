@@ -31,8 +31,8 @@ than the current one. After loading the file it fixes the things Poser exports g
   bone, where they sit in Poser; the status bar lists them;
 - [consolidates the shape keys]({% link shape-keys.md %}).
 
-The main armature is named `Armature`. Conforming figures' armatures are hidden; their meshes follow
-the main one.
+The main armature is named `Armature`. Conforming figures' armatures are named after their mesh
+(`Skirt_Armature` for `Skirt`) and hidden; their meshes follow the main one.
 
 ## Poser's FBX export options
 
