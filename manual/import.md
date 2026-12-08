@@ -27,6 +27,8 @@ than the current one. After loading the file it fixes the things Poser exports g
 - removes unused material slots and restores Poser's body-part material order;
 - splits conforming figures (hair, clothing) into their own armatures and parents their meshes to the
   main figure's armature;
+- keeps props attached to a body part (a hair prop on the head, earrings, a hat) parented to that
+  bone, where they sit in Poser; the status bar lists them;
 - [consolidates the shape keys]({% link shape-keys.md %}).
 
 The main armature is named `Armature`. Conforming figures' armatures are hidden; their meshes follow
