@@ -148,8 +148,9 @@ def test_cr2_names_pair_body_morph_pieces():
     assert names.key_name("FBMYoung") == "FBMYoung"
 
 
-# Michael 4 with Morphs++ saved after injecting, cut down: the same split as Victoria 4's, but
-# the pieces are visible, each following the carrier's channel through a deltaAdd. DAZ also gave
+# Michael 4 with Morphs++, saved after injecting and after the unhide script, cut down: the same
+# split as Victoria 4's, but the pieces are visible, each following the carrier's channel through
+# a deltaAdd. DAZ also gave
 # a scaling dial (SCLChestSize, no deltas) the label ChestSize.
 M4_MORPHSPP_FIGURE = {
     "BODY": [
@@ -276,9 +277,9 @@ def test_v4_morphspp_pairs_every_split_piece(v4_morphspp_source):
     assert "FBMYoung" not in names.slice_targets
 
 
-# The owner's Michael 4, Aiko 4 and Hiro 4, each saved after injecting Morphs++. Their pack
-# leaves the body-morph pieces visible (Victoria 4's hides them), so these pair only through
-# the pieces' deltaAdd links. 49 body morphs each, against none from the shipped CR2s.
+# The owner's Michael 4, Aiko 4 and Hiro 4, each saved after injecting Morphs++ and after running
+# the unhide script (Victoria 4's was saved before it). The save records the pieces as visible,
+# so these pair only through the pieces' deltaAdd links. 49 body morphs each, against none from the shipped CR2s.
 @pytest.mark.parametrize("figure, collisions", [
     ("Michael 4", {"ChestSize": "PBMChestSize", "Young": "PHMHeadYoung", "Jeremy": "PHMHeadJeremy"}),
     ("Aiko 4", {"Young": "PHMHeadYoung", "Aiko4": "FHMA4AikoBase", "Realistic": "FHMA4Realistic",

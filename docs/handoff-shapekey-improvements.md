@@ -437,16 +437,24 @@ saved after injecting, like Victoria's), `{Michael,Aiko,Hiro}4_Morphs++.fbx` sti
 and 68 dials as two keys (`WaistWidth`/`PBMWaistWidth`, `HipsCrest`/`PBMHipsCrest`, …).
 `millennium4_cr2_names()` gave no `PBM` pairs at all for them, against 47 for Victoria.
 
-**Cause.** Their Morphs++ leaves the pieces visible. Victoria's `hip:PBMWaistWidth` is
-`hidden 1`; Michael's is `hidden 0`, labelled with its internal name, and carries
-`valueOpDeltaAdd` from `abdomen:PBMWaistWidth`, the carrier (labelled `WaistWidth`). The pass
-counted only hidden channels as pieces. It isn't the save: Michael's saved CR2 still has 7,156 of
-its 8,582 targetGeoms hidden.
+**Cause.** Those three CR2s were saved after running `unhide_morphs_for_fbx.py`; Victoria's was
+saved before. A CR2 records each channel's `hidden` flag as it stood at the save, so in the three
+the pieces are `hidden 0` (`hip:PBMWaistWidth`, labelled with its internal name, carrying
+`valueOpDeltaAdd` from `abdomen:PBMWaistWidth`, the carrier labelled `WaistWidth`), and the pass
+counted only hidden channels as pieces. Counting real morph channels (deltas, not an empty
+`-`/`EMPTY-…` slot): Michael's saved CR2 has 90 hidden, all on `eyeBrow`, the switched-off part
+the script skips; Aiko 169 and Hiro 172, also all `eyeBrow`. Victoria's has 715 hidden across the
+body, like DAZ's shipped `Michael 4.cr2` (401). It isn't the pack, and not the export either:
+`Victoria4_Morphs++.fbx` carries the `PBMWaistWidth` pieces, which Poser only exports unhidden.
+An earlier reading here took the 7,156 hidden targetGeoms in Michael's CR2 as proof the save
+didn't matter; nearly all of those are empty slots, which the script skips. Base M4 head morphs
+had the same exposure in an unhidden save and paired only because `eyeBrow`'s pieces stay hidden.
 
 **Fix.** A visible targetGeom N with deltas on another actor counts as a piece when one of its
 `deltaAdd` links reads channel N on the carrier's actor. The link is required so a visible dial
 that only shares the carrier's internal name isn't merged (`test_cr2_names_pair_visible_linked_pieces`
-has that decoy). Hidden pieces need no link, as before.
+has that decoy). Hidden pieces need no link, as before. So a CR2 saved before or after unhiding
+gives the same pairs.
 
 **Evidence.**
 - Pairs: Michael 136 (was 72), Aiko 191 (was 121), Hiro 197 (was 125); 49 `PBM` each. Victoria's

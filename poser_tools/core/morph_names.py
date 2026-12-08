@@ -128,10 +128,11 @@ def millennium4_cr2_names(figure):
                     carrier_labels.setdefault(n, set()).add(label)
                     carrier_actors.setdefault(n, set()).add(actor.name)
 
-    # Pieces are hidden in DAZ's own M4 morphs and in Victoria 4's Morphs++, but Michael 4's,
-    # Aiko 4's and Hiro 4's Morphs++ leave them visible under the internal name (hip:PBMWaistWidth
-    # beside the abdomen's WaistWidth dial). A visible one counts only when it follows the
-    # carrier's own channel N, so an unrelated dial that happens to share N isn't swept in.
+    # DAZ ships the pieces hidden, but a CR2 the user saved after running the unhide script
+    # (poser_scripts/unhide_morphs_for_fbx.py) records them visible under the internal name
+    # (hip:PBMWaistWidth beside the abdomen's WaistWidth dial). A visible one counts only when it
+    # follows the carrier's own channel N, so an unrelated dial that happens to share N isn't
+    # swept in.
     for n, labels in carrier_labels.items():
         carriers = carrier_actors[n]
         linked = {a for a, source in linked_pieces.get(n, ()) if source in carriers}

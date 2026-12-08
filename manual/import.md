@@ -141,7 +141,8 @@ are, and without them in the CR2 each dial arrives as two shape keys (`WaistWidt
 
 1. In Poser, load the figure and inject the morph pack (and any others you use).
 2. Add the figure to the library (the **+** button at the bottom of the **Figures** library). Poser
-   writes a new `.cr2` with every injected morph in it.
+   writes a new `.cr2` with every injected morph in it. Saving before or after running the unhide
+   script both work.
 3. Set that `.cr2` as **Figure CR2**, then import the FBX.
 
 The **Poser Shapekey Report** lists shape keys the CR2 doesn't have; if it lists your pack's
