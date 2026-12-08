@@ -354,6 +354,10 @@ correctives: JSM/JCM, then MCM and control dials) aren't started. Since 2026-12-
 covers Aiko 3 and LaFemme ("Beyond Millennium 4"): their CR2s hold the JCM and control-dial links
 too, which is the one thing a CR2 adds outside M4 (pairing gains nothing there, per Phase 5).
 
+`docs/handoff-conforming-items.md` — what the M4 work does with conforming hair and clothing on: what
+already works, and three scoped gaps (the posed OBJ fixes the body only, clothing morphs don't
+follow the body's dials, one CR2 per import), each waiting on a clothed test export.
+
 ## Branching
 
 `main` carries finished, releasable work only. A large feature that spans many PRs gets a long-lived
