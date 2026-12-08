@@ -12,7 +12,7 @@ import pathlib
 import pytest
 
 from core import morph_names
-from core.cr2.cr2_parser import Actor, Channel, Figure
+from core.cr2.cr2_parser import Actor, Channel, Figure, ValueOperation
 
 # A cross-section of the Hiro 4 unhidden export's shape keys.
 HIRO4 = """Hiro4 FBMH4HiroBody FBMH4HiroStylized FHMH4HiroBase FHMH4Stylized1 Stylized1 FHMH4American2
@@ -39,8 +39,11 @@ def test_ordinary_hiro4_export_has_few_markers_but_still_counts():
     assert morph_names.has_millennium4_names(["Hiro4", "EyeCorneaBulge", "PHMH4IrisHuge"])
 
 
-def _channel(name, label, kind="targetGeom", hidden=False, deltas=0):
-    return Channel(internal_name=name, kind=kind, display_name=label, hidden=hidden, delta_count=deltas)
+def _channel(name, label, kind="targetGeom", hidden=False, deltas=0, delta_add_from=None):
+    ops = [ValueOperation(op_type="deltaAdd", target_actor=delta_add_from, target_channel=name)] \
+        if delta_add_from else []
+    return Channel(internal_name=name, kind=kind, display_name=label, hidden=hidden, delta_count=deltas,
+                   value_operations=ops)
 
 
 def _figure(actors):
@@ -145,6 +148,39 @@ def test_cr2_names_pair_body_morph_pieces():
     assert names.key_name("FBMYoung") == "FBMYoung"
 
 
+# Michael 4 with Morphs++, saved after injecting and after the unhide script, cut down: the same
+# split as Victoria 4's, but the pieces are visible, each following the carrier's channel through
+# a deltaAdd. DAZ also gave
+# a scaling dial (SCLChestSize, no deltas) the label ChestSize.
+M4_MORPHSPP_FIGURE = {
+    "BODY": [
+        _channel("PBMWaistWidth", "WaistWidth", kind="valueParm"),
+        _channel("PBMChestSize", "ChestSize", kind="valueParm"),
+        _channel("SCLChestSize", "ChestSize", kind="valueParm"),
+    ],
+    "abdomen": [
+        _channel("PBMWaistWidth", "WaistWidth", deltas=2232),
+        _channel("PBMChestSize", "PBMChestSize", deltas=58, delta_add_from="chest"),
+    ],
+    "chest": [
+        _channel("PBMWaistWidth", "PBMWaistWidth", deltas=500, delta_add_from="abdomen"),
+        _channel("PBMChestSize", "ChestSize", deltas=2238),
+        _channel("SCLChestSize", "ChestSize"),
+    ],
+    "hip": [_channel("PBMWaistWidth", "PBMWaistWidth", deltas=993, delta_add_from="abdomen")],
+    # Same internal name as a carrier, visible, with deltas, but nothing links it: not a piece.
+    "head": [_channel("PHMNoseTip", "NoseTip", deltas=400)],
+    "neck": [_channel("PHMNoseTip", "PHMNoseTip", deltas=20)],
+}
+
+
+def test_cr2_names_pair_visible_linked_pieces():
+    names = morph_names.millennium4_cr2_names(_figure(M4_MORPHSPP_FIGURE))
+    assert names.slice_targets == {"PBMWaistWidth": "WaistWidth", "PBMChestSize": "ChestSize"}
+    # The pieces merge into ChestSize first, then the label goes to the dial with geometry.
+    assert names.collision_renames == {"ChestSize": "PBMChestSize"}
+
+
 def test_cr2_names_known_names_skip_empty_slot_labels():
     names = morph_names.millennium4_cr2_names(_figure(HIRO4_FIGURE))
     assert {"PHMH4MouthLaugh", "MouthLaugh", "PHMHeadHairShort", "Stylized1"} <= names.known_names
@@ -216,7 +252,8 @@ PHMJawDefine PHMJawHeight PHMJawSize""".split()
 
 # The owner's Victoria 4 saved to Poser 13's library after injecting Morphs++: what the manual
 # tells users to set as Figure CR2 for an injected pack.
-_V4_MORPHSPP_SAVED_CR2 = _MIL4_PEOPLE.parent / "Custom" / "Victoria 4.cr2"
+_MIL4_CUSTOM = _MIL4_PEOPLE.parent / "Custom"
+_V4_MORPHSPP_SAVED_CR2 = _MIL4_CUSTOM / "Victoria 4 Morphs++.cr2"
 
 
 @pytest.fixture(params=["saved cr2", "scene pz3"])
@@ -238,6 +275,31 @@ def test_v4_morphspp_pairs_every_split_piece(v4_morphspp_source):
         assert names.slice_targets.get(piece) == piece[3:]
     assert names.collision_renames == {"Young": "PHMHeadYoung"}
     assert "FBMYoung" not in names.slice_targets
+
+
+# The owner's Michael 4, Aiko 4 and Hiro 4, each saved after injecting Morphs++ and after running
+# the unhide script (Victoria 4's was saved before it). The save records the pieces as visible,
+# so these pair only through the pieces' deltaAdd links. 49 body morphs each, against none from the shipped CR2s.
+@pytest.mark.parametrize("figure, collisions", [
+    ("Michael 4", {"ChestSize": "PBMChestSize", "Young": "PHMHeadYoung", "Jeremy": "PHMHeadJeremy"}),
+    ("Aiko 4", {"Young": "PHMHeadYoung", "Aiko4": "FHMA4AikoBase", "Realistic": "FHMA4Realistic",
+                "Stylized": "FHMA4Stylized"}),
+    ("Hiro 4", {"ChestSize": "PBMChestSize", "Young": "PHMHeadYoung", "Jeremy": "PHMHeadJeremy",
+                "Hiro4": "FHMH4HiroBase", "Realistic": "FHMH4Realistic"}),
+])
+def test_mil4_morphspp_saved_cr2_pairs_visible_pieces(figure, collisions):
+    path = _MIL4_CUSTOM / f"{figure} Morphs++.cr2"
+    if not path.is_file():
+        pytest.skip("Mil4_Figures runtime not mounted")
+    names = morph_names.read_millennium4_cr2(str(path))
+    assert names.unresolved_scripts == []
+    targets = names.slice_targets
+    assert sum(n.startswith("PBM") for n in targets) == 49
+    assert targets["PBMWaistWidth"] == "WaistWidth"
+    assert targets["PBMHipsCrest"] == "HipsCrest"
+    # DAZ labelled these two body morphs with a PHM prefix; the label is what the FBX key uses.
+    assert targets["PBMLineaAlbaCrease"] == "PHMLineaAlbaCrease"
+    assert names.collision_renames == collisions
 
 
 def test_read_millennium4_cr2_reports_unreadable_file(tmp_path):

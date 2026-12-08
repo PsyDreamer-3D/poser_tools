@@ -140,14 +140,15 @@ importing a different Millennium 4 figure, or that figure gets the wrong CR2.
 
 #### Figures with injected morph packs
 
-Morph packs like Victoria 4's Morphs++ are injected into the figure in Poser, so the figure's own
-`.cr2` doesn't have them. Their body morphs are split across body parts the same way head morphs
+Morph packs like Morphs++ (for Victoria 4, Michael 4, Aiko 4 and Hiro 4) are injected into the
+figure in Poser, so the figure's own `.cr2` doesn't have them. Their body morphs are split across body parts the same way head morphs
 are, and without them in the CR2 each dial arrives as two shape keys (`WaistWidth` and
 `PBMWaistWidth`). To fix that, save the figure as a new CR2 once its morphs are in:
 
 1. In Poser, load the figure and inject the morph pack (and any others you use).
 2. Add the figure to the library (the **+** button at the bottom of the **Figures** library). Poser
-   writes a new `.cr2` with every injected morph in it.
+   writes a new `.cr2` with every injected morph in it. Saving before or after running the unhide
+   script both work.
 3. Set that `.cr2` as **Figure CR2**, then import the FBX.
 
 The **Poser Shapekey Report** lists shape keys the CR2 doesn't have; if it lists your pack's

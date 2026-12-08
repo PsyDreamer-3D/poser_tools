@@ -32,7 +32,7 @@ or on a mesh imported some other way.
   a head morph twice: the head part under the dial's name (`MouthLaugh`) and the neck, eye and
   chest parts under the internal name (`PHMH4MouthLaugh`). The parts are merged into the dial's key.
   Which parts belong to which dial comes from the figure's CR2, so this needs **Figure CR2** set.
-  Body morphs from an injected pack like Victoria 4's Morphs++ are split the same way (`WaistWidth`
+  Body morphs from an injected pack like Morphs++ are split the same way (`WaistWidth`
   on the abdomen, `PBMWaistWidth` on the hips, chest and thighs) and are merged the same way, but
   only from a CR2 saved in Poser after injecting; see
   [Figures with injected morph packs]({% link import.md %}#figures-with-injected-morph-packs).
