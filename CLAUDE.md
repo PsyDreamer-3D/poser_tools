@@ -8,6 +8,22 @@ per-subpackage `register()`/`unregister()`, hot-reload markers, manifest-driven 
 from the `blender-addon-scaffold` skill. There is no workspace-root `AGENTS.md` yet for the wider
 PsyDreamer-3D set of add-ons; this file plus the skill are the guidance until one exists.
 
+### Blender coding standards
+
+The skill's conventions don't cite sources; Blender's own documentation is the reference behind them:
+
+- Python API, [Using Operators](https://docs.blender.org/api/current/info_gotchas_operators.html):
+  why operators are awkward to script (they act on the context, not data you pass; they return
+  only finished/cancelled; a failed poll says less than an API exception). The basis of "no
+  `bpy.ops` for data mutation".
+- Python API, [Best Practice](https://docs.blender.org/api/current/info_best_practice.html):
+  style conventions and performance advice for scripts.
+- Developer Handbook, [Python Style Guide](https://developer.blender.org/docs/handbook/guidelines/python/)
+  and, for extensions, [Add-on Guidelines](https://developer.blender.org/docs/handbook/extensions/addon_guidelines/).
+
+Where the API has no data-level equivalent, a `bpy.ops` call stays, with a comment saying why
+(the importer's exceptions are listed under Key design decisions).
+
 ## Layout
 
 Standard scaffold layout. Four things worth knowing:
@@ -207,10 +223,25 @@ Standard scaffold layout. Four things worth knowing:
   BVH importer (prior art). If it ever comes back: port those four lines, then per bone re-base on the baked rest with
   `B'(t) = K B(t) B(0)⁻¹ K⁻¹`, `K = R⁻¹ D_parent(0) R` (R the bone's armature-space rest,
   `D_parent(0)` the parent's frame-0 deformation), and re-express keys after the edit-bone fixes.
-- **A few importer steps stay on `bpy.ops`** — `object.mode_set` (edit-bone access has no data-API
-  equivalent), `armature.separate` (no way to split an armature via `bpy.data`), and one
-  `object.transform_apply` on the fresh multi-object import selection. Each is commented in place.
-  Everything else that mutates data uses `bpy.data`/`bmesh` directly.
+- **Two importer steps stay on `bpy.ops`** — `object.mode_set` (edit-bone access has no data-API
+  equivalent) and `armature.separate` (no way to split an armature via `bpy.data`). Each is
+  commented in place. Everything else that mutates data uses `bpy.data`/`bmesh` directly. The
+  0.01 scale and axis rotation used to be applied with `object.transform_apply` too; it's now
+  `apply_object_transforms()` (`core/functionsPoserFigure.py`: `Mesh.transform(…, shape_keys=True)`
+  and `Armature.transform()` on each object's world matrix, then identity matrices, parents first).
+  The operator was also what threw bone-parented props off (next bullet).
+- **Props attached to a body part stay parented to their bone** (owner, 2026-12-07). Poser
+  exports one (`ClassicBobHair` on Aiko 4's `Head`, LaFemme's `AmorHair`, NearMe's eye highlights)
+  as a mesh under the limb, and the FBX importer bone-parents it, correctly placed. Bone parenting
+  hangs an object off its bone's tail, and `transform_apply` doesn't correct a bone child when it
+  shrinks the bones 100× and turns them 90°: Aiko 4's hair landed 69.45 m from her head (0.136 m
+  from the head's centroid after the load, 69.45 m after the apply; no later armature fix moved
+  it). So `detach_bone_parented()` unparents those meshes before the transforms are applied and
+  `reattach_to_bones()` puts each back on its bone (the main armature's first, a `.NNN`-stripped
+  name allowed) once the armature fixes are done; a bone that's gone leaves the prop on the
+  armature as an object, with a warning. Ruled out (owner): binding props with a vertex group and
+  an Armature modifier, or an Armature constraint for held items, which the scope had proposed
+  (`docs/handoff-conforming-items.md`). Bone parenting is what Poser and the stock importer give.
 - **Shape-key consolidation diagnostics** go to the `"Poser Shapekey Report"` `bpy.data.texts`
   block (full itemized log) plus a one-line `self.report(…)` summary — never `print()`.
   `consolidate_poser_shapekeys()` returns a summary dict carrying that `log`.
@@ -374,10 +405,11 @@ covers Aiko 3 and LaFemme ("Beyond Millennium 4"): their CR2s hold the JCM and c
 too, which is the one thing a CR2 adds outside M4 (pairing gains nothing there, per Phase 5).
 
 `docs/handoff-conforming-items.md` — what the M4 work does with conforming hair and clothing on: what
-already works (the rest-pose bake poses conformed clothing, #62; the M4 pass skips it, #61) and what's
-open: the posed OBJ fixes the body only (decided: document, sculpt and mask), clothing morphs don't
-follow the body's dials (needs a clothed export with a body dial up), a per-mesh CR2 for clothing
-correctives (with the JCM spike), and bone-parented props (needs a detection rule).
+already works (the rest-pose bake poses conformed clothing, #62; the M4 pass skips it, #61;
+bone-parented props stay on their bone) and what's open: the posed OBJ fixes the body only
+(decided: document, sculpt and mask), clothing morphs don't follow the body's dials (needs a
+clothed export with a body dial up), and a per-mesh CR2 for clothing correctives (with the JCM
+spike).
 
 ## Branching
 
@@ -417,7 +449,9 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    no **Import Animation** checkbox, and no action is created (Dope Sheet empty). Check: mesh +
    armature import, material-slot order restored, loose verts gone, bone rolls sane, neck centered,
    conforming figures split into their own armatures; on LaFemme, the Info log lists the four lower
-   cheek/lip bones moved back to their own side. On an M4 figure (V4/M4/A4/H4 in
+   cheek/lip bones moved back to their own side. A prop attached to a body part sits where it does
+   in Poser, bone-parented, and follows that bone when posed: `Aiko4_Clothes.fbx`'s
+   `ClassicBobHair` on `Head`, with an Info line naming it. On an M4 figure (V4/M4/A4/H4 in
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
    pointing forward, and on A4/H4 the eyes fill their sockets; unticking **Use Poser Pose as Rest**
    gives the zero pose (pointed feet, V4-size eyes). Shape keys: parent/child morphs collapsed

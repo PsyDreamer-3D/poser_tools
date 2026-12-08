@@ -2,8 +2,8 @@
 
 **Status: scoped 2026-12-06; first fixes merged 2026-12-07.** Merged: the eye/jaw-driver wipe
 (#59), gap 3's tag and skip (#61), conformed clothing posed by the rest-pose bake (#62). Gap 1 is
-decided (document, no build). Open: gap 2 needs an owner decision and a test export, gap 3's
-per-mesh CR2 waits on the JCM-driver spike, and bone-parented props need a detection rule. Read `../CLAUDE.md` first; `handoff-m4-drivers.md` covers the
+decided (document, no build). Bone-parented props are fixed (2026-12-07, below). Open: gap 2
+needs an owner decision and a test export, and gap 3's per-mesh CR2 waits on the JCM-driver spike. Read `../CLAUDE.md` first; `handoff-m4-drivers.md` covers the
 eye/jaw drivers and the joint-corrective spike this touches.
 
 ## Why this exists
@@ -129,20 +129,37 @@ clothing gets the "needs the figure's CR2" pending flag and warning too.
 
 Poser exports a prop parented to a body part (`ClassicBobHair` on `Head` in `Aiko4_Clothes.fbx`) as
 a mesh Model under that limb, offset back to the world origin (`Lcl Translation` 0, −171.4, 4.2
-cm). Blender's own FBX importer places it right; this import leaves it bone-parented and it lands
-67 m below the floor (z −67.8 m), probably from the 0.01 `transform_apply`, unconfirmed. The
-owner's manual fix: clear the bone parent, parent to the armature as Object, then follow the bone.
+cm). Blender's own FBX importer places it right; this import left it bone-parented 67 m below the
+floor (z −67.8 m). The owner's manual fix: clear the bone parent, parent to the armature as
+Object, then follow the bone.
 
-**Owner's decision (2026-12-06): how it follows depends on the prop.**
+**Cause (2026-12-07): the add-on's `bpy.ops.object.transform_apply`.** The owner noted the plain
+Legacy FBX importer doesn't do this, so the add-on had to be. Measured step by step on
+`Aiko4_Clothes.fbx` (hair centroid to the centroid of the body's `Head` vertices, evaluated): 0.136
+m after the vendored load under every bone setting the add-on uses, 69.45 m after
+`transform_apply`, unchanged by every armature fix after it. A bone child hangs off its bone's
+tail, and the apply shrank `Head` from 8.42 to 0.0842 and turned it 90° without correcting the
+child's parent inverse. The stock importer never applies transforms (its armature keeps the 0.01
+scale), so it never hit this. Other bone-parented props in the test assets: LaFemme's `AmorHair`
+(`Head`), NearMe's `rHiLight`/`lHiLight` (the eyes). The runtime's props smart-parent to `head`
+(Steam Cowboy hat and goggles, Urbane earrings and piercings) or `lowerJaw` (the cigar).
+
+**Fix (owner, 2026-12-07): keep the original bone parent.** The import detaches bone-parented
+meshes before applying the transforms and re-parents each to its bone after the armature fixes
+(`detach_bone_parented()`, `reattach_to_bones()`), and `transform_apply` itself is replaced by
+`apply_object_transforms()`, since it's a `bpy.ops` data mutation (CLAUDE.md, "Blender coding
+standards"). This supersedes the decision below, kept for the record.
+
+**Superseded decision (2026-12-06): how it follows depends on the prop.**
 - **Hair props:** a vertex group named after the bone, all vertices at 1.0, plus an Armature
   modifier, the same as conformed clothing. It then renames with the bone (Rig Naming), counts as
   a bound mesh for Bake Morphs, and follows a generated rig's `DEF-` bones the same way.
 - **Props meant to be held or moved** (a sword in a hand): an Armature or Child Of constraint on
   the bone, so the prop stays a rigid object the animator can re-target or let go of.
 
-Open: how the import tells the two apart. The FBX only says "mesh under a limb". Candidates: the
-parent bone (`Head`/`Neck` → hair-like, a hand → held), the prop's name, or always the constraint
-with a button that converts to the vertex-group binding. Decide before building.
+It left open how the import would tell the two apart (parent bone, name, or a convert button).
+Keeping the bone parent needs no rule, and it's what Poser and the stock importer give; a user who
+wants either binding can still set it up by hand.
 
 ## Order
 

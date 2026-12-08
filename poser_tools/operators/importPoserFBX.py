@@ -215,12 +215,16 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             strip_trailing_digits_from_bones,
             rename_conforming_vertex_groups,
             reparent_conforming_meshes,
+            detach_bone_parented,
+            apply_object_transforms,
+            reattach_to_bones,
         )
         from ..core.functionsShapeKeys import CONFORMING_PROP
 
         wm = context.window_manager
         wm.progress_begin(0, 100)
         mirrored = []
+        reattached, unattached = [], []
 
         try:
             wm.progress_update(0)
@@ -257,10 +261,12 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             armature = next((obj for obj in imported if obj.type == 'ARMATURE'), None)
             mesh_objects = [obj for obj in imported if obj.type == 'MESH']
 
-            # Apply Poser's 1/100 scale and axis rotation while everything is still selected.
-            # Kept as bpy.ops: a correct multi-object apply across the freshly imported
-            # armature + parented meshes has no concise bpy.data equivalent.
-            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            # Props attached to a body part come in parented to its bone, which the scale
+            # apply and the bone fixes below would carry far off; they go back on the same
+            # bone at the end.
+            detached = detach_bone_parented(imported)
+            # Apply Poser's 1/100 scale and axis rotation.
+            apply_object_transforms(imported)
 
             # --- Mesh corrections ---
             n_meshes = max(len(mesh_objects), 1)
@@ -341,6 +347,8 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                     context.view_layer.objects.active = armature
 
                 armature.name = "Armature"
+                reattached, unattached = reattach_to_bones(
+                    detached, [armature, *conforming_armatures])
 
             wm.progress_update(100)
 
@@ -350,6 +358,12 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         self._report_pose_bake(context, pose_bake, obj_file)
         if mirrored:
             self.report({'INFO'}, f"Moved {len(mirrored)} bone(s) back to their own side: {', '.join(mirrored)}")
+        if reattached:
+            self.report({'INFO'}, "Kept {} prop(s) on their bone: {}".format(
+                len(reattached), ", ".join(f"{obj.name} ({bone})" for obj, bone in reattached)))
+        if unattached:
+            self.report({'WARNING'}, "Bone gone after the armature fixes; parented to the armature instead: "
+                        + ", ".join(obj.name for obj in unattached))
 
         if 'FINISHED' in result:
             # What the eye/jaw drivers need to know about this import, kept on the mesh so the
