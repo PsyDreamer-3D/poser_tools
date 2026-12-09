@@ -98,6 +98,10 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
 - **Left/right naming lives in one place, `core/naming.py`** (`to_blender_side_name()`), shared by
   the bone and vertex-group buttons.
 - **Mirrored face bones are fixed on import, not renamed** (`mirror_wrong_side_bones()`).
+- **Both midline fixes are judged in the zero pose, never in a posed rest.** When the bake rewrites
+  the file, wrong-side bones are found and mirrored there and carried by the parent's pose
+  (`_wrong_side_bones()`), and neck centering is skipped if the pose moves the neck or head joint
+  sideways (`_neck_posed_sideways()`). Without a bake both run on the armature.
 - **Poser's displayed pose is baked into the rest pose, in the parsed FBX, before import**
   (`core/fbx_rest_pose.py`, **Use Poser Pose as Rest**, default on). Conformed skeletons get the
   figure's pose by bone name (`conform_to_figure()`); binds stay rotation-free; the vendored
@@ -217,7 +221,9 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    conforming figures split into their own armatures, each named after its mesh
    (`Aiko4_Clothes.fbx`: `Skirt_Armature`, `Shirt_Armature`, `Cardigan_Armature`,
    `SocksShoes_Armature`); on LaFemme, the Info log lists the four lower
-   cheek/lip bones moved back to their own side. A prop attached to a body part sits where it does
+   cheek/lip bones moved back to their own side. On `A3_DeadRun.fbx` (a twisted running pose) it
+   lists none: `Left_Collar` stays on Poser's joint (head at x = −11 mm, not flipped to +11 mm) and
+   `Head` stays off center (x = −26 mm). A prop attached to a body part sits where it does
    in Poser, bone-parented, and follows that bone when posed: `Aiko4_Clothes.fbx`'s
    `ClassicBobHair` on `Head`, with an Info line naming it. On an M4 figure (V4/M4/A4/H4 in
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
