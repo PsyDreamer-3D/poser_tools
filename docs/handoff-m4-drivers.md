@@ -324,7 +324,9 @@ them, since the axis-map code is shared.
 1. **Ground truth (owner, in Poser).** Export FBX + OBJ for:
    - LaFemme at the default pose, and with `lThigh` `zrot` at 45 and 89 (45 tells linear from
      spline), plus 89 with **Use JCM** off;
-   - Aiko 3 at the default pose and with `lCollar` `zrot` at −50 (the collar JCM at 1).
+   - Aiko 3 at the default pose and with `lCollar` `zrot` at +50 (the collar JCM at 1; done). The
+     first version of this list said −50, which is the wrong way: the link is +0.02 per degree,
+     clamped to 0–1, so at −50 the JCM is 0 (the export confirms it).
 2. **One LaFemme JCM.** Headless: import with Use Poser Pose as Rest off, keep `JCMlThighSide89`
    (scratch-skip its deletion), add a driver (keyed F-curve on the `lThigh` rotation × the master
    switch), pose the bone, and compare the evaluated mesh to each export with the unhide metrics
@@ -343,12 +345,114 @@ them, since the axis-map code is shared.
    consolidation" for figures imported with a CR2 (see Open questions). Control dials (LaFemme's
    hand rotations) follow as their own phase, as for M4.
 
+### Spike result (2026-12-08)
+
+Exports in `Test_Poser_Assets/`: `LaFemme_Posed45`, `LaFemme_Posed89`, `LaFemme_Posed89_No_JCM`
+and `Aiko3_Posed` (lCollar +50; a first export at −50 was replaced), each FBX + OBJ. Headless, Use Poser Pose as Rest off unless said,
+JCM deletion patched out. Scripts: `jcm-spike/` in the session notes folder, not committed.
+
+**Ground truth comes in two forms.** Poser writes each JCM's driven value into the FBX
+(`DeformPercent`, rounded to whole percent): `JCMlThighSide89` 0.51 at 45° and 1.0 at 89°,
+`JCMlThighBendSide` 0.02 and 0.05, and every JCM 0 with **Use JCM** off. The OBJs are the posed
+mesh at Poser's subdivision level 1 (LaFemme: all quads, 4× the faces). Their first block is the
+FBX's vertices in FBX order, loose ones included, as level-1 vertex points; the rest are edge and
+face points. So the import's mesh with Blender's Subdivision Surface (level 1, **Use Limit
+Surface** off) maps one-to-one onto it, no nearest-neighbour guessing.
+
+**Posing Blender to Poser's angles is exact.** Converting each FBX frame-0 rotation into the
+bone's local frame gives the same mesh as the import's own rest-pose bake (0.001 mm). Away from
+the joint being bent, Blender matches Poser's OBJ to 0.01 mm (Aiko 3, after a 1.2 mm whole-body
+offset from the take's hip translation, which rotation-only posing skips).
+
+**The CR2 chain gives Poser's values.** LaFemme's thigh chain reads
+`key(lThigh zrot: 0→0, 89→1) × strength-weighted lThigh xrot × JCMmasterOverride`:
+
+| | LaFemme 45° | LaFemme 89° | 89°, Use JCM off |
+|---|---|---|---|
+| `JCMlThighSide89`, driver / Poser | 0.5056 / 0.51 | 1.0000 / 1.0 | 0 / 0 |
+| `JCMlThighBendSide`, driver / Poser | 0.0228 / 0.02 | 0.0450 / 0.05 | 0 / 0 |
+
+The same drivers read the right angles with **Use Poser Pose as Rest** on: imported at 45°, the
+rest reads (−5, 0, 45), and posing the thigh to 89° in Blender reads 89. Two-key curves are
+linear; the 45° export can't tell linear from spline with two keys, but `JCMlThighFwd80` (five
+keys) gives 0.07 at `xrot` −5 where linear gives 0.063, so multi-key curves may be splines. Not
+settled; an export at `lThigh` `xrot` −40 would.
+
+**The gain, LaFemme (per-vertex, level-1 vertex points against the OBJ):**
+
+| | 45° | 89° |
+|---|---|---|
+| JCM-region verts > 1 mm, JCMs off (today) | 824 | 855 |
+| Same, JCMs at Poser's values | 643 | 678 |
+| Mean error on those verts | 2.42 → 1.95 mm | 4.33 → 3.86 mm |
+| Whole mesh > 1 mm, JCMs driven / both sides JCM-free | | 1,006 / 1,004 |
+
+The last row is the ceiling: with the JCMs driven, Blender is as close to Poser as its skinning
+lets it be. The JCM itself moves 2,025 verts by up to 28 mm in Poser; Blender's skinned copy of it
+is within 1 mm of Poser's on all but 139. The residual is skinning, up to 71 mm at 89°, on
+`lThigh`, `hip` and `lGlute` (mean 22.7 mm on the glute). LaFemme's `lGlute` has weight-map
+smoothing zones (`smoothScaleZ`, `smoothTran` against `hip`) that FBX skin weights can't carry,
+and rebuilding them is the joint deformation the permanent ruling keeps out. So "weight maps may
+help" (above) is half right: away from those zones she bends as Poser does.
+
+**Aiko 3: the collar JCM pays off more than LaFemme's.** Her OBJ isn't subdivided, so it maps
+straight onto the mesh (FBX order, loose vertices dropped). The first export, at −50, had the JCM
+at 0 (clamped) and measured skinning only: collar mean 22 mm, up to 88 mm. Step 4's "under ~1 mm
+means no-go" doesn't apply. At +50, Poser exports `JCMlCollarBend` at 1.0, and the driver
+(`clamp(0.02 × zrot, 0, 1)`, 92 characters, simple) gives 1.0, 0.5 at 25° and 0 at −50, with the
+baked rest and without. Against the OBJ (after removing the 1.2 mm whole-body offset):
+
+| | JCM off (today) | JCM at 1 |
+|---|---|---|
+| JCM region (1,188 verts), mean | 15.8 mm | 6.6 mm |
+| JCM region, verts > 1 mm | 994 | 427 |
+| `chest`, mean / verts > 1 mm | 5.5 mm / 852 | 1.6 mm / 306 |
+| Whole mesh, verts > 1 mm | 1,353 | 786 |
+
+The collar itself stays about 20 mm off on average (up to 80 mm) either way: that's joint zones
+against FBX weights, which the JCM was never meant to fix.
+
+**What a build needs, found on the way:**
+
+- **Axis conversion.** The importer points bones at their children, so on LaFemme 118 bones'
+  local axes aren't a signed permutation of Poser's (the collar is; the thigh isn't).
+  Diffeomorphic's per-axis flip table doesn't cover that. What works: per driving joint, four
+  drivers write Poser's quaternion into custom properties on the shape-key datablock, each
+  `r = q_C ⊗ q_local ⊗ q_C⁻¹ ⊗ q₀` as a linear expression of the bone's `LOCAL_SPACE` quaternion
+  (`C` = joint frame⁻¹ × bone rest, `q₀` the baked frame-0 rotation when Use Poser Pose as Rest
+  is on, else identity; 46 characters at most). The JCM driver takes the Euler angle in the
+  joint's own order from those (43 characters for the middle angle, 70 for the outer two),
+  checked against `mathutils` on every order. `JCMlThighBendSide` comes to 158 characters.
+- **Simple expressions only.** Written with `**2`, the longer driver wasn't a simple expression,
+  so Blender would run it as Python and need **Auto Run Python Scripts**. With `x*x` all are
+  simple (`driver.is_simple_expression`).
+- **Parser: `strength`.** `valueOpTimes` and `valueOpKey` carry a `strength` (−0.009 on the `xrot`
+  product) that `core/cr2/` drops. Step 6 (`min`/`max`/`forceLimits`) is needed too: Aiko 3's
+  −50 → 0 is the clamp at work.
+- **The master switch isn't a key any more.** `ON <- Use JCM -> OFF` has no geometry, so
+  consolidation deletes it as an empty dial. It has to come back as a custom property, like
+  Diffeomorphic's hidden sliders.
+- **Left and right knee JCMs share a name.** LaFemme's `JCMKneeBend90` targetGeom sits on both
+  legs' actors, told apart only by the BODY dial its chain reads (`JCMl…`/`JCMrKneeBend90`).
+  Consolidation merges both legs into one key, and one driver can't serve both.
+- **Default-pose JCMs are lost today.** `LaFemme.fbx`'s default pose has `JCMKneeBend90` 0.09
+  and the thigh `Fwd80`s 0.05–0.06; consolidation deletes them unbaked, moving 222 verts over
+  1 mm (up to 2.76 mm). That's the case the JSM bake covers on M4, and it applies with or without
+  drivers. (`LaFemme-2026-12-06@2103.fbx` has them at 0.)
+
+Not done: step 5 (rig flow: renames, Rigify), and the five-key curve question above.
+
 ## Open questions for the owner
 
 - Answered by step 5 (2026-12-05): drivers aren't a separate option. They're built whenever the
   M4 pass runs with a CR2, at import or from the re-run button, since the CR2 that pass already
   needs is all they read. They live on `feature/m4-figures`, not `feature/poser-library`: the CR2
   parser was brought over (`CLAUDE.md`, "The CR2 parser").
+- Still open, now with numbers (spike result above): build JCM drivers? On LaFemme they take
+  the JCM region from 855 to 678 verts over 1 mm at 89°, the most skinning allows; on Aiko 3's
+  collar, from 994 to 427.
+- Still open, independent of drivers: bake dialed JCMs into the Basis before deleting them, as
+  JSMs are (LaFemme's default pose: up to 2.76 mm).
 - Still open, for steps 2-4: keep JCMs/JSMs as driven keys instead of deleting/baking them? That
   reverses two documented decisions, for M4 and, after the "Beyond Millennium 4" spike, for any
   figure imported with a CR2. Without a CR2 they're deleted as now: the **Figure CR2** field stays
