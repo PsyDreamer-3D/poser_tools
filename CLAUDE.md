@@ -403,8 +403,8 @@ prior art. Step 5 (the eye/jaw transforms head dials drive) is spiked and built;
 correctives: JSM/JCM, then MCM and control dials) aren't started. Since 2026-12-06 that spike also
 covers Aiko 3 and LaFemme ("Beyond Millennium 4"): their CR2s hold the JCM and control-dial links
 too, which is the one thing a CR2 adds outside M4 (pairing gains nothing there, per Phase 5).
-Spiked on LaFemme 2026-12-08 ("Spike result"): drivers reproduce Poser's JCM values and close the
-JCM region down to the skinning residual; Aiko 3 waits on a +50° collar export.
+Spiked 2026-12-08 ("Spike result"): on LaFemme and Aiko 3, drivers reproduce Poser's JCM values
+and close the JCM region down to the skinning residual (Aiko 3's collar: 994 → 427 verts over 1 mm).
 
 `docs/handoff-conforming-items.md` — what the M4 work does with conforming hair and clothing on: what
 already works (the rest-pose bake poses conformed clothing, #62; the M4 pass skips it, #61;

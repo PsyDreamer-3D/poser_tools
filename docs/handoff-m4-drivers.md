@@ -324,7 +324,7 @@ them, since the axis-map code is shared.
 1. **Ground truth (owner, in Poser).** Export FBX + OBJ for:
    - LaFemme at the default pose, and with `lThigh` `zrot` at 45 and 89 (45 tells linear from
      spline), plus 89 with **Use JCM** off;
-   - Aiko 3 at the default pose and with `lCollar` `zrot` at +50 (the collar JCM at 1). The
+   - Aiko 3 at the default pose and with `lCollar` `zrot` at +50 (the collar JCM at 1; done). The
      first version of this list said −50, which is the wrong way: the link is +0.02 per degree,
      clamped to 0–1, so at −50 the JCM is 0 (the export confirms it).
 2. **One LaFemme JCM.** Headless: import with Use Poser Pose as Rest off, keep `JCMlThighSide89`
@@ -348,7 +348,7 @@ them, since the axis-map code is shared.
 ### Spike result (2026-12-08)
 
 Exports in `Test_Poser_Assets/`: `LaFemme_Posed45`, `LaFemme_Posed89`, `LaFemme_Posed89_No_JCM`
-and `Aiko3_Posed` (lCollar −50), each FBX + OBJ. Headless, Use Poser Pose as Rest off unless said,
+and `Aiko3_Posed` (lCollar +50; a first export at −50 was replaced), each FBX + OBJ. Headless, Use Poser Pose as Rest off unless said,
 JCM deletion patched out. Scripts: `jcm-spike/` in the session notes folder, not committed.
 
 **Ground truth comes in two forms.** Poser writes each JCM's driven value into the FBX
@@ -395,11 +395,22 @@ smoothing zones (`smoothScaleZ`, `smoothTran` against `hip`) that FBX skin weigh
 and rebuilding them is the joint deformation the permanent ruling keeps out. So "weight maps may
 help" (above) is half right: away from those zones she bends as Poser does.
 
-**Aiko 3: not decided.** The −50 export has the collar JCM at 0 (clamped), so it says nothing
-about the JCM. It does measure her skinning against joint zones: the left collar averages 22 mm
-off (up to 88 mm), the chest up to 64 mm, the shoulder up to 29 mm. Step 4's "under ~1 mm means
-no-go" doesn't apply; the JCM test needs a +50 export. `JCMlCollarBend` at 1 moves 1,188 verts by
-up to 29.5 mm, so it's not negligible next to that residual.
+**Aiko 3: the collar JCM pays off more than LaFemme's.** Her OBJ isn't subdivided, so it maps
+straight onto the mesh (FBX order, loose vertices dropped). The first export, at −50, had the JCM
+at 0 (clamped) and measured skinning only: collar mean 22 mm, up to 88 mm. Step 4's "under ~1 mm
+means no-go" doesn't apply. At +50, Poser exports `JCMlCollarBend` at 1.0, and the driver
+(`clamp(0.02 × zrot, 0, 1)`, 92 characters, simple) gives 1.0, 0.5 at 25° and 0 at −50, with the
+baked rest and without. Against the OBJ (after removing the 1.2 mm whole-body offset):
+
+| | JCM off (today) | JCM at 1 |
+|---|---|---|
+| JCM region (1,188 verts), mean | 15.8 mm | 6.6 mm |
+| JCM region, verts > 1 mm | 994 | 427 |
+| `chest`, mean / verts > 1 mm | 5.5 mm / 852 | 1.6 mm / 306 |
+| Whole mesh, verts > 1 mm | 1,353 | 786 |
+
+The collar itself stays about 20 mm off on average (up to 80 mm) either way: that's joint zones
+against FBX weights, which the JCM was never meant to fix.
 
 **What a build needs, found on the way:**
 
@@ -429,7 +440,7 @@ up to 29.5 mm, so it's not negligible next to that residual.
   1 mm (up to 2.76 mm). That's the case the JSM bake covers on M4, and it applies with or without
   drivers. (`LaFemme-2026-12-06@2103.fbx` has them at 0.)
 
-Not done: step 5 (rig flow: renames, Rigify) and the Aiko 3 JCM test.
+Not done: step 5 (rig flow: renames, Rigify), and the five-key curve question above.
 
 ## Open questions for the owner
 
@@ -437,8 +448,9 @@ Not done: step 5 (rig flow: renames, Rigify) and the Aiko 3 JCM test.
   M4 pass runs with a CR2, at import or from the re-run button, since the CR2 that pass already
   needs is all they read. They live on `feature/m4-figures`, not `feature/poser-library`: the CR2
   parser was brought over (`CLAUDE.md`, "The CR2 parser").
-- Still open, now with LaFemme numbers (spike result above): build JCM drivers? On LaFemme
-  they take the JCM region from 855 to 678 verts over 1 mm at 89°, the most skinning allows.
+- Still open, now with numbers (spike result above): build JCM drivers? On LaFemme they take
+  the JCM region from 855 to 678 verts over 1 mm at 89°, the most skinning allows; on Aiko 3's
+  collar, from 994 to 427.
 - Still open, independent of drivers: bake dialed JCMs into the Basis before deleting them, as
   JSMs are (LaFemme's default pose: up to 2.76 mm).
 - Still open, for steps 2-4: keep JCMs/JSMs as driven keys instead of deleting/baking them? That
