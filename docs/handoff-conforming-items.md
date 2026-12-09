@@ -3,7 +3,7 @@
 **Status: scoped 2026-12-06; first fixes merged 2026-12-07.** Merged: the eye/jaw-driver wipe
 (#59), gap 3's tag and skip (#61), conformed clothing posed by the rest-pose bake (#62). Gap 1 is
 decided (document, no build). Bone-parented props are fixed (2026-12-07, below). Open: gap 2
-needs an owner decision and a test export, and gap 3's per-mesh CR2 waits on the JCM-driver spike. Read `../CLAUDE.md` first; `handoff-m4-drivers.md` covers the
+is tabled (owner, 2026-12-08), and gap 3's per-mesh CR2 waits on the JCM-driver spike. Read `../CLAUDE.md` first; `handoff-m4-drivers.md` covers the
 eye/jaw drivers and the joint-corrective spike this touches.
 
 ## Why this exists
@@ -105,6 +105,24 @@ Bake Morphs on the body bakes only the body. Two pieces:
 
 Open for the owner: on by default, or opt-in? Followers make dialing the body behave as in Poser.
 They also stop the user from dialing a clothing key on its own unless the driver is removed.
+
+**Tabled (owner, 2026-12-08).** On import the clothing's keys already sit at the export's values,
+so the outfit fits the figure as dialed in Poser; only changing a body dial in Blender afterwards
+leaves it behind. Followers would be drivers (agreed in discussion), each a single-variable
+driver reading the body key's `value`: no expression, so Blender's 255-character limit doesn't
+come into it. To settle before building, besides on-or-opt-in and the bake above:
+
+- **Names.** Conforming meshes skip the M4 pass (gap 3), so where the figure's key is renamed
+  (`Realistic` → `FHMH4Realistic`) the clothing's keeps the label. The figure's merge record
+  (`mesh["poser_shapekey_merges"]`, `renamed`) maps one to the other.
+- **Morphs the clothing lacks.** Clothing carries only the body shapes its author built, usually
+  not expressions or Morphs++. A follower can't help there. A Surface Deform modifier binding the
+  clothing to the body would follow any body change, but it stacks with the Armature modifier and
+  the clothing's own keys; not tried.
+- **Prior art, unchecked.** Whether the Diffeomorphic DAZ Importer drives clothing keys from the
+  figure's isn't verified; `handoff-m4-drivers.md` read it for corrective drivers only.
+
+Still needed to build it: a clothed export with a body dial turned up (the sync question above).
 
 ## Gap 3: one CR2 per import
 
