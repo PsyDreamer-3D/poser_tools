@@ -208,6 +208,30 @@ def reattach_to_bones(detached, armatures):
     return reattached, missing
 
 
+def name_conforming_armatures(conforming_armatures):
+    """Name each separated armature after its conforming figure: Skirt's becomes Skirt_Armature.
+
+    The FBX names a conforming figure only through its mesh (every figure's root bone is
+    "Body"), so the armature takes the name of the mesh it deforms, or, with several, the one
+    with the most vertices. An object can't share the mesh's name, hence the suffix (owner,
+    2026-12-07). Run before reparent_conforming_meshes(), which points those meshes at the
+    main armature. An armature with no mesh keeps its name. Returns {old name: new name}.
+    """
+    renamed = {}
+    for arm in conforming_armatures:
+        meshes = [obj for obj in bpy.data.objects if obj.type == 'MESH' and (
+            obj.parent is arm
+            or any(mod.type == 'ARMATURE' and mod.object is arm for mod in obj.modifiers))]
+        if not meshes:
+            continue
+        figure = max(meshes, key=lambda obj: len(obj.data.vertices)).name
+        old = arm.name
+        arm.name = f"{figure}_Armature"
+        arm.data.name = arm.name
+        renamed[old] = arm.name
+    return renamed
+
+
 def reparent_conforming_meshes(main_armature, conforming_armatures):
     """Re-parent conforming-figure meshes to the main armature; returns the meshes it moved.
 

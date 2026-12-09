@@ -214,6 +214,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             separate_armatures,
             strip_trailing_digits_from_bones,
             rename_conforming_vertex_groups,
+            name_conforming_armatures,
             reparent_conforming_meshes,
             detach_bone_parented,
             apply_object_transforms,
@@ -338,6 +339,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                         conforming_armatures,
                         context.view_layer.objects,
                     )
+                    name_conforming_armatures(conforming_armatures)
                     # Tagged so later steps can tell the figure from its hair and clothing
                     # (docs/handoff-conforming-items.md); consolidation skips the M4 CR2 pass.
                     for conf in reparent_conforming_meshes(armature, conforming_armatures):

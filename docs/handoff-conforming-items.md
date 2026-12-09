@@ -9,7 +9,8 @@ eye/jaw drivers and the joint-corrective spike this touches.
 ## Why this exists
 
 The importer has always brought in figures with conforming hair and clothing: `separate_armatures()`
-splits each conforming figure's bones into its own hidden armature, `rename_conforming_vertex_groups()`
+splits each conforming figure's bones into its own hidden armature (named after its mesh,
+`Skirt_Armature`, since 2026-12-07), `rename_conforming_vertex_groups()`
 strips the `.NNN` suffixes, and `reparent_conforming_meshes()` binds every conforming mesh's
 Armature modifier to the figure's main armature. The Millennium 4 work (rest-pose bake, posed OBJ,
 CR2 pass, eye/jaw drivers, Bake Morphs) was built and measured on figures exported alone. This
