@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from .convertToUdim import ConvertToUdim_Panel
-from .fixPoserShapekeys import FixPoserShapekeys_Panel, JointCorrectives_Panel, POSER_UL_prebake_keys
+from .fixPoserShapekeys import (
+    FixPoserShapekeys_Panel,
+    JointCorrectives_Panel,
+    POSER_UL_jcm_keys,
+    POSER_UL_prebake_keys,
+)
 from .importPoserFBX import ImportPoserFBX_Panel, draw_file_import_menu
 from .rigNaming import RigNaming_Panel, RigNamingBones_Panel, RigNamingVertexGroups_Panel
 
@@ -9,6 +14,7 @@ from .rigNaming import RigNaming_Panel, RigNamingBones_Panel, RigNamingVertexGro
 # sub-panel must be registered after its parent.
 classes = (
     POSER_UL_prebake_keys,
+    POSER_UL_jcm_keys,
     ImportPoserFBX_Panel,
     FixPoserShapekeys_Panel,
     JointCorrectives_Panel,

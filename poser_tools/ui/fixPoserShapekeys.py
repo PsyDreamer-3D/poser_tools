@@ -111,18 +111,45 @@ class JointCorrectives_Panel(bpy.types.Panel):
         if keys:
             layout.label(text="Value (set by the joints) | Poser dial" if own else
                          "Value (set by the joints)")
-            col = layout.column(align=True)
-            for name in keys:
-                row = col.row(align=True)
-                value = row.row(align=True)
-                # Greyed: the driver overwrites anything typed into it. It moves as the figure
-                # is posed, which is the point of listing it here.
-                value.enabled = False
-                value.prop(key.key_blocks[name], "value", text=name, slider=True)
-                if name in own:
-                    dial = row.row(align=True)
-                    dial.ui_units_x = 3
-                    dial.prop(key, dial_path(own[name]), text="")
+            # A scrolling list with Blender's name filter: Hiro 4 has 124 driven keys, too
+            # many for plain rows in the sidebar. POSER_UL_jcm_keys reads which keys to show,
+            # and their dials, from here rather than parsing the record once per row.
+            _LIST_STATE[key.name] = (set(keys), own)
+            layout.template_list("POSER_UL_jcm_keys", "", key, "key_blocks",
+                                 obj, "active_shape_key_index", rows=8)
+
+
+# {Key datablock name: (driven key names, {key name: its own dial property})}, refreshed by
+# JointCorrectives_Panel.draw() on every redraw for the list it draws.
+_LIST_STATE = {}
+
+
+class POSER_UL_jcm_keys(bpy.types.UIList):
+    """The driven JCM/JSM keys on a mesh: live value (greyed) and the key's own Poser dial."""
+
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
+        row = layout.row(align=True)
+        value = row.row(align=True)
+        # Greyed: the driver overwrites anything typed into it. It moves as the figure is
+        # posed, which is the point of listing it here.
+        value.enabled = False
+        value.prop(item, "value", text=item.name, slider=True)
+        prop = _LIST_STATE.get(data.name, (set(), {}))[1].get(item.name)
+        if prop is not None:
+            dial = row.row(align=True)
+            dial.ui_units_x = 3
+            dial.prop(data, f'["{bpy.utils.escape_identifier(prop)}"]', text="")
+
+    def filter_items(self, context, data, propname):
+        items = getattr(data, propname)
+        helper = bpy.types.UI_UL_list
+        driven = _LIST_STATE.get(data.name, (set(), {}))[0]
+        flags = helper.filter_items_by_name(self.filter_name, self.bitflag_filter_item, items,
+                                            "name", reverse=self.use_filter_invert)
+        if not flags:
+            flags = [self.bitflag_filter_item] * len(items)
+        flags = [f if item.name in driven else 0 for f, item in zip(flags, items)]
+        return flags, helper.sort_items_by_name(items, "name")
 
 
 class POSER_UL_prebake_keys(bpy.types.UIList):
