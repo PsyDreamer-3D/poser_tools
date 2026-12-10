@@ -309,6 +309,9 @@ def build_jcm_drivers(obj, figure_plan, log):
             "joints": sorted({f"{bone_of[i.actor]}.{i.axis}" for i in corr.chain.inputs.values()
                               if isinstance(i, erc_chain.AngleInput)}),
             "expression": corr.chain.expression,
+            # The Joint Correctives panel puts a dial only this key reads on the key's row.
+            "dials": sorted({prop for var, prop in sources.items()
+                             if isinstance(corr.chain.inputs[var], erc_chain.DialInput)}),
         }
         built.append(corr.key_name)
 

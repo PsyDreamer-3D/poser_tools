@@ -83,26 +83,44 @@ class JointCorrectives_Panel(bpy.types.Panel):
                      icon='DRIVER')
         if key is None:
             return
-        dials = record.get("dials", {})
-        if dials:
-            layout.label(text="Poser dials:")
+        dials = {prop: label for prop, label in record.get("dials", {}).items() if prop in key}
+        keys = {name: entry for name, entry in sorted(record.get("keys", {}).items())
+                if name in key.key_blocks}
+
+        # A dial only one key reads (LaFemme's per-JCM BODY dials) goes on that key's row; one
+        # read by several (her ON/OFF switch) goes above the list. Dial labels nearly repeat
+        # the key names, so two separate lists read as the same list twice.
+        readers = {}
+        for name, entry in keys.items():
+            for prop in entry.get("dials", ()):
+                readers.setdefault(prop, []).append(name)
+        own = {readers[p][0]: p for p in dials if len(readers.get(p, ())) == 1}
+        shared = [p for p in dials if p not in own.values()]
+
+        def dial_path(prop):
+            return f'["{bpy.utils.escape_identifier(prop)}"]'
+
+        if shared:
             col = layout.column(align=True)
             # The master switch first: it's the one most people want.
-            for prop, label in sorted(dials.items(), key=lambda kv: ("Master" not in kv[0], kv[1])):
-                if prop in key:
-                    col.prop(key, f'["{bpy.utils.escape_identifier(prop)}"]', text=label)
+            for prop in sorted(shared, key=lambda p: ("Master" not in p, dials[p])):
+                col.prop(key, dial_path(prop), text=dials[prop])
 
-        # The dials above are inputs and don't move when the figure is posed; the key values
-        # are what the drivers compute, so they're listed here to watch a corrective come in.
-        # Greyed because the driver overwrites anything typed into them.
-        blocks = [key.key_blocks[name] for name in sorted(record.get("keys", {}))
-                  if name in key.key_blocks]
-        if blocks:
-            layout.label(text="Driven keys:")
+        if keys:
+            layout.label(text="Value (set by the joints) | Poser dial" if own else
+                         "Value (set by the joints)")
             col = layout.column(align=True)
-            col.enabled = False
-            for block in blocks:
-                col.prop(block, "value", text=block.name, slider=True)
+            for name in keys:
+                row = col.row(align=True)
+                value = row.row(align=True)
+                # Greyed: the driver overwrites anything typed into it. It moves as the figure
+                # is posed, which is the point of listing it here.
+                value.enabled = False
+                value.prop(key.key_blocks[name], "value", text=name, slider=True)
+                if name in own:
+                    dial = row.row(align=True)
+                    dial.ui_units_x = 3
+                    dial.prop(key, dial_path(own[name]), text="")
 
 
 class POSER_UL_prebake_keys(bpy.types.UIList):
