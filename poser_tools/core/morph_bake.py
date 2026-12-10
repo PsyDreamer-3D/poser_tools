@@ -25,6 +25,7 @@ import numpy as np
 from mathutils import Matrix
 
 from .fbx_rest_pose import apply_affine, apply_linear, blend_skin_matrices
+from .jcm_drivers import driven_jcm_keys
 from .m4_dial_drivers import REST_DIALS_PROP, _armature
 
 # On the baked object: the pre-bake copy (an Object pointer, None once the user deletes it).
@@ -153,15 +154,21 @@ def _make_prebake_copy(context, obj, arm, others):
         coll.objects.link(dup)
         copies[src] = dup
 
-    # Object.copy keeps the drivers but they still read the original's keys.
-    key_map = {src.data.shape_keys: dup.data.shape_keys for src, dup in copies.items()
-               if src.data.shape_keys is not None}
-    if arm_copy is not None and arm_copy.animation_data is not None:
-        for fc in arm_copy.animation_data.drivers:
+    # Object.copy keeps the drivers but they still read the original's keys, and the JCM
+    # drivers on a copied shape-key datablock still read the original's joints and properties.
+    id_map = {src.data.shape_keys: dup.data.shape_keys for src, dup in copies.items()
+              if src.data.shape_keys is not None}
+    if arm_copy is not None:
+        id_map[arm] = arm_copy
+    holders = [arm_copy, *id_map.values()]
+    for holder in holders:
+        if holder is None or holder.animation_data is None:
+            continue
+        for fc in holder.animation_data.drivers:
             for var in fc.driver.variables:
                 for target in var.targets:
-                    if target.id in key_map:
-                        target.id = key_map[target.id]
+                    if target.id in id_map:
+                        target.id = id_map[target.id]
 
     layer = _find_layer_collection(context.view_layer.layer_collection, coll)
     if layer is not None:
@@ -239,7 +246,9 @@ def bake_morphs(context, obj, keep_undialed=True):
 
     With `keep_undialed`, keys at 0 (or muted) stay as working keys; without, every key goes.
     Head-dial keys (read by eye/jaw drivers) are always baked, even at 0: with their drivers
-    gone, a live one would reshape the face but leave the eyes and jaw behind.
+    gone, a live one would reshape the face but leave the eyes and jaw behind. JCM keys driven
+    by the joints (core/jcm_drivers.py) are never baked, either way (owner, 2026-12-09): their
+    value is the current pose's, not a look, and they stay correctives on the baked mesh.
     Raises BakeError, with nothing changed, when the mesh can't be baked.
     """
     key = obj.data.shape_keys
@@ -250,13 +259,15 @@ def bake_morphs(context, obj, keep_undialed=True):
     blocks = key.key_blocks
     arm = _armature(obj)
     curves, driven_bones, dial_keys = _dial_drivers(arm, key) if arm else ([], set(), set())
-    values = {k.name: k.value for k in blocks[1:] if k.value != 0.0 and not k.mute}
+    jcms = driven_jcm_keys(obj.data) & set(blocks.keys())
+    values = {k.name: k.value for k in blocks[1:]
+              if k.value != 0.0 and not k.mute and k.name not in jcms}
     if keep_undialed:
         baked_names = set(values) | dial_keys
         if not baked_names:
             raise BakeError(f"no shape key on {obj.name} is dialed in: nothing to bake")
     else:
-        baked_names = {k.name for k in blocks[1:]}
+        baked_names = {k.name for k in blocks[1:]} - jcms
 
     others = []
     if curves:
@@ -298,9 +309,17 @@ def bake_morphs(context, obj, keep_undialed=True):
         blend = _blend(obj, local, deform_names)
     # The current mix is Blender's own evaluation of every key (values, mutes, vertex-group
     # masks); keys at 0 add nothing, so it's the mesh with exactly the dialed keys applied.
-    mix_key = obj.shape_key_add(name="__poser_bake_mix", from_mix=True)
-    mix = _get_co(mix_key.data, n)
-    obj.shape_key_remove(mix_key)
+    # Driven JCMs are muted for it: they stay keys, and in the mix they'd be applied twice.
+    muted = {name: blocks[name].mute for name in jcms}
+    for name in jcms:
+        blocks[name].mute = True
+    try:
+        mix_key = obj.shape_key_add(name="__poser_bake_mix", from_mix=True)
+        mix = _get_co(mix_key.data, n)
+        obj.shape_key_remove(mix_key)
+    finally:
+        for name, was in muted.items():
+            blocks[name].mute = was
     baked = mix if blend is None else apply_affine(blend, mix)
 
     # Kept keys are re-expressed against the new Basis, each offset moved with the eyes/jaw;
@@ -326,7 +345,8 @@ def bake_morphs(context, obj, keep_undialed=True):
     _set_co(obj.data.vertices, baked)
     obj.data.update()
     log.append(f"{obj.name}: {len(values)} dialed key(s) folded into the mesh; "
-               f"{len(baked_names)} key(s) removed, {len(kept)} kept")
+               f"{len(baked_names)} key(s) removed, {len(kept)} kept"
+               + (f" ({len(jcms)} joint-driven JCM)" if jcms else ""))
     for name, value in sorted(values.items()):
         log.append(f"  {name} = {value:g}{'  (head dial)' if name in dial_keys else ''}")
     for name in sorted(dial_keys - set(values)):

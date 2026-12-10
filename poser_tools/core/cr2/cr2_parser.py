@@ -89,6 +89,10 @@ class ValueOperation:
     target_channel: str = ""
     delta: float = 0.0
     k: list = field(default_factory=list)
+    # Weights the source value before the op uses it (LaFemme's JCM products carry
+    # 'strength -0.009' on a joint's xrot); 1.0 when the op doesn't say. On a deltaAdd a
+    # newer Poser writes it equal to deltaAddDelta, the same factor twice (core/erc_chain.py).
+    strength: float = 1.0
 
 
 @dataclass
@@ -100,6 +104,11 @@ class Channel:
     default_val: float = 0.0
     keyed_val: Optional[float] = None   # first k-frame value of the last keys block; None if absent
     hidden: Optional[bool] = None       # 'hidden 0/1'; None if the channel never says
+    # 'min'/'max' clamp the channel's value only when forceLimits is non-zero (Aiko 3's
+    # JCMlCollarBend: forceLimits 4, 0..1, which is what stops it at -50 degrees).
+    min_val: Optional[float] = None
+    max_val: Optional[float] = None
+    force_limits: int = 0
     value_operations: list = field(default_factory=list)
     deltas: list = field(default_factory=list)
     # From 'indexes', or the parsed 'd' lines when there's no count. Set even when
@@ -1058,8 +1067,11 @@ class CR2Parser:
             elif tok == 'initValue': self.consume(); ch.default_val = self.consume_float()
             elif tok == 'hidden':
                 self.consume(); ch.hidden = bool(int(self.consume_float()))
-            elif tok in ('value', 'forceLimits', 'min', 'max',
-                         'trackable', 'static'): self.consume(); self.consume()
+            elif tok == 'forceLimits':
+                self.consume(); ch.force_limits = int(self.consume_float())
+            elif tok == 'min': self.consume(); ch.min_val = self.consume_float()
+            elif tok == 'max': self.consume(); ch.max_val = self.consume_float()
+            elif tok in ('value', 'trackable', 'static'): self.consume(); self.consume()
             elif tok == 'keys':
                 self.consume()
                 if self.peek() == '{':
@@ -1126,7 +1138,7 @@ class CR2Parser:
             if tok == 'deltaAddDelta':
                 self.consume(); vo.delta = self.consume_float()
             elif tok == 'strength':
-                self.consume(); self.consume_float()
+                self.consume(); vo.strength = self.consume_float()
             elif tok == 'beginValueKeys':
                 # valueOpKey's table: 'valueKey <in> <out>' pairs until endValueKeys.
                 self.consume()

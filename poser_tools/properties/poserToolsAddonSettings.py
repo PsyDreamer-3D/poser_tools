@@ -9,6 +9,20 @@ _LEGACY_DAZ_MODE_ITEMS = (
     ('OFF', "Force Off", "Treat as a modern figure (Genesis or newer) regardless of detection"),
 )
 
+# What consolidation does with joint-corrective morphs (JCMs, and Millennium 4's JSMs);
+# core/functionsShapeKeys.py.
+_JCM_MODE_ITEMS = (
+    ('AUTO', "Drive with CR2",
+     "With the Figure CR2, the joints drive the JCMs and JSMs as in Poser; without it they're "
+     "baked into the mesh at their Poser values and removed"),
+    ('KEEP', "Keep Without Drivers",
+     "Keep every JCM and JSM as a plain shape key at its Poser value, for driving it yourself or "
+     "from a rig"),
+    ('BAKE', "Bake and Remove",
+     "Bake the JCMs and JSMs into the mesh at their Poser values and remove them, even with the "
+     "Figure CR2 set"),
+)
+
 
 class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
     legacy_daz_mode: EnumProperty(
@@ -19,13 +33,21 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
         default='AUTO',
     )
 
+    jcm_mode: EnumProperty(
+        name="Joint Correctives",
+        description="What Consolidate Shape Keys does with joint-corrective morphs (JCMs and JSMs)",
+        items=_JCM_MODE_ITEMS,
+        default='AUTO',
+    )
+
     cr2_path: StringProperty(
         name="Figure CR2",
-        description="Required for Daz3D Millennium 4 figures (V4/M4/A4/H4): the figure's .cr2, "
-                    "in its Runtime folder. Used by Import Poser FBX and by Consolidate Shape Keys "
-                    "(where empty means the CR2 the mesh was imported with). Change it when "
-                    "importing a different Millennium 4 figure. With an injected morph pack "
-                    "(Morphs++, …), use a .cr2 saved to Poser's library after injecting",
+        description="The figure's .cr2, in its Runtime folder. Required for Daz3D Millennium 4 "
+                    "figures (V4/M4/A4/H4); on any figure with JCMs it lets the joints drive them "
+                    "(without it they're baked in). Used by Import Poser FBX and by Consolidate "
+                    "Shape Keys (where empty means the CR2 the mesh was imported with). Change it "
+                    "when importing a different figure. With an injected morph pack (Morphs++, …), "
+                    "use a .cr2 saved to Poser's library after injecting",
         # Not FILE_PATH: its built-in browser can't be limited to .cr2 files, so the panels draw
         # poser.browse_figure_file beside the field instead.
         subtype='NONE',

@@ -452,3 +452,67 @@ def test_hiro4_foot_corrective_link(hiro4):
     ops = hiro4.get_actor("lFoot").channel_map["JSMlFtBUp"].value_operations
     assert [(o.op_type, o.target_actor, o.target_channel) for o in ops] == [("deltaAdd", "lFoot", "xrot")]
     assert ops[0].delta == pytest.approx(-0.0222222)
+
+
+# --- Joint-corrective links: strength and limits (JCM drivers) ---
+
+_JCM_CHANNEL = """
+actor lThigh:1
+	{
+	channels
+		{
+		targetGeom JCMlThighBendSide
+			{
+			name JCMlThighBendSide
+			hidden 0
+			forceLimits 4
+			min -1
+			max 1
+			valueOpKey
+				Figure 3
+				lThigh:3
+				zrot
+			beginValueKeys
+				valueKey 0 0
+				valueKey 89 1
+			endValueKeys
+			valueOpTimes
+				Figure 3
+				lThigh:3
+				xrot
+			strength -0.009
+			}
+		}
+	}
+"""
+
+
+def test_value_op_strength_and_channel_limits_are_stored():
+    fig = CR2Parser.parse_text(_JCM_CHANNEL)
+    ch = fig.get_actor("lThigh").channel_map["JCMlThighBendSide"]
+    assert (ch.force_limits, ch.min_val, ch.max_val) == (4, -1.0, 1.0)
+    key, times = ch.value_operations
+    assert key.op_type == "key" and key.k == [(0.0, 0.0), (89.0, 1.0)] and key.strength == 1.0
+    assert times.op_type == "times" and times.target_channel == "xrot"
+    assert times.strength == -0.009
+
+
+def test_channel_without_limits_reports_none():
+    fig = CR2Parser.parse_text(_JCM_CHANNEL.replace("forceLimits 4\n\t\t\tmin -1\n\t\t\tmax 1\n", ""))
+    ch = fig.get_actor("lThigh").channel_map["JCMlThighBendSide"]
+    assert (ch.force_limits, ch.min_val, ch.max_val) == (0, None, None)
+
+
+def test_lafemme_jcm_product_carries_its_strength(asset_path):
+    fig = CR2Parser.parse_file(str(asset_path("LaFemme Pro tmp.cr2")), follow_scripts=True,
+                               skip_deltas=True)
+    ops = fig.get_actor("hip").channel_map["JCMlThighBendSide"].value_operations
+    assert [(o.op_type, o.target_channel, o.strength) for o in ops[:2]] == [
+        ("key", "zrot", 1.0), ("times", "xrot", -0.009)]
+
+
+def test_aiko3_collar_jcm_limits(asset_path):
+    fig = CR2Parser.parse_file(str(asset_path("!Aiko 3.cr2")), follow_scripts=True,
+                               skip_deltas=True)
+    ch = fig.get_actor("lCollar").channel_map["JCMlCollarBend"]
+    assert (ch.force_limits, ch.min_val, ch.max_val) == (4, 0.0, 1.0)

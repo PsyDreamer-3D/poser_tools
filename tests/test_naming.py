@@ -134,3 +134,21 @@ def test_add_prefix():
 ])
 def test_is_on_wrong_side(side, head_x, deform_x, wrong):
     assert naming.is_on_wrong_side(side, head_x, deform_x) is wrong
+
+
+@pytest.mark.parametrize("actor, display, expected", [
+    ("lThigh", "lThigh", "Left_Thigh"),
+    ("rShldr", "", "Right_Shoulder"),
+    ("lForeArm", "", "Left_Forearm"),
+    ("rCollar", "", "Right_Collar"),
+    ("hip", "", "Hip"),
+    ("waist", "Waist", "Waist"),
+    ("lThumb2", "", "Left_Thumb_2"),
+    ("lButtock", "Left Buttock", "Left_Buttock"),
+])
+def test_actor_bone_candidates_put_the_fbx_name_first(actor, display, expected):
+    assert naming.actor_bone_candidates(actor, display)[0] == expected
+
+
+def test_actor_bone_candidates_fall_back_to_display_and_actor_name():
+    assert naming.actor_bone_candidates("lHeel", "Left Heel Bone") == ["Left_Heel", "Left_Heel_Bone", "lHeel"]
