@@ -136,9 +136,14 @@ Exported with its morphs (**Bake all morphs** unticked), a Millennium 4 figure a
 **Import** panel before clicking **Import Poser FBX** (its folder button lists only `.cr2` files); the import dialog shows which file it will
 use under **Shape Keys**. The CR2 says which shape keys are pieces of the same head morph, and which
 dial a shared label belongs to. The FBX records neither, and guessing from the names merged morphs
-that don't belong together. The CR2 is only read if the FBX has Millennium 4 morph names, so it's
-safe to leave set for other figures. It stays set for the whole .blend, though: change it before
-importing a different Millennium 4 figure, or that figure gets the wrong CR2.
+that don't belong together. It stays set for the whole .blend, though: change it before importing a
+different figure, or that figure gets the wrong CR2. One that doesn't match the figure (it names
+fewer than half its JCMs, or its body parts aren't the armature's bones) is ignored for JCMs, with a
+warning.
+
+Any figure with joint-corrective morphs (JCMs), like LaFemme or Aiko 3, uses its CR2 too: with it
+the JCMs follow the joints as in Poser, and without it they're folded into the mesh. See
+[Joint correctives]({% link shape-keys.md %}#joint-correctives).
 
 #### Figures with injected morph packs
 

@@ -21,9 +21,11 @@ or on a mesh imported some other way.
   duplicate suffix) become one shape key with the parent's name.
 - **Children without a parent are kept.** If the full-body parent isn't in the file, the child becomes
   an ordinary shape key of its own, renamed without the child marker.
-- **Joint-corrective morphs (JCMs) are removed.** In Poser a bone's rotation drives them. The FBX
-  export keeps the shape but not that link, so in Blender they would never move. Removing them clears
-  a lot of clutter (156 of 196 shape keys on LaFemme).
+- **Joint-corrective morphs (JCMs) follow the joints, given the figure's CR2.** In Poser a bone's
+  rotation drives them. The FBX export keeps the shape but not that link; the CR2 has it, so with
+  **Figure CR2** set the import adds drivers that turn each JCM up as its joint bends, as Poser
+  does (see [Joint correctives](#joint-correctives) below). Without the CR2 they'd never move, so
+  the amount Poser's pose gives them is folded into the base shape and the sliders are removed.
 - **Millennium 4 joint correctives (JSMs) are folded in, then removed.** They're the same kind of
   morph as JCMs, but Poser exports some of them already turned up by the figure's default pose (on
   Hiro 4, the feet and thighs). Their current amount is added to the base shape first, so the figure
@@ -65,10 +67,36 @@ The add-on works out which shape keys belong together from their names, because 
 record it. It's right for every figure tested, but it's a reconstruction, not Poser's own data.
 Millennium 4 head morphs are the exception: there it reads Poser's own data from the figure's CR2.
 
+## Joint correctives
+
+With **Figure CR2** set, every JCM the CR2 describes stays a shape key, driven by the joints it
+reads (the knee's bend, the thigh's side-to-side turn) through the same math Poser uses. Pose the
+figure and the corrective shapes come in: on LaFemme, `JCMlThighSide89` reaches 1 with the left
+thigh out to the side at 89°, and on Aiko 3 `JCMlCollarBend` reaches 1 with the collar raised 50°.
+Driven keys show purple in the shape-key list; you don't set them by hand.
+
+Where Poser drives one JCM differently on different body parts, it stays one shape key per part.
+LaFemme's knee corrective comes in as `JCMlKneeBend90` and `JCMrKneeBend90`, after the dials that
+turn each one up; parts that differ some other way get the body part's name added
+(`JCMlArmUpBack.neck`).
+
+Dials the JCMs read are in the **Joint Correctives** sub-panel of **Shape Key Consolidation**. On
+LaFemme that's her `ON <- Use JCM -> OFF` switch, which turns every JCM off at 1, and one dial per JCM
+that adds to it, as in Poser.
+
+The drivers follow bone renames (**Add .L/.R Suffixes**) and survive **Bake Morphs**, which never
+bakes a driven JCM. They read the imported armature's bones, though, so a rig generator that builds
+a new deforming armature (Rigify, CloudRig) leaves them reading the old one.
+
+A JCM table with more than two steps (LaFemme's `JCMlThighFwd80`) is followed in straight lines
+between its steps; Poser may curve between them, which leaves the shape up to about 1 % short.
+JCMs on Millennium 4 figures aren't driven yet: they're folded in and removed as before.
+
 ## The report
 
 Each run writes a **Poser Shapekey Report** text block: what was merged into what, what was kept or
-renamed, which JCMs, JSMs and empty morphs were removed, and whether the figure was treated as a legacy Daz3D figure. Open a
+renamed, which JCMs are driven by which joints (`JCM drivers: …`) and which were folded in, which
+JSMs and empty morphs were removed, and whether the figure was treated as a legacy Daz3D figure. Open a
 Text Editor and pick it from the list.
 
 On a Millennium 4 figure it also says whether the CR2 was read, which head-morph pieces were merged
@@ -82,6 +110,8 @@ What was merged is also saved on the mesh (`poser_shapekey_merges` in the mesh's
 
 Select the figure mesh and click **Consolidate Shape Keys** in the **Shape Key Consolidation** panel. A mesh that's
 already been consolidated is left alone, with a message saying so. To start over, re-import.
+JCMs folded in because **Figure CR2** wasn't set can't come back that way: set it and import again
+(or import with **Consolidate Shape Keys** off, set it, and click the button).
 
 One exception: a Millennium 4 figure imported without its CR2. The panel says it needs one. Set
 **Figure CR2** to the figure's `.cr2` and click **Consolidate Shape Keys**: only the Millennium 4
