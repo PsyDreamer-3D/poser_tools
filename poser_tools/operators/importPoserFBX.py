@@ -341,7 +341,8 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                     )
                     name_conforming_armatures(conforming_armatures)
                     # Tagged so later steps can tell the figure from its hair and clothing
-                    # (docs/handoff-conforming-items.md); consolidation skips the M4 CR2 pass.
+                    # (developer docs, "Conforming Hair & Clothing"); consolidation skips the
+                    # M4 CR2 pass.
                     for conf in reparent_conforming_meshes(armature, conforming_armatures):
                         conf.data[CONFORMING_PROP] = True
                     for arm_obj in conforming_armatures:

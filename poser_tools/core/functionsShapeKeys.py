@@ -22,8 +22,9 @@ _PBM_RE = re.compile(r'^PBM')
 # figure is already known to be legacy Daz) -- this one is used to detect
 # that in the first place, so it needs to reject a coincidental lowercase-p
 # morph name on a modern figure. Real M3/M4 exports always follow p+PascalCase
-# ("pStylized", "pNavelRaise"); see docs/handoff-shapekey-improvements.md for
-# the LaFemme/Aiko3 numbers this was validated against.
+# ("pStylized", "pNavelRaise"); see the developer docs' "Shape-Key
+# Consolidation" page (CLAUDE.md links it) for the LaFemme/Aiko3 numbers
+# this was validated against.
 _P_PREFIX_RE = re.compile(r'^p[A-Z]')
 
 # Real data shows no gray zone (0 matches on modern figures, hundreds on

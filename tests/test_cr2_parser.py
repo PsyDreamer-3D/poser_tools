@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for core/cr2/cr2_parser.py — pure Python, no bpy, no Blender needed.
 
-Covers the internal_name space-token fix (docs/handoff-shapekey-improvements.md
+Covers the internal_name space-token fix (developer docs, "Shape-Key Consolidation",
 Phase 5): CR2Parser._parse_channel() used to truncate and drop the body of any
 targetGeom channel whose internal_name contains a space. And, for Phase 7, DAZ
 Millennium 4 readScript chains: spliced files, channels merged across files,
@@ -255,7 +255,7 @@ def test_a_bare_file_line_in_a_shader_node_does_not_end_the_material_early():
     assert figure.materials["scope"].shader_tree.nodes
 
 
-# --- Millennium 4 readScript chains (docs/handoff-shapekey-improvements.md Phase 7) ---
+# --- Millennium 4 readScript chains ("Shape-Key Consolidation" developer docs, Phase 7) ---
 
 def _write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)

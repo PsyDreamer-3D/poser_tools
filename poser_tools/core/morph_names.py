@@ -24,7 +24,8 @@ keys belong together, and what to call them, comes from the figure's CR2
   (FBMH4HiroRealistic on BODY, FHMH4Realistic on the head), on Aiko 4 also "Stylized". Only the
   head channel has geometry, so the FBX key "Realistic" is the head morph.
 
-docs/handoff-shapekey-improvements.md, Phase 7, has the trace these rules come from.
+The developer docs' "Shape-Key Consolidation" page (CLAUDE.md links it), Phase 7, has the trace
+these rules come from.
 """
 
 import re

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
-# Adapted from PsyDreamer-3D/cr2_importer (unmaintained); see
-# docs/handoff-shapekey-improvements.md Phase 5 for why this moved here and
+# Adapted from PsyDreamer-3D/cr2_importer (unmaintained); see the developer docs'
+# "Shape-Key Consolidation" page (CLAUDE.md links it), Phase 5, for why this moved here and
 # what changed (the internal_name space-token fix in _parse_channel()). Moved onto the main line
 # from feature/poser-library for Millennium 4 consolidation, which added readScript following,
 # channel merging, every valueOp kind, `hidden` and skip_deltas (Phase 7 of the same doc).
