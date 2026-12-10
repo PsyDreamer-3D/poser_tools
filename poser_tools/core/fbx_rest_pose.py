@@ -296,6 +296,7 @@ class PoseBakePlan:
     array_writes: list = field(default_factory=list)   # (elem, new values)
     lcl_writes: list = field(default_factory=list)     # (Model elem, prop, [x, y, z])
     summary: dict = field(default_factory=dict)
+    posed_values: dict = field(default_factory=dict)   # the pose baked in, figure and items
 
 
 def _p70_value(elem, prop):
@@ -303,6 +304,103 @@ def _p70_value(elem, prop):
     p70 = _first(elem, b"Properties70")
     entry = next((e for e in (p70.elems if p70 is not None else ()) if e.props[0] == prop), None)
     return [float(x) for x in entry.props[4:]] if entry is not None else None
+
+
+def _transform_tools(root, graph):
+    """``(transform_data, world_matrices)`` for the importer's own transform math.
+
+    ``transform_data(model_id, overrides)`` is the importer's preprocessed transform of a
+    Model, with ``{Lcl prop: [x, y, z]}`` overrides; ``world_matrices(overrides)`` maps every
+    Model uuid to its world matrix (FBX axes) with ``{uuid: overrides}`` applied.
+    """
+    from mathutils import Matrix
+    from ..vendor.io_scene_fbx import import_fbx
+
+    by_id = graph.by_id
+    model_template = None
+    definitions = _first(root, b"Definitions")
+    for d in (definitions.elems if definitions is not None else ()):
+        if d.id == b"ObjectType" and d.props[0] == b"Model":
+            template = _first(d, b"PropertyTemplate")
+            model_template = _first(template, b"Properties70") if template is not None else None
+
+    def transform_data(model_id, overrides=None):
+        elem = by_id[model_id]
+        td = import_fbx.blen_read_object_transform_preprocess(
+            (_first(elem, b"Properties70"), model_template), elem, Matrix(), True)
+        if overrides:
+            td = td._replace(**{_LCL_FIELDS[prop]: list(v) for prop, v in overrides.items()})
+        return td
+
+    def world_matrices(overrides):
+        # Same composition as the importer: children inherit the parent's matrix
+        # without its geometric transform.
+        cache = {}
+
+        def world(model_id):
+            if model_id not in cache:
+                td = transform_data(model_id, overrides.get(model_id))
+                matrix, matrix_as_parent, _ = import_fbx.blen_read_object_transform_do(td)
+                parent_id = graph.parent.get(model_id)
+                parent_as_parent = world(parent_id)[1] if parent_id is not None else Matrix()
+                cache[model_id] = (parent_as_parent @ matrix, parent_as_parent @ matrix_as_parent)
+            return cache[model_id]
+
+        return {mid: world(mid)[0] for mid, e in by_id.items() if e.id == b"Model"}
+
+    return transform_data, world_matrices
+
+
+def _skeletons(graph):
+    """``{root limb uuid: [limb uuids]}``, one entry per skeleton in the file."""
+    skeletons = {}
+    for mid, elem in graph.by_id.items():
+        if not _is_limb(elem):
+            continue
+        top = mid
+        while top in graph.parent:
+            top = graph.parent[top]
+        skeletons.setdefault(top, []).append(mid)
+    return skeletons
+
+
+def joint_frames(root, posed_values=None):
+    """Each figure bone's Poser joint frame at the rest the import will build; see joint_frames.py.
+
+    ``{bone name: frame_record()}``, for the skeleton with the most bones (the figure; a
+    conformed item's skeleton repeats its names). *posed_values* is what the rest-pose bake
+    bakes in (plan_pose_bake()'s pose), or None when the rest stays the zero pose. Then a
+    joint's frame is its parent's posed world rotation times its PreRotation, and its Poser
+    rotation at rest is its frame-0 Lcl Rotation; without the bake, the zero-pose parent and
+    identity. Call it before apply_pose_bake() rewrites the tree.
+    """
+    import math
+    from mathutils import Euler
+    from . import joint_frames as jf
+
+    graph = _index(root)
+    by_id = graph.by_id
+    skeletons = _skeletons(graph)
+    if not skeletons:
+        return {}
+    figure = skeletons[max(skeletons, key=lambda r: len(skeletons[r]))]
+    transform_data, world_matrices = _transform_tools(root, graph)
+    world = world_matrices(posed_values or {})
+
+    out = {}
+    for mid in figure:
+        td = transform_data(mid)
+        parent_id = graph.parent.get(mid)
+        parent = np.array(world[parent_id].to_3x3()) if parent_id is not None else np.eye(3)
+        pre = np.array(Euler([math.radians(x) for x in td.pre_rot], 'XYZ').to_matrix())
+        J = jf.CONV @ jf.orthonormal(parent) @ pre
+        order = jf.FBX_ORDER.get(int((_p70_value(by_id[mid], b"RotationOrder") or [0])[0]), "XYZ")
+        q0 = (1.0, 0.0, 0.0, 0.0)
+        rot = (posed_values or {}).get(mid, {}).get(b"Lcl Rotation")
+        if rot is not None:
+            q0 = tuple(jf.quat_from_matrix(jf.euler_matrix(rot, order)))
+        out[_name(by_id[mid])] = jf.frame_record(J, order, q0)
+    return out
 
 
 def conform_to_figure(root, posed_values):
@@ -322,14 +420,7 @@ def conform_to_figure(root, posed_values):
     """
     graph = _index(root)
     by_id = graph.by_id
-    skeletons = {}
-    for mid, elem in by_id.items():
-        if not _is_limb(elem):
-            continue
-        top = mid
-        while top in graph.parent:
-            top = graph.parent[top]
-        skeletons.setdefault(top, []).append(mid)
+    skeletons = _skeletons(graph)
     if len(skeletons) < 2:
         return posed_values, []
 
@@ -387,37 +478,7 @@ def plan_pose_bake(root, posed_obj=None):
     graph = _index(root)
     by_id = graph.by_id
     posed_values, conformed = conform_to_figure(root, frame0_values(root))
-
-    model_template = None
-    definitions = _first(root, b"Definitions")
-    for d in (definitions.elems if definitions is not None else ()):
-        if d.id == b"ObjectType" and d.props[0] == b"Model":
-            template = _first(d, b"PropertyTemplate")
-            model_template = _first(template, b"Properties70") if template is not None else None
-
-    def transform_data(model_id, overrides=None):
-        elem = by_id[model_id]
-        td = import_fbx.blen_read_object_transform_preprocess(
-            (_first(elem, b"Properties70"), model_template), elem, Matrix(), True)
-        if overrides:
-            td = td._replace(**{_LCL_FIELDS[prop]: list(v) for prop, v in overrides.items()})
-        return td
-
-    def world_matrices(overrides):
-        # Same composition as the importer: children inherit the parent's matrix
-        # without its geometric transform.
-        cache = {}
-
-        def world(model_id):
-            if model_id not in cache:
-                td = transform_data(model_id, overrides.get(model_id))
-                matrix, matrix_as_parent, _ = import_fbx.blen_read_object_transform_do(td)
-                parent_id = graph.parent.get(model_id)
-                parent_as_parent = world(parent_id)[1] if parent_id is not None else Matrix()
-                cache[model_id] = (parent_as_parent @ matrix, parent_as_parent @ matrix_as_parent)
-            return cache[model_id]
-
-        return {mid: world(mid)[0] for mid, e in by_id.items() if e.id == b"Model"}
+    transform_data, world_matrices = _transform_tools(root, graph)
 
     static = world_matrices({})
     posed = world_matrices(posed_values)
@@ -434,7 +495,7 @@ def plan_pose_bake(root, posed_obj=None):
             if (static_local.to_scale() - posed_local.to_scale()).length > _MOVED_EPS:
                 scaled.append(_name(by_id[mid]))
 
-    plan = PoseBakePlan(summary={
+    plan = PoseBakePlan(posed_values=posed_values, summary={
         # By name: a conformed item's bones repeat the figure's names.
         "bones_moved": sorted(set(moved)), "bones_scaled": sorted(set(scaled)), "conformed": conformed,
         "meshes": 0, "shape_keys": 0, "skipped": [], "posed_obj": None,
@@ -644,11 +705,18 @@ class PoseBakeResult:
     # What happened to the posed OBJ, None if none was given; set even when it couldn't
     # be read: {"status": "used"/"refused"/"unused", "message"/"max_mm"..., "parts": [...]}.
     posed_obj: dict = None
+    # joint_frames() of the figure at the rest the import builds, for JCM drivers; empty
+    # with joint_frames_error set if they couldn't be read (the import goes on without).
+    joint_frames: dict = field(default_factory=dict)
+    joint_frames_error: str = ""
 
 
 @contextlib.contextmanager
 def poser_pose_baked(enabled, posed_obj_path=""):
     """While active, every vendored ``parse_fbx.parse`` call bakes Poser's pose into the parsed tree.
+
+    With *enabled* off nothing is baked; either way ``result.joint_frames`` gets the
+    figure's joint frames (joint_frames()) for the rest the import builds.
 
     *posed_obj_path* is an optional OBJ Poser exported in the same pose; see
     plan_pose_bake(). One that can't be read is reported in ``result.posed_obj``
@@ -667,12 +735,8 @@ def poser_pose_baked(enabled, posed_obj_path=""):
     half-rewritten file through.
     """
     result = PoseBakeResult()
-    if not enabled:
-        yield result
-        return
-
     posed_obj = None
-    if posed_obj_path:
+    if enabled and posed_obj_path:
         try:
             posed_obj = read_obj_vertices(posed_obj_path)
         except (OSError, ValueError) as exc:
@@ -681,14 +745,26 @@ def poser_pose_baked(enabled, posed_obj_path=""):
     from ..vendor.io_scene_fbx import parse_fbx
     original_parse = parse_fbx.parse
 
+    def read_frames(root, posed_values):
+        # Before the bake rewrites Lcl values; a failure only costs the JCM drivers.
+        try:
+            result.joint_frames = joint_frames(root, posed_values)
+        except Exception as exc:
+            result.joint_frames_error = f"{type(exc).__name__}: {exc}"
+
     def parse_and_bake(*args, **kwargs):
         root, version = original_parse(*args, **kwargs)
+        if not enabled:
+            read_frames(root, None)
+            return root, version
         try:
             plan = plan_pose_bake(root, posed_obj)
         except Exception as exc:
             result.error = exc
             result.traceback = traceback.format_exc()
+            read_frames(root, None)
             return root, version
+        read_frames(root, plan.posed_values if plan.summary.get("bones_moved") else None)
         result.summary = apply_pose_bake(plan)
         if plan.summary.get("posed_obj") is not None:
             result.posed_obj = plan.summary["posed_obj"]
