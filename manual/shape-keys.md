@@ -27,10 +27,10 @@ or on a mesh imported some other way.
   does (see [Joint correctives](#joint-correctives) below). Without the CR2 they'd never move, so
   the amount Poser's pose gives them is folded into the base shape and the sliders are removed.
   **Joint Correctives** changes that (below).
-- **Millennium 4 joint correctives (JSMs) are folded in, then removed.** They're the same kind of
-  morph as JCMs, but Poser exports some of them already turned up by the figure's default pose (on
-  Hiro 4, the feet and thighs). Their current amount is added to the base shape first, so the figure
-  keeps Poser's shape, and then the sliders go.
+- **Millennium 4 joint correctives (JSMs) are treated like JCMs.** With the CR2 they follow the
+  joints. Poser exports some of them already turned up by the figure's default pose (on Hiro 4, the
+  feet and thighs), and the drivers give them those same amounts at rest, so the figure keeps
+  Poser's shape. Without the CR2 that amount is folded into the base shape and the sliders go.
 - **Millennium 4 head morphs become one shape key.** An export made after the unhide script carries
   a head morph twice: the head part under the dial's name (`MouthLaugh`) and the neck, eye and
   chest parts under the internal name (`PHMH4MouthLaugh`). The parts are merged into the dial's key.
@@ -81,8 +81,9 @@ LaFemme's knee corrective comes in as `JCMlKneeBend90` and `JCMrKneeBend90`, aft
 turn each one up; parts that differ some other way get the body part's name added
 (`JCMlArmUpBack.neck`).
 
-The **Joint Correctives** sub-panel of **Shape Key Consolidation** lists each driven JCM with its
-current value, greyed because the joints set it: pose the figure and watch them change. Beside a
+The **Joint Correctives** sub-panel of **Shape Key Consolidation** lists each driven JCM (and JSM)
+with its current value, greyed because the joints set it: pose the figure and watch them change.
+The list scrolls, and its filter (the small arrow under it) finds a key by name; Hiro 4 has 124. Beside a
 value is the Poser dial that JCM reads, which you set by hand as in Poser and which adds to what the
 joint gives. Dials read by more than one JCM sit above the list: on LaFemme, her
 `ON <- Use JCM -> OFF` switch, which turns every JCM off at 1, and the few dials her split JCMs share.
@@ -94,7 +95,9 @@ a new deforming armature (Rigify, CloudRig) leaves them reading the old one.
 
 A JCM table with more than two steps (LaFemme's `JCMlThighFwd80`) is followed in straight lines
 between its steps; Poser may curve between them, which leaves the shape up to about 1 % short.
-JCMs on Millennium 4 figures aren't driven yet: they're folded in and removed as before.
+On Hiro 4 and Michael 4, DAZ's left-thumb correctives (`JCMlThmbSBkTi`, `JCMlThmbSFwTi`) multiply
+by the thumb's side-to-side amount twice where the right thumb's do it once, so the left one comes
+in more slowly. That's how DAZ's CR2 is written and how Poser runs it, so it's kept.
 
 ### Choosing what happens to JCMs
 
@@ -112,8 +115,8 @@ panel, picks one of three:
 ## The report
 
 Each run writes a **Poser Shapekey Report** text block: what was merged into what, what was kept or
-renamed, which JCMs are driven by which joints (`JCM drivers: …`) and which were folded in, which
-JSMs and empty morphs were removed, and whether the figure was treated as a legacy Daz3D figure. Open a
+renamed, which JCMs and JSMs are driven by which joints (`JCM drivers: …`) and which were folded
+in, which empty morphs were removed, and whether the figure was treated as a legacy Daz3D figure. Open a
 Text Editor and pick it from the list.
 
 On a Millennium 4 figure it also says whether the CR2 was read, which head-morph pieces were merged

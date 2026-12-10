@@ -93,8 +93,8 @@ on **Drive with CR2**; without the CR2 they're folded into the mesh and removed,
 Shapekey Report** says so. Set it and import again. To keep them as plain shape keys with no CR2,
 choose **Keep Without Drivers**. If
 the report says `JCM drivers not built`, it gives the reason: usually the CR2 is another figure's,
-or the armature was imported by an older version of the add-on. On Millennium 4 figures JCMs aren't
-driven yet. If they're driven but stop following after rigging, the rig generator made a new
+or the armature was imported by an older version of the add-on. Millennium 4 JSMs work the same
+way. If they're driven but stop following after rigging, the rig generator made a new
 armature; the drivers read the imported one.
 
 ### A body morph is two shape keys (Morphs++ and other injected packs)

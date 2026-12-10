@@ -123,7 +123,8 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   `obj["morphs_consolidated"]` stays the re-run guard.
 - **JCM morphs are driven from the joints when the CR2 is set, else baked into the Basis and
   deleted** (owner, 2026-12-09; `is_jcm_shapekey()`, `startswith('JCM')`, not a substring test).
-  `core/erc_chain.py` turns each chain into a simple driver expression; `core/joint_frames.py` maps
+  `core/erc_chain.py` turns each chain into a simple driver expression (a deltaAdd's factor is
+  `deltaAddDelta`; a newer Poser's saved CR2 repeats it as `strength`, so it isn't applied twice); `core/joint_frames.py` maps
   a bone's local rotation to Poser's joint angles from frames the import stores on the armature
   (`arm["poser_joint_frames"]`, read before the rest-pose bake); `core/jcm_drivers.py` builds three
   driver layers on the shape-key datablock (joint quaternion, Euler angle, key value) and the
@@ -133,11 +134,14 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   whose joints mostly aren't bones, is ignored with a warning. Multi-key tables are linear (Poser
   may use a spline: `JCMlThighFwd80` is 0.013 low). Bake Morphs never bakes a driven JCM. Bone
   renames carry through (Blender renames driver bone targets); a generated rig doesn't, nothing
-  retargets yet. Millennium 4 JCMs stay baked until the JSM step. **Joint Correctives** (`jcm_mode`,
-  import dialog and panel) overrides it: `KEEP` sends JCMs through the parent/child pass as plain
-  keys (`keep_jcm`), `BAKE` bakes them even with a CR2.
-- **JSM morphs (Millennium 4 joint correctives) are baked into the Basis, then deleted**
-  (`bake_and_remove_shapekeys()`, shared with undriven JCMs).
+  retargets yet. **Joint Correctives** (`jcm_mode`, import dialog and panel) overrides it: `KEEP`
+  sends JCMs and JSMs through the parent/child pass as plain keys (`keep_jcm`), `BAKE` bakes them
+  even with a CR2.
+- **JSM morphs (Millennium 4 joint correctives) are driven like JCMs** (`PREFIXES`; owner,
+  2026-12-10), else baked into the Basis and deleted (`bake_and_remove_shapekeys()`). At rest the
+  drivers give back the values Poser exports for the default pose (Hiro 4's feet 0.44), so no
+  bake is needed. DAZ's left-thumb JCMs read the side factor twice (`lThumb1` and `lHand`); it's
+  driven as written, as Poser runs it.
 - **Millennium 4 figures need their CR2, which decides head-morph pairing and label renames**
   (`millennium4_cr2_names()`, `apply_millennium4_cr2_names()`). Without one the pass waits
   (`obj["poser_m4_cr2_pending"]`) for the re-run button (`finish_millennium4_names()`); conforming
@@ -214,13 +218,14 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
    pointing forward, and on A4/H4 the eyes fill their sockets; unticking **Use Poser Pose as Rest**
    gives the zero pose (pointed feet, V4-size eyes). Shape keys: parent/child morphs collapsed
-   into single sliders, no `.001`-suffixed, `JCM…` or empty keys left, a **Poser Shapekey Report** text
+   into single sliders, no `.001`-suffixed or empty keys left (no `JCM…`/`JSM…` keys without a CR2), a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
    An M4 figure exported after `poser_scripts/unhide_morphs_for_fbx.py`, with **Figure CR2** in the
    **Import** panel set to its `.cr2` (its folder button lists only `.cr2` files, **Poser Pose
    OBJ**'s only `.obj`; the import dialog shows the CR2's name under Shape Keys) (Hiro 4: `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`): one full-body key
-   (`FBMH4HiroBody` on Hiro 4) at its Poser value, no `JSM…` keys, no `PHMH4…`/`FHMH4…` piece beside
+   (`FBMH4HiroBody` on Hiro 4) at its Poser value, the `JSM…`/`JCM…` keys driven (124 by 20 joints;
+   `JSMlFtBUp` at 0.44 at rest), no `PHMH4…`/`FHMH4…` piece beside
    its head key (`MouthLaugh`), `FHMH4Realistic` and `FHMH4HiroBase` instead of `Realistic` and
    `Hiro4`, `Stylized1` kept, `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
    morph names)` in the report, no right-eye distortion from the eyebrow slice, and with **Use Poser
@@ -243,11 +248,12 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    mouth as it did before. **Bake Morphs** is greyed on a mesh with no shape keys and refuses one
    with nothing dialed; on a non-M4 figure (Aiko 3) it bakes the dialed keys with no bone changes.
    Victoria 4 with Morphs++ (`Victoria4_Morphs++.fbx`) and the CR2 saved from Poser's library after
-   injecting (`Libraries/Character/Custom/Victoria 4 Morphs++.cr2` in the M4 runtime): no `WaistWidth`/`PBMWaistWidth`-style pairs left (342 keys), `Young` renamed
+   injecting (`Libraries/Character/Custom/Victoria 4 Morphs++.cr2` in the M4 runtime): no `WaistWidth`/`PBMWaistWidth`-style pairs left (361 keys, 19 driven JCMs; 342 with **Bake and Remove**), `Young` renamed
    `PHMHeadYoung`, `FBMYoung` kept. With the shipped `Victoria 4.2.cr2` instead, the 63 pairs stay
    and the report says to save a CR2 after injecting. The same for `Michael4_`, `Aiko4_` and
    `Hiro4_Morphs++.fbx` with `Custom/{Michael,Aiko,Hiro} 4 Morphs++.cr2` (saved after unhiding,
-   so their pieces are visible): 348, 476 and 488 keys, `ChestSize` → `PBMChestSize` and `Jeremy` →
+   so their pieces are visible): 476, 495 and 612 keys (128, 19 and 124 driven; 348, 476 and 488
+   with **Bake and Remove**, the rest shape within 0.12 mm either way), `ChestSize` → `PBMChestSize` and `Jeremy` →
    `PHMHeadJeremy` on Michael and Hiro; Aiko and Hiro keep `BrowInnerUpL` beside
    `PHMBrowInnerUpL` (separate morphs).
    JCM drivers: LaFemme (`LaFemme.fbx`, **Figure CR2** `LaFemme Pro tmp.cr2`) and Aiko 3
@@ -255,10 +261,11 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    (LaFemme 39 keys, 8 joints; Aiko 3 10 keys, 12 joints), the keys show purple (driven), and
    LaFemme's knee JCM is two keys, `JCMlKneeBend90` and `JCMrKneeBend90`. Rotate `Left_Thigh` out to
    the side: `JCMlThighSide89` rises to 1 near 89° (0.51 at 45°, as Poser). **Shape Key
-   Consolidation** → **Joint Correctives** is one list of the driven keys' live values, each with its own dial
-   beside it and shared dials above (Aiko 3: no dials); `ON <- Use JCM -> OFF` at 1 sends them all to 0. Aiko 3's `Left_Collar` up 50° gives `JCMlCollarBend` 1. **Add .L/.R Suffixes** on the
+   Consolidation** → **Joint Correctives** is one scrolling, filterable list of the driven keys' live
+   values, each with its own dial beside it and shared dials above (Aiko 3: no dials; Hiro 4: 124
+   rows); `ON <- Use JCM -> OFF` at 1 sends them all to 0. Aiko 3's `Left_Collar` up 50° gives `JCMlCollarBend` 1. **Add .L/.R Suffixes** on the
    armature: the drivers still follow. **Bake Morphs** with a morph dialed keeps every JCM key and
-   driver. Without **Figure CR2**: no `JCM…` keys, and the report says they were baked.
+   driver. Without **Figure CR2**: no `JCM…`/`JSM…` keys, and the report says they were baked.
    **Joint Correctives** → **Keep Without Drivers** on LaFemme, with or without the CR2: 34 plain
    `JCM…` keys, no drivers, `JCMKneeBend90` at 0.09; **Bake and Remove** with the CR2: none, 10
    baked.

@@ -8,9 +8,8 @@ from ..core.functionsShapeKeys import (
     finish_millennium4_names,
     format_consolidation_summary,
     is_conforming,
-    is_jcm_shapekey,
 )
-from ..core.jcm_drivers import MILLENNIUM4_JCM_NOTE, build_jcm_drivers, plan_jcm_drivers
+from ..core.jcm_drivers import build_jcm_drivers, is_jcm_name, plan_jcm_drivers
 from ..core.m4_dial_drivers import add_dial_drivers
 from ..core.morph_names import (
     CR2ReadError,
@@ -68,7 +67,7 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
         jcm_plan = None
         drv_lines = []
         is_m4 = has_millennium4_names(sh.name for sh in shapekeys)
-        has_jcm = any(is_jcm_shapekey(sh.name) for sh in shapekeys)
+        has_jcm = any(is_jcm_name(sh.name) for sh in shapekeys)  # JCMs and JSMs
         drive_jcm = has_jcm and options.jcm_mode == 'AUTO'
         if cr2_path and not is_conforming(obj) and (is_m4 or drive_jcm):
             try:
@@ -78,9 +77,7 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
                 return {'CANCELLED'}
             if is_m4:
                 m4_names = millennium4_cr2_names(figure)
-            if drive_jcm and is_m4:
-                drv_lines.append(MILLENNIUM4_JCM_NOTE)
-            elif drive_jcm:
+            if drive_jcm:
                 jcm_plan = plan_jcm_drivers(obj, figure, drv_lines)
 
         report = consolidate_poser_shapekeys(obj, shapekeys, options.legacy_daz_mode, m4_names, jcm_plan,

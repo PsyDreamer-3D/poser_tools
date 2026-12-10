@@ -86,7 +86,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
     )
     jcm_mode: EnumProperty(
         name="Joint Correctives",
-        description="What consolidation does with joint-corrective (JCM) morphs",
+        description="What consolidation does with joint-corrective morphs (JCMs and JSMs)",
         items=_JCM_MODE_ITEMS,
         default='AUTO',
     )
@@ -400,13 +400,12 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         # early return above ('FINISHED' not in result) exits before this point.
         if self.consolidate_shapekeys and 'FINISHED' in result:
             from ..core.m4_dial_drivers import add_dial_drivers
-            from ..core.jcm_drivers import MILLENNIUM4_JCM_NOTE, build_jcm_drivers, plan_jcm_drivers
+            from ..core.jcm_drivers import build_jcm_drivers, is_jcm_name, plan_jcm_drivers
             from ..core.functionsShapeKeys import (
                 CR2_PATH_PROP,
                 consolidate_poser_shapekeys,
                 format_consolidation_summary,
                 is_conforming,
-                is_jcm_shapekey,
             )
             from ..core.morph_names import (
                 CR2ReadError,
@@ -434,7 +433,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 cr2_lines = []
                 own_figure = not is_conforming(obj)
                 is_m4 = has_millennium4_names(k.name for k in key_blocks)
-                has_jcm = any(is_jcm_shapekey(k.name) for k in key_blocks)
+                has_jcm = any(is_jcm_name(k.name) for k in key_blocks)  # JCMs and JSMs
                 drive_jcm = has_jcm and self.jcm_mode == 'AUTO'
                 # Reading a Millennium 4 CR2 follows ~1,000 readScript files (about a
                 # second), so it's done once, and only for a mesh that needs it.
@@ -450,17 +449,15 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 jcm_lines = []
                 jcm_plan = None
                 if has_jcm and self.jcm_mode == 'BAKE':
-                    jcm_lines.append("Joint Correctives: Bake and Remove, so JCMs were baked at "
-                                     "their Poser values and removed.")
-                elif drive_jcm and own_figure and is_m4:
-                    jcm_lines.append(MILLENNIUM4_JCM_NOTE)
+                    jcm_lines.append("Joint Correctives: Bake and Remove, so JCMs and JSMs were "
+                                     "baked at their Poser values and removed.")
                 elif drive_jcm and own_figure:
                     if figure_cr2 is not None:
                         jcm_plan = plan_jcm_drivers(obj, figure_cr2, jcm_lines)
                     elif not cr2_path:
-                        jcm_lines.append("No Figure CR2 set: JCMs baked at their Poser values and "
-                                         "removed. Set it before importing to keep them, driven by "
-                                         "the joints.")
+                        jcm_lines.append("No Figure CR2 set: JCMs and JSMs baked at their Poser "
+                                         "values and removed. Set it before importing to keep "
+                                         "them, driven by the joints.")
                 rep = consolidate_poser_shapekeys(obj, key_blocks, self.legacy_daz_mode, m4_names,
                                                   jcm_plan, keep_jcm=self.jcm_mode == 'KEEP')
                 obj["morphs_consolidated"] = True
