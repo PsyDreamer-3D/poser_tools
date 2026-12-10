@@ -70,6 +70,7 @@ decision updates that page, with the PR saying so. Agents reach it through the N
   decisions of 2026-12-09.
 - [Conforming Hair & Clothing][ci]: what the M4 work does with clothing on, and the open gaps.
 - [UDIM Conversion][udim]: guards, decisions, verification and the manual checklist.
+- [JCM Drivers (build plan)][jcm]: the plan for `feature/jcm-drivers` (2026-12-09).
 - [1.1.0 Public Release][rel]: the release plan, N-panel restructure and manual decisions.
 
 [dd]: https://app.notion.com/p/431d79cbaa9181959e56c87a1dc67ef4
@@ -78,6 +79,7 @@ decision updates that page, with the PR saying so. Agents reach it through the N
 [ci]: https://app.notion.com/p/431d79cbaa918144a5edce7a5e44c0e7
 [udim]: https://app.notion.com/p/431d79cbaa9181b8963fcde0ea1494e9
 [rel]: https://app.notion.com/p/431d79cbaa9181b0b9e2ca61bd5089bf
+[jcm]: https://app.notion.com/p/432d79cbaa91812ca1f7d365f6bb41a7
 
 ## Key design decisions
 
