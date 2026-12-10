@@ -87,7 +87,8 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
 
 - **Shape-key consolidation is a heuristic reconstruction, not authoritative.** It groups split
   morphs by Blender's `.NNN` suffixes, or `p`/`PBM` prefixes in legacy Daz3D mode; the FBX holds
-  no ground truth. A CR2 cross-reference is ruled out except for Millennium 4, where it's required.
+  no ground truth. A CR2 cross-reference is ruled out for naming except for Millennium 4, where
+  it's required; a CR2 also supplies the JCM links (below).
 - **Legacy Daz3D mode (`is_daz`) is a distinct code path**, and `is_child_shapekey()` checks both
   conventions independently.
 - **Legacy Daz3D detection is automatic** (`detect_legacy_daz()`, `resolve_legacy_daz()`), with an
@@ -120,11 +121,23 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
 - **Child-delta accumulation is an unconditional sum**; `_detect_child_overlap()` is a tripwire only.
 - **Consolidation writes a merge record** to `mesh["poser_shapekey_merges"]`;
   `obj["morphs_consolidated"]` stays the re-run guard.
-- **JCM morphs are deleted during consolidation** (`is_jcm_shapekey()`, `startswith('JCM')`, not a
-  substring test). Changing on `feature/jcm-drivers` (owner, 2026-12-09): kept and driven when a
-  CR2 is set, baked into the Basis before deletion when not.
+- **JCM morphs are driven from the joints when the CR2 is set, else baked into the Basis and
+  deleted** (owner, 2026-12-09; `is_jcm_shapekey()`, `startswith('JCM')`, not a substring test).
+  `core/erc_chain.py` turns each chain into a simple driver expression; `core/joint_frames.py` maps
+  a bone's local rotation to Poser's joint angles from frames the import stores on the armature
+  (`arm["poser_joint_frames"]`, read before the rest-pose bake); `core/jcm_drivers.py` builds three
+  driver layers on the shape-key datablock (joint quaternion, Euler angle, key value) and the
+  dials as `poser_dial_…` properties (Joint Correctives sub-panel), recorded in
+  `mesh["poser_jcm_drivers"]`. Pieces whose chains differ stay separate keys, named after the dial
+  only they read (`JCMlKneeBend90`) or else `<morph>.<actor>`. A CR2 naming under half the JCMs, or
+  whose joints mostly aren't bones, is ignored with a warning. Multi-key tables are linear (Poser
+  may use a spline: `JCMlThighFwd80` is 0.013 low). Bake Morphs never bakes a driven JCM. Bone
+  renames carry through (Blender renames driver bone targets); a generated rig doesn't, nothing
+  retargets yet. Millennium 4 JCMs stay baked until the JSM step. **Joint Correctives** (`jcm_mode`,
+  import dialog and panel) overrides it: `KEEP` sends JCMs through the parent/child pass as plain
+  keys (`keep_jcm`), `BAKE` bakes them even with a CR2.
 - **JSM morphs (Millennium 4 joint correctives) are baked into the Basis, then deleted**
-  (`bake_and_remove_jsm_shapekeys()`).
+  (`bake_and_remove_shapekeys()`, shared with undriven JCMs).
 - **Millennium 4 figures need their CR2, which decides head-morph pairing and label renames**
   (`millennium4_cr2_names()`, `apply_millennium4_cr2_names()`). Without one the pass waits
   (`obj["poser_m4_cr2_pending"]`) for the re-run button (`finish_millennium4_names()`); conforming
@@ -178,7 +191,8 @@ to `main` directly.
 ## Testing
 
 `tests/` holds pytest tests for the pure-Python, no-`bpy` modules (`core/udim_math.py`,
-`core/naming.py`, `core/morph_names.py`, `core/dial_transforms.py`, the CR2 parser in `core/cr2/`, and the numpy skinning helpers and frame-0 extraction in `core/fbx_rest_pose.py`,
+`core/naming.py`, `core/morph_names.py`, `core/dial_transforms.py`, `core/erc_chain.py`,
+`core/joint_frames.py`, the CR2 parser in `core/cr2/`, and the numpy skinning helpers and frame-0 extraction in `core/fbx_rest_pose.py`,
 whose tree bake needs Blender and is checked headless against `Test_Poser_Assets/`):
 `.venv/bin/python -m pytest tests/`. The Millennium 4 CR2 cases read the DAZ runtime on the owner's
 external drive and skip when it isn't mounted. Everything that touches `bpy` gets the manual smoke test:
@@ -236,6 +250,18 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    so their pieces are visible): 348, 476 and 488 keys, `ChestSize` → `PBMChestSize` and `Jeremy` →
    `PHMHeadJeremy` on Michael and Hiro; Aiko and Hiro keep `BrowInnerUpL` beside
    `PHMBrowInnerUpL` (separate morphs).
+   JCM drivers: LaFemme (`LaFemme.fbx`, **Figure CR2** `LaFemme Pro tmp.cr2`) and Aiko 3
+   (`Aiko3.fbx`, `!Aiko 3.cr2`). The report has a `JCM drivers: … key(s) driven by … joint(s)` line
+   (LaFemme 39 keys, 8 joints; Aiko 3 10 keys, 12 joints), the keys show purple (driven), and
+   LaFemme's knee JCM is two keys, `JCMlKneeBend90` and `JCMrKneeBend90`. Rotate `Left_Thigh` out to
+   the side: `JCMlThighSide89` rises to 1 near 89° (0.51 at 45°, as Poser). **Shape Key
+   Consolidation** → **Joint Correctives** is one list of the driven keys' live values, each with its own dial
+   beside it and shared dials above (Aiko 3: no dials); `ON <- Use JCM -> OFF` at 1 sends them all to 0. Aiko 3's `Left_Collar` up 50° gives `JCMlCollarBend` 1. **Add .L/.R Suffixes** on the
+   armature: the drivers still follow. **Bake Morphs** with a morph dialed keeps every JCM key and
+   driver. Without **Figure CR2**: no `JCM…` keys, and the report says they were baked.
+   **Joint Correctives** → **Keep Without Drivers** on LaFemme, with or without the CR2: 34 plain
+   `JCM…` keys, no drivers, `JCMKneeBend90` at 0.09; **Bake and Remove** with the CR2: none, 10
+   baked.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.

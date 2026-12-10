@@ -101,3 +101,31 @@ def is_on_wrong_side(side: str, head_x: float, deform_x: float, tolerance: float
     """
     expected = 1.0 if side == 'L' else -1.0
     return head_x * expected < -tolerance and deform_x * expected > tolerance
+
+
+# Poser's FBX export names each bone after its actor's display name, spaces as underscores
+# (`lThigh` -> `Left_Thigh`). Most CR2s don't spell the display name out: it's a
+# GetStringRes lookup into Poser's own string table, which the parser skips. These are the
+# abbreviations that table expands; every other word is kept (`lCollar` -> `Left_Collar`).
+_ACTOR_WORDS = {"Shldr": "Shoulder", "ForeArm": "Forearm"}
+_ACTOR_RE = re.compile(r'^(?:(l|r)(?=[A-Z]))?([A-Za-z]+?)(\d*)$')
+
+
+def actor_bone_candidates(actor: str, display_name: str = "") -> list[str]:
+    """Bone names a CR2 actor may carry in Poser's FBX, most likely first.
+
+    ``lThigh`` → ``Left_Thigh``, ``rShldr`` → ``Right_Shoulder``, ``lThumb2`` →
+    ``Left_Thumb_2``, ``hip`` → ``Hip``. The CR2's own display name (``Left Buttock``)
+    and the actor name itself follow as fallbacks.
+    """
+    out = []
+    match = _ACTOR_RE.match(actor)
+    if match:
+        side, word, digits = match.groups()
+        word = _ACTOR_WORDS.get(word, word[:1].upper() + word[1:])
+        parts = ({"l": ["Left"], "r": ["Right"]}.get(side, [])) + [word] + ([digits] if digits else [])
+        out.append("_".join(parts))
+    if display_name:
+        out.append(display_name.replace(" ", "_"))
+    out.append(actor)
+    return list(dict.fromkeys(out))

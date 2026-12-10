@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import json
+
 import bpy
 
 from ..core.functionsShapeKeys import M4_CR2_PENDING_PROP
+from ..core.jcm_drivers import JCM_DRIVERS_PROP
 from ..core.morph_bake import prebake_copy
 from ..core.utils import _TAB, _draw_file_field, _draw_selection_hint
 
@@ -28,8 +31,10 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
         # at the sidebar's default width.
         layout.label(text="Legacy Daz3D Figure:")
         layout.prop(options, "legacy_daz_mode", text="")
+        layout.label(text="Joint Correctives (JCMs):")
+        layout.prop(options, "jcm_mode", text="")
 
-        layout.label(text="Figure CR2 (Millennium 4):")
+        layout.label(text="Figure CR2 (M4, JCM drivers):")
         _draw_file_field(layout, context, "cr2_path", 'CR2')
         obj = context.active_object
         if obj is not None and obj.get(M4_CR2_PENDING_PROP):
@@ -51,6 +56,73 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
             backup = prebake_copy(obj)
             if backup is not None:
                 layout.label(text=f"Pre-bake copy: {backup.name}", icon='DUPLICATE')
+
+
+class JointCorrectives_Panel(bpy.types.Panel):
+    """The dials JCM drivers read (core/jcm_drivers.py), on the active mesh's shape keys."""
+    bl_idname = "VIEW3D_PT_poser_joint_correctives"
+    bl_label = "Joint Correctives"
+    bl_parent_id = "VIEW3D_PT_poser_shape_keys"
+    bl_category = _TAB
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return obj is not None and obj.type == 'MESH' and JCM_DRIVERS_PROP in obj.data
+
+    def draw(self, context):
+        layout = self.layout
+        obj = context.active_object
+        key = obj.data.shape_keys
+        try:
+            record = json.loads(obj.data[JCM_DRIVERS_PROP])
+        except (TypeError, ValueError):
+            layout.label(text="JCM driver record unreadable; re-import", icon='ERROR')
+            return
+        layout.label(text=f"{len(record.get('keys', {}))} JCM key(s) driven by the joints",
+                     icon='DRIVER')
+        if key is None:
+            return
+        dials = {prop: label for prop, label in record.get("dials", {}).items() if prop in key}
+        keys = {name: entry for name, entry in sorted(record.get("keys", {}).items())
+                if name in key.key_blocks}
+
+        # A dial only one key reads (LaFemme's per-JCM BODY dials) goes on that key's row; one
+        # read by several (her ON/OFF switch) goes above the list. Dial labels nearly repeat
+        # the key names, so two separate lists read as the same list twice.
+        readers = {}
+        for name, entry in keys.items():
+            for prop in entry.get("dials", ()):
+                readers.setdefault(prop, []).append(name)
+        own = {readers[p][0]: p for p in dials if len(readers.get(p, ())) == 1}
+        shared = [p for p in dials if p not in own.values()]
+
+        def dial_path(prop):
+            return f'["{bpy.utils.escape_identifier(prop)}"]'
+
+        if shared:
+            col = layout.column(align=True)
+            # The master switch first: it's the one most people want.
+            for prop in sorted(shared, key=lambda p: ("Master" not in p, dials[p])):
+                col.prop(key, dial_path(prop), text=dials[prop])
+
+        if keys:
+            layout.label(text="Value (set by the joints) | Poser dial" if own else
+                         "Value (set by the joints)")
+            col = layout.column(align=True)
+            for name in keys:
+                row = col.row(align=True)
+                value = row.row(align=True)
+                # Greyed: the driver overwrites anything typed into it. It moves as the figure
+                # is posed, which is the point of listing it here.
+                value.enabled = False
+                value.prop(key.key_blocks[name], "value", text=name, slider=True)
+                if name in own:
+                    dial = row.row(align=True)
+                    dial.ui_units_x = 3
+                    dial.prop(key, dial_path(own[name]), text="")
 
 
 class POSER_UL_prebake_keys(bpy.types.UIList):

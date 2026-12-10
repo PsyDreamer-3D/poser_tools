@@ -152,7 +152,7 @@ def build_fbm_shapekey_list(shapekeys, _is_daz=False, log=None):
 
 
 def is_jcm_shapekey(sh_name):
-    """True for a joint-corrective morph — deleted during consolidation, not merged.
+    """True for a joint-corrective morph: driven from the CR2, or else baked and deleted.
 
     Poser's FBX export names these either spaced ("JCM Left Knee Bend 90") or
     camelCase ("JCMrElbowBend130"); Blender's dedup can add a .NNN suffix. The
@@ -289,21 +289,21 @@ def accumulate_fbm_shapekey(master_shapekeys, morph, shapekeys, basis_co, child_
     return overlap
 
 
-def bake_and_remove_jsm_shapekeys(obj, shapekeys, log):
-    """Fold every JSM key's current value into the Basis, then delete all JSM keys.
+def bake_and_remove_shapekeys(obj, shapekeys, names, kind, log):
+    """Fold the named keys' current values into the Basis, then delete them.
 
-    JSMs are Millennium 4's joint-driven correctives. Like JCMs, nothing in Blender
-    drives them, but Poser exports them at the value the displayed pose gives them:
-    on Hiro 4, 22 are non-zero (feet 0.44, thighs 0.02-0.06), moving 130 verts by
-    up to 2.9 mm. Deleting them outright would lose that, so their mix is added to
-    the Basis and to every other key (keys store absolute positions; adding it to
-    all of them keeps each key's own delta) and to the mesh vertices. With that
-    folded in the figure still matches Poser's no-morphs export.
+    For joint correctives nothing in Blender drives: JSMs always (Millennium 4), JCMs when
+    there's no CR2 to drive them from. Poser exports them at the value its displayed pose
+    gives them: on Hiro 4, 22 JSMs are non-zero (feet 0.44, thighs 0.02-0.06), moving 130
+    verts by up to 2.9 mm; LaFemme's default-pose JCMs move 222 verts over 1 mm. Deleting them
+    outright would lose that, so their mix is added to the Basis and to every other key (keys
+    store absolute positions; adding it to all of them keeps each key's own delta) and to the
+    mesh vertices. With the JSMs folded in, Hiro 4 still matches Poser's no-morphs export.
 
     Returns ({baked name: value}, [removed names]).
     """
-    jsm_names = [sh.name for sh in shapekeys if is_jsm_name(sh.name)]
-    if not jsm_names:
+    names = [name for name in names if name in shapekeys]
+    if not names:
         return {}, []
 
     n = len(obj.data.vertices) * 3
@@ -311,7 +311,7 @@ def bake_and_remove_jsm_shapekeys(obj, shapekeys, log):
     baked = {}
     key_co = np.empty(n, dtype=np.float32)
     rel_co = np.empty(n, dtype=np.float32)
-    for name in jsm_names:
+    for name in names:
         sh = shapekeys[name]
         value = 0.0 if sh.mute else sh.value
         if value == 0.0:
@@ -322,22 +322,57 @@ def bake_and_remove_jsm_shapekeys(obj, shapekeys, log):
         baked[name] = value
 
     if baked:
+        removing = set(names)
         for sh in shapekeys:
-            if is_jsm_name(sh.name):
+            if sh.name in removing:
                 continue
             sh.data.foreach_get("co", key_co)
             sh.data.foreach_set("co", (key_co + delta).astype(np.float32))
         obj.data.vertices.foreach_get("co", key_co)
         obj.data.vertices.foreach_set("co", (key_co + delta).astype(np.float32))
         obj.data.update()
-        log.append(f"Baked {len(baked)} JSM morph(s) into the Basis at their Poser values:")
+        log.append(f"Baked {len(baked)} {kind} morph(s) into the Basis at their Poser values:")
         for name, value in baked.items():
             log.append(f"  {name} = {value:g}")
 
-    log.append(f"Removed {len(jsm_names)} JSM morph(s).")
-    for name in jsm_names:
+    log.append(f"Removed {len(names)} {kind} morph(s).")
+    for name in names:
         obj.shape_key_remove(shapekeys[name])
-    return baked, jsm_names
+    return baked, names
+
+
+def bake_and_remove_jsm_shapekeys(obj, shapekeys, log):
+    """bake_and_remove_shapekeys() for every JSM (Millennium 4 joint corrective) key."""
+    return bake_and_remove_shapekeys(
+        obj, shapekeys, [sh.name for sh in shapekeys if is_jsm_name(sh.name)], "JSM", log)
+
+
+def merge_jcm_slices(obj, shapekeys, jcm_plan, log):
+    """Merge each driven JCM's slices into one key named as the plan says.
+
+    *jcm_plan* is core/jcm_drivers.plan_jcm_drivers()'s result. Returns
+    {key name: [slice names merged into it]}.
+    """
+    basis_co = np.empty(len(obj.data.vertices) * 3, dtype=np.float32)
+    shapekeys[0].data.foreach_get("co", basis_co)
+    out = {}
+    for key_name, slice_names in jcm_plan["slices"].items():
+        slice_names = list(slice_names)
+        if key_name in shapekeys and key_name not in slice_names:
+            if _DEDUP_SUFFIX_RE.sub("", slice_names[0]) != key_name:
+                log.append(f'  JCM "{key_name}" not driven: a shape key already has that name')
+                continue
+            # A slice of the same morph with no geometry (an actor whose piece has no deltas
+            # in the FBX): it takes the name, and adding the others to it changes nothing.
+            slice_names.insert(0, key_name)
+        target = slice_names[0]
+        for name in slice_names[1:]:
+            _merge_key_into(obj, shapekeys, name, target, basis_co, log)
+        if key_name != target:
+            shapekeys[target].name = key_name
+            log.append(f'  renamed "{target}" → "{key_name}"')
+        out[key_name] = list(slice_names)
+    return out
 
 
 # Set on a mesh whose Millennium 4 morphs were consolidated without the figure's CR2, so
@@ -495,7 +530,8 @@ def finish_millennium4_names(obj, m4_names):
     return out
 
 
-def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names=None):
+def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names=None, jcm_plan=None,
+                                keep_jcm=False):
     """Merge Poser's split parent/child morphs into single shape keys.
 
     legacy_daz_mode is 'AUTO' (detect from the raw shape-key names -- see
@@ -507,6 +543,12 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
     re-run button can finish the job once a CR2 is given. A conforming item's mesh
     (is_conforming()) never gets that pass, with or without m4_names.
 
+    jcm_plan is core/jcm_drivers.plan_jcm_drivers()'s result for this mesh, or None: the JCM
+    keys it names are merged and kept for build_jcm_drivers(); every other JCM is baked into
+    the Basis at its value and deleted. keep_jcm (Joint Correctives: Keep Without Drivers;
+    jcm_plan must then be None) skips that bake: JCMs merge like any other morph and stay as
+    plain shape keys at their Poser values.
+
     Returns a summary dict:
         consolidated      – FBM names that absorbed one or more children
         working_kept      – childless non-empty keys left untouched
@@ -515,7 +557,10 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
         promoted          – orphan children promoted to standalone parents
         renamed           – {old_name: new_name} for promoted-orphan prefix strips
         children_deleted  – child key names removed after merging
+        jcm_driven        – {JCM key kept for drivers: [slice keys merged into it]}
+        jcm_baked         – {JCM name: value} folded into the Basis before deletion
         jcm_removed       – JCM (joint-corrective) key names deleted from the mesh
+        jcm_kept          – JCM keys left as plain shape keys (keep_jcm)
         jsm_baked         – {JSM name: value} folded into the Basis before deletion
         jsm_removed       – JSM (Millennium 4 joint-corrective) key names deleted
         m4_cr2            – 'applied', 'pending' (Millennium 4 names, no CR2) or None
@@ -534,7 +579,10 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
         "promoted": [],
         "renamed": {},
         "children_deleted": [],
+        "jcm_driven": {},
+        "jcm_baked": {},
         "jcm_removed": [],
+        "jcm_kept": [],
         "jsm_baked": {},
         "jsm_removed": [],
         "m4_cr2": None,
@@ -549,18 +597,25 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
     is_m4 = has_millennium4_names(sh.name for sh in shapekeys)
     _is_daz = resolve_legacy_daz(legacy_daz_mode, shapekeys, log)
 
-    # JCM morphs are pose-driven joint correctives. FBX export bakes the shape
-    # but discards the ERC/driver relationship that fires it, so the key can
-    # never work as intended — it's just dead weight. Delete them up front
-    # (cr2_importer, working from the .cr2, never creates them at all).
-    jcm_names = [sh.name for sh in shapekeys if is_jcm_shapekey(sh.name)]
-    result["jcm_removed"] = jcm_names
-    if jcm_names:
-        log.append(f"Removed {len(jcm_names)} JCM morph(s):")
-        for name in jcm_names:
-            log.append(f"  {name}")
-        for name in jcm_names:
-            obj.shape_key_remove(shapekeys[name])
+    # JCM morphs are pose-driven joint correctives. FBX export bakes the shape but discards the
+    # ERC links that fire it. With the figure's CR2 those links come back as drivers
+    # (core/jcm_drivers.py): the keys it can drive are merged here, one per morph, and kept.
+    # The rest (no CR2, or links it can't express) are baked at their Poser values and deleted.
+    if jcm_plan is not None:
+        log.append("JCM morphs the CR2 drives:")
+        result["jcm_driven"] = merge_jcm_slices(obj, shapekeys, jcm_plan, log)
+    # Keep Without Drivers is for users who drive the JCMs themselves (or from a rig): the
+    # keys go through the parent/child pass below with every other morph.
+    if keep_jcm:
+        if jcm_plan is not None:
+            raise ValueError("keep_jcm and jcm_plan are exclusive")
+        log.append("JCM morphs kept as plain shape keys, without drivers (Joint Correctives: "
+                   "Keep Without Drivers).")
+    else:
+        jcm_names = [sh.name for sh in shapekeys
+                     if is_jcm_shapekey(sh.name) and sh.name not in result["jcm_driven"]]
+        result["jcm_baked"], result["jcm_removed"] = bake_and_remove_shapekeys(
+            obj, shapekeys, jcm_names, "JCM", log)
 
     result["jsm_baked"], result["jsm_removed"] = bake_and_remove_jsm_shapekeys(obj, shapekeys, log)
 
@@ -691,6 +746,10 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
             "children": list(fbm_shapekeys[morph]["children"]),
             "promoted_orphan": bool(fbm_shapekeys[morph].get("is_promoted_orphan")),
         }
+    for key_name, slice_names in result["jcm_driven"].items():
+        children = [n for n in slice_names if n != key_name]
+        if children:
+            merges[key_name] = {"children": children, "promoted_orphan": False}
     merge_record = {
         "version": _MERGE_RECORD_VERSION,
         "merges": merges,
@@ -722,6 +781,9 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
             "Consolidation panel and press Consolidate Shape Keys to finish."
         )
 
+    if keep_jcm:
+        result["jcm_kept"] = [sh.name for sh in shapekeys if is_jcm_shapekey(sh.name)]
+
     result["merge_record"] = merge_record
     obj.data["poser_shapekey_merges"] = json.dumps(merge_record)
     log.append(f'Merge record written to mesh["poser_shapekey_merges"] ({len(merges)} merge(s)).')
@@ -738,8 +800,12 @@ def format_consolidation_summary(report):
     )
     if report['promoted']:
         summary += f", promoted {len(report['promoted'])} orphan(s)"
+    if report.get('jcm_driven'):
+        summary += f", kept {len(report['jcm_driven'])} JCM for drivers"
+    if report.get('jcm_kept'):
+        summary += f", kept {len(report['jcm_kept'])} JCM without drivers"
     if report['jcm_removed']:
-        summary += f", removed {len(report['jcm_removed'])} JCM"
+        summary += f", removed {len(report['jcm_removed'])} JCM ({len(report.get('jcm_baked', {}))} baked into Basis)"
     if report['jsm_removed']:
         summary += f", removed {len(report['jsm_removed'])} JSM ({len(report['jsm_baked'])} baked into Basis)"
     if report.get('slices_merged'):
