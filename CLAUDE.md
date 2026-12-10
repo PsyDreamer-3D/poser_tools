@@ -141,7 +141,7 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   2026-12-10), else baked into the Basis and deleted (`bake_and_remove_shapekeys()`). At rest the
   drivers give back the values Poser exports for the default pose (Hiro 4's feet 0.44), so no
   bake is needed. DAZ's left-thumb JCMs read the side factor twice (`lThumb1` and `lHand`); it's
-  driven as written, as Poser runs it.
+  driven as written, as Poser runs it (checked: 0.03 left, 0.07 right in Poser's export).
 - **Millennium 4 figures need their CR2, which decides head-morph pairing and label renames**
   (`millennium4_cr2_names()`, `apply_millennium4_cr2_names()`). Without one the pass waits
   (`obj["poser_m4_cr2_pending"]`) for the re-run button (`finish_millennium4_names()`); conforming

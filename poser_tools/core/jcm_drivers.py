@@ -39,7 +39,9 @@ JCM_DRIVERS_PROP = "poser_jcm_drivers"
 # default pose's exported values back (feet 0.44, thighs 0.06 / 0.02, to Poser's 1 % rounding),
 # so a driven JSM needs no bake. DAZ's left-thumb JCMs (JCMlThmbS{Bk,Fw}Ti, Hiro 4 and Michael 4)
 # multiply by the thumb's side factor twice, once from lThumb1 and once from lHand, where the
-# right side does it once; Poser runs the chain as written, so it's driven as written.
+# right side does it once. Poser runs the chain as written, so it's driven as written: with
+# both thumbs at Twist 12, Bend +/-12, Poser exports 0.03 left and 0.07 right (owner's
+# Hiro4_ThumbsBent.fbx, 2026-12-10); the drivers give 0.0346 and 0.072.
 PREFIXES = ("JCM", "JSM")
 _DEDUP_RE = re.compile(r"\.\d{3}$")
 # A slice that moves no vertex further than this is one of Poser's one-vertex dial stubs.
