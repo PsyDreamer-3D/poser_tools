@@ -3,8 +3,9 @@
 
 core/dial_transforms.py collects the links from the CR2; this module turns them into drivers on
 the figure's armature, reading the head-dial shape keys, and gives the driven parts rigid weights.
-Measured on Hiro 4 against Poser's own export (docs/handoff-m4-drivers.md, "Eye/jaw spike
-result"): eyes, jaws and tongue within 0.02 mm with `FHMH4Realistic` dialed in place of Hiro4.
+Measured on Hiro 4 against Poser's own export (developer docs, "Millennium 4 Drivers & Joint
+Correctives", "Eye/jaw spike result"; CLAUDE.md links them): eyes, jaws and tongue within
+0.02 mm with `FHMH4Realistic` dialed in place of Hiro4.
 
 Drivers are relative to the rest pose. With Use Poser Pose as Rest, the rest already holds the
 eyes and jaw at the export's dial values, so a driver applies only the change from those values;
