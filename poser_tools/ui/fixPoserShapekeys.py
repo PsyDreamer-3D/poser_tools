@@ -31,6 +31,8 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
         # at the sidebar's default width.
         layout.label(text="Legacy Daz3D Figure:")
         layout.prop(options, "legacy_daz_mode", text="")
+        layout.label(text="Joint Correctives (JCMs):")
+        layout.prop(options, "jcm_mode", text="")
 
         layout.label(text="Figure CR2 (M4, JCM drivers):")
         _draw_file_field(layout, context, "cr2_path", 'CR2')

@@ -26,6 +26,7 @@ or on a mesh imported some other way.
   **Figure CR2** set the import adds drivers that turn each JCM up as its joint bends, as Poser
   does (see [Joint correctives](#joint-correctives) below). Without the CR2 they'd never move, so
   the amount Poser's pose gives them is folded into the base shape and the sliders are removed.
+  **Joint Correctives** changes that (below).
 - **Millennium 4 joint correctives (JSMs) are folded in, then removed.** They're the same kind of
   morph as JCMs, but Poser exports some of them already turned up by the figure's default pose (on
   Hiro 4, the feet and thighs). Their current amount is added to the base shape first, so the figure
@@ -94,6 +95,19 @@ a new deforming armature (Rigify, CloudRig) leaves them reading the old one.
 A JCM table with more than two steps (LaFemme's `JCMlThighFwd80`) is followed in straight lines
 between its steps; Poser may curve between them, which leaves the shape up to about 1 % short.
 JCMs on Millennium 4 figures aren't driven yet: they're folded in and removed as before.
+
+### Choosing what happens to JCMs
+
+**Joint Correctives**, in the import dialog under Shape Keys and in the **Shape Key Consolidation**
+panel, picks one of three:
+
+- **Drive or Bake** (the default): driven by the joints with **Figure CR2** set, folded in and
+  removed without it, as described above.
+- **Keep Without Drivers**: every JCM stays a plain shape key at the amount Poser's pose gave it, for
+  driving it yourself or from a rig. Its pieces merge by name like any other morph, so LaFemme's knee
+  corrective is one `JCMKneeBend90` key for both knees, not the two keys **Drive or Bake** makes.
+- **Bake and Remove**: folded in and removed even with **Figure CR2** set. The CR2 is still used for
+  Millennium 4 naming.
 
 ## The report
 

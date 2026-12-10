@@ -88,8 +88,10 @@ things aren't driven yet: the jaw rotation from Aiko 4's (and Victoria 4's) Styl
 and the eye movement from expression dials (`PHM…`).
 
 ### JCMs don't move, or there are no JCM shape keys
-JCMs are only driven when the figure was imported with **Figure CR2** set; without it they're folded
-into the mesh and removed, and the **Poser Shapekey Report** says so. Set it and import again. If
+JCMs are only driven when the figure was imported with **Figure CR2** set and **Joint Correctives**
+on **Drive or Bake**; without the CR2 they're folded into the mesh and removed, and the **Poser
+Shapekey Report** says so. Set it and import again. To keep them as plain shape keys with no CR2,
+choose **Keep Without Drivers**. If
 the report says `JCM drivers not built`, it gives the reason: usually the CR2 is another figure's,
 or the armature was imported by an older version of the add-on. On Millennium 4 figures JCMs aren't
 driven yet. If they're driven but stop following after rigging, the rig generator made a new

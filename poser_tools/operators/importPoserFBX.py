@@ -3,7 +3,7 @@
 import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
-from ..properties.poserToolsAddonSettings import _LEGACY_DAZ_MODE_ITEMS
+from ..properties.poserToolsAddonSettings import _JCM_MODE_ITEMS, _LEGACY_DAZ_MODE_ITEMS
 
 
 _BONE_AXES = (
@@ -71,8 +71,9 @@ class OT_ImportPoserFBX(bpy.types.Operator):
     )
     consolidate_shapekeys: BoolProperty(
         name="Consolidate Shape Keys",
-        description="Merge Poser's split parent/child morphs into single shape keys and remove "
-                    "joint-corrective (JCM) morphs, right after import",
+        description="Merge Poser's split parent/child morphs into single shape keys, right after "
+                    "import, and drive, keep or bake joint-corrective (JCM) morphs as Joint "
+                    "Correctives says",
         default=True,
     )
     legacy_daz_mode: EnumProperty(
@@ -81,6 +82,12 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                     "name prefix instead of Blender's numeric suffix -- auto-detected from the "
                     "imported shape-key names, override only if detection guessed wrong",
         items=_LEGACY_DAZ_MODE_ITEMS,
+        default='AUTO',
+    )
+    jcm_mode: EnumProperty(
+        name="Joint Correctives",
+        description="What consolidation does with joint-corrective (JCM) morphs",
+        items=_JCM_MODE_ITEMS,
         default='AUTO',
     )
     # No CR2 property here: this dialog is itself Blender's file browser, and a FILE_PATH
@@ -128,6 +135,8 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             sub.enabled = self.consolidate_shapekeys
             sub.label(text="Legacy Daz3D Figure:")
             sub.prop(self, "legacy_daz_mode", text="")
+            sub.label(text="Joint Correctives (JCMs):")
+            sub.prop(self, "jcm_mode", text="")
             cr2_path = context.scene.poser_shapekeys_addon.cr2_path
             sub.label(text="Figure CR2 (M4, JCM drivers):")
             if cr2_path:
@@ -426,9 +435,10 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 own_figure = not is_conforming(obj)
                 is_m4 = has_millennium4_names(k.name for k in key_blocks)
                 has_jcm = any(is_jcm_shapekey(k.name) for k in key_blocks)
+                drive_jcm = has_jcm and self.jcm_mode == 'AUTO'
                 # Reading a Millennium 4 CR2 follows ~1,000 readScript files (about a
                 # second), so it's done once, and only for a mesh that needs it.
-                if cr2_path and not cr2_tried and own_figure and (is_m4 or has_jcm):
+                if cr2_path and not cr2_tried and own_figure and (is_m4 or drive_jcm):
                     cr2_tried = True
                     try:
                         figure_cr2 = read_figure_cr2(cr2_path)
@@ -439,9 +449,12 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                     m4_names = millennium4_cr2_names(figure_cr2)
                 jcm_lines = []
                 jcm_plan = None
-                if has_jcm and own_figure and is_m4:
+                if has_jcm and self.jcm_mode == 'BAKE':
+                    jcm_lines.append("Joint Correctives: Bake and Remove, so JCMs were baked at "
+                                     "their Poser values and removed.")
+                elif drive_jcm and own_figure and is_m4:
                     jcm_lines.append(MILLENNIUM4_JCM_NOTE)
-                elif has_jcm and own_figure:
+                elif drive_jcm and own_figure:
                     if figure_cr2 is not None:
                         jcm_plan = plan_jcm_drivers(obj, figure_cr2, jcm_lines)
                     elif not cr2_path:
@@ -449,7 +462,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                                          "removed. Set it before importing to keep them, driven by "
                                          "the joints.")
                 rep = consolidate_poser_shapekeys(obj, key_blocks, self.legacy_daz_mode, m4_names,
-                                                  jcm_plan)
+                                                  jcm_plan, keep_jcm=self.jcm_mode == 'KEEP')
                 obj["morphs_consolidated"] = True
                 drv_lines = []
                 if rep["m4_cr2"] == "applied" or rep["jcm_driven"]:

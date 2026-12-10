@@ -530,7 +530,8 @@ def finish_millennium4_names(obj, m4_names):
     return out
 
 
-def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names=None, jcm_plan=None):
+def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names=None, jcm_plan=None,
+                                keep_jcm=False):
     """Merge Poser's split parent/child morphs into single shape keys.
 
     legacy_daz_mode is 'AUTO' (detect from the raw shape-key names -- see
@@ -544,7 +545,9 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
 
     jcm_plan is core/jcm_drivers.plan_jcm_drivers()'s result for this mesh, or None: the JCM
     keys it names are merged and kept for build_jcm_drivers(); every other JCM is baked into
-    the Basis at its value and deleted.
+    the Basis at its value and deleted. keep_jcm (Joint Correctives: Keep Without Drivers;
+    jcm_plan must then be None) skips that bake: JCMs merge like any other morph and stay as
+    plain shape keys at their Poser values.
 
     Returns a summary dict:
         consolidated      – FBM names that absorbed one or more children
@@ -557,6 +560,7 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
         jcm_driven        – {JCM key kept for drivers: [slice keys merged into it]}
         jcm_baked         – {JCM name: value} folded into the Basis before deletion
         jcm_removed       – JCM (joint-corrective) key names deleted from the mesh
+        jcm_kept          – JCM keys left as plain shape keys (keep_jcm)
         jsm_baked         – {JSM name: value} folded into the Basis before deletion
         jsm_removed       – JSM (Millennium 4 joint-corrective) key names deleted
         m4_cr2            – 'applied', 'pending' (Millennium 4 names, no CR2) or None
@@ -578,6 +582,7 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
         "jcm_driven": {},
         "jcm_baked": {},
         "jcm_removed": [],
+        "jcm_kept": [],
         "jsm_baked": {},
         "jsm_removed": [],
         "m4_cr2": None,
@@ -599,10 +604,18 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
     if jcm_plan is not None:
         log.append("JCM morphs the CR2 drives:")
         result["jcm_driven"] = merge_jcm_slices(obj, shapekeys, jcm_plan, log)
-    jcm_names = [sh.name for sh in shapekeys
-                 if is_jcm_shapekey(sh.name) and sh.name not in result["jcm_driven"]]
-    result["jcm_baked"], result["jcm_removed"] = bake_and_remove_shapekeys(
-        obj, shapekeys, jcm_names, "JCM", log)
+    # Keep Without Drivers is for users who drive the JCMs themselves (or from a rig): the
+    # keys go through the parent/child pass below with every other morph.
+    if keep_jcm:
+        if jcm_plan is not None:
+            raise ValueError("keep_jcm and jcm_plan are exclusive")
+        log.append("JCM morphs kept as plain shape keys, without drivers (Joint Correctives: "
+                   "Keep Without Drivers).")
+    else:
+        jcm_names = [sh.name for sh in shapekeys
+                     if is_jcm_shapekey(sh.name) and sh.name not in result["jcm_driven"]]
+        result["jcm_baked"], result["jcm_removed"] = bake_and_remove_shapekeys(
+            obj, shapekeys, jcm_names, "JCM", log)
 
     result["jsm_baked"], result["jsm_removed"] = bake_and_remove_jsm_shapekeys(obj, shapekeys, log)
 
@@ -768,6 +781,9 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
             "Consolidation panel and press Consolidate Shape Keys to finish."
         )
 
+    if keep_jcm:
+        result["jcm_kept"] = [sh.name for sh in shapekeys if is_jcm_shapekey(sh.name)]
+
     result["merge_record"] = merge_record
     obj.data["poser_shapekey_merges"] = json.dumps(merge_record)
     log.append(f'Merge record written to mesh["poser_shapekey_merges"] ({len(merges)} merge(s)).')
@@ -786,6 +802,8 @@ def format_consolidation_summary(report):
         summary += f", promoted {len(report['promoted'])} orphan(s)"
     if report.get('jcm_driven'):
         summary += f", kept {len(report['jcm_driven'])} JCM for drivers"
+    if report.get('jcm_kept'):
+        summary += f", kept {len(report['jcm_kept'])} JCM without drivers"
     if report['jcm_removed']:
         summary += f", removed {len(report['jcm_removed'])} JCM ({len(report.get('jcm_baked', {}))} baked into Basis)"
     if report['jsm_removed']:

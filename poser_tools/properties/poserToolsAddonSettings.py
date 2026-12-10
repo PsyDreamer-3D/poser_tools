@@ -9,6 +9,17 @@ _LEGACY_DAZ_MODE_ITEMS = (
     ('OFF', "Force Off", "Treat as a modern figure (Genesis or newer) regardless of detection"),
 )
 
+# What consolidation does with joint-corrective (JCM) morphs; core/functionsShapeKeys.py.
+_JCM_MODE_ITEMS = (
+    ('AUTO', "Drive or Bake",
+     "With the Figure CR2, the joints drive the JCMs as in Poser; without it they're baked into "
+     "the mesh at their Poser values and removed"),
+    ('KEEP', "Keep Without Drivers",
+     "Keep every JCM as a plain shape key at its Poser value, for driving it yourself or from a rig"),
+    ('BAKE', "Bake and Remove",
+     "Bake the JCMs into the mesh at their Poser values and remove them, even with the Figure CR2 set"),
+)
+
 
 class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
     legacy_daz_mode: EnumProperty(
@@ -16,6 +27,13 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
         description="Millennium 3/4 figures (Michael 4, Victoria 4, Aiko 3, …) use a 'p'/'PBM' "
                     "name prefix instead of Blender's numeric suffix",
         items=_LEGACY_DAZ_MODE_ITEMS,
+        default='AUTO',
+    )
+
+    jcm_mode: EnumProperty(
+        name="Joint Correctives",
+        description="What Consolidate Shape Keys does with joint-corrective (JCM) morphs",
+        items=_JCM_MODE_ITEMS,
         default='AUTO',
     )
 

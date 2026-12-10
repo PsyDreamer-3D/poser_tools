@@ -133,7 +133,9 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   whose joints mostly aren't bones, is ignored with a warning. Multi-key tables are linear (Poser
   may use a spline: `JCMlThighFwd80` is 0.013 low). Bake Morphs never bakes a driven JCM. Bone
   renames carry through (Blender renames driver bone targets); a generated rig doesn't, nothing
-  retargets yet. Millennium 4 JCMs stay baked until the JSM step.
+  retargets yet. Millennium 4 JCMs stay baked until the JSM step. **Joint Correctives** (`jcm_mode`,
+  import dialog and panel) overrides it: `KEEP` sends JCMs through the parent/child pass as plain
+  keys (`keep_jcm`), `BAKE` bakes them even with a CR2.
 - **JSM morphs (Millennium 4 joint correctives) are baked into the Basis, then deleted**
   (`bake_and_remove_shapekeys()`, shared with undriven JCMs).
 - **Millennium 4 figures need their CR2, which decides head-morph pairing and label renames**
@@ -257,6 +259,9 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    beside it and shared dials above (Aiko 3: no dials); `ON <- Use JCM -> OFF` at 1 sends them all to 0. Aiko 3's `Left_Collar` up 50° gives `JCMlCollarBend` 1. **Add .L/.R Suffixes** on the
    armature: the drivers still follow. **Bake Morphs** with a morph dialed keeps every JCM key and
    driver. Without **Figure CR2**: no `JCM…` keys, and the report says they were baked.
+   **Joint Correctives** → **Keep Without Drivers** on LaFemme, with or without the CR2: 34 plain
+   `JCM…` keys, no drivers, `JCMKneeBend90` at 0.09; **Bake and Remove** with the CR2: none, 10
+   baked.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.
