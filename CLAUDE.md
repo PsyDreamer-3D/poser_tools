@@ -191,6 +191,11 @@ to `main` directly.
   the documentation pass (#51), Bake Morphs (#53), the `.cr2`/`.obj`-only file browsers (#54) and
   injected morph packs from a saved CR2 (#55), merged 2026-12-06. It merged into `main` as #52 the
   same day; follow-ups since (#57-#63) went to `main` directly as small fixes.
+- `feature/jcm-drivers` holds the JCM/JSM drivers, cut from `main` on 2026-12-09 after the docs
+  moved to Notion (#69). Two PRs targeted it. #70 drives JCMs on non-M4 figures (LaFemme, Aiko 3)
+  and added, in review, the one-list Joint Correctives panel and the **Joint Correctives** option.
+  #71 drives Millennium 4 JSMs and JCMs, fixes the saved-CR2 deltaAdd factor (applied twice) and
+  adds the scrolling panel list. Both merged 2026-12-10, then the branch merged into `main`.
 
 ## Testing
 
