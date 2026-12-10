@@ -9,8 +9,12 @@ own) and folds it into the value, in file order, starting from the channel's own
     plus/minus v += src / v -= src        times    v *= src
     divideBy   v /= src                   divideInto  v = src / v
 
-`strength` scales the source first (LaFemme: `times lThigh xrot strength -0.009`), and a
-channel with forceLimits set is clamped to its min/max afterwards (Aiko 3's collar JCM, 0..1).
+`strength` scales the source first (LaFemme: `times lThigh xrot strength -0.009`), except on
+deltaAdd: a CR2 saved by a newer Poser writes a deltaAdd's factor twice, as `strength` and as
+`deltaAddDelta` (`strength -0.022222` / `deltaAddDelta -0.022222` on Hiro 4's saved JSMlFtBUp;
+all 466 pairs in LaFemme's CR2 agree), and DAZ's own files write only `deltaAddDelta`. So the
+factor is deltaAddDelta, and a strength that differs from it is refused rather than guessed at.
+A channel with forceLimits set is clamped to its min/max afterwards (Aiko 3's collar JCM, 0..1).
 That reading reproduces Poser's exported values on LaFemme and Aiko 3 (JCM driver spike,
 "Spike result (2026-12-08)" in the developer docs).
 
@@ -176,8 +180,11 @@ class _Builder:
             src = self.source(op, depth)
             scaled = src if op.strength == 1 else f"{_num(op.strength)}*{_paren(src)}"
             if op.op_type == "deltaAdd":
-                if op.delta * op.strength:
-                    expr = _add(expr, f"{_num(op.delta * op.strength)}*{_paren(src)}")
+                if op.strength not in (1, op.delta):
+                    raise ChainError(f"deltaAdd from {op.target_actor} {op.target_channel} has "
+                                     f"strength {op.strength:g} but deltaAddDelta {op.delta:g}")
+                if op.delta:
+                    expr = _add(expr, f"{_num(op.delta)}*{_paren(src)}")
             elif op.op_type == "key":
                 table = piecewise(src, op.k)
                 term = table if op.strength == 1 else f"{_num(op.strength)}*{_paren(table)}"

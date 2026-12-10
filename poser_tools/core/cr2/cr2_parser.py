@@ -90,7 +90,8 @@ class ValueOperation:
     delta: float = 0.0
     k: list = field(default_factory=list)
     # Weights the source value before the op uses it (LaFemme's JCM products carry
-    # 'strength -0.009' on a joint's xrot); 1.0 when the op doesn't say.
+    # 'strength -0.009' on a joint's xrot); 1.0 when the op doesn't say. On a deltaAdd a
+    # newer Poser writes it equal to deltaAddDelta, the same factor twice (core/erc_chain.py).
     strength: float = 1.0
 
 
