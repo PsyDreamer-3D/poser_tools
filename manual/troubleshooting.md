@@ -89,7 +89,7 @@ and the eye movement from expression dials (`PHM…`).
 
 ### JCMs don't move, or there are no JCM shape keys
 JCMs are only driven when the figure was imported with **Figure CR2** set and **Joint Correctives**
-on **Drive or Bake**; without the CR2 they're folded into the mesh and removed, and the **Poser
+on **Drive with CR2**; without the CR2 they're folded into the mesh and removed, and the **Poser
 Shapekey Report** says so. Set it and import again. To keep them as plain shape keys with no CR2,
 choose **Keep Without Drivers**. If
 the report says `JCM drivers not built`, it gives the reason: usually the CR2 is another figure's,

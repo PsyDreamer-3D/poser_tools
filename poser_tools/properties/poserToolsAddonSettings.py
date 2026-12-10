@@ -11,7 +11,7 @@ _LEGACY_DAZ_MODE_ITEMS = (
 
 # What consolidation does with joint-corrective (JCM) morphs; core/functionsShapeKeys.py.
 _JCM_MODE_ITEMS = (
-    ('AUTO', "Drive or Bake",
+    ('AUTO', "Drive with CR2",
      "With the Figure CR2, the joints drive the JCMs as in Poser; without it they're baked into "
      "the mesh at their Poser values and removed"),
     ('KEEP', "Keep Without Drivers",

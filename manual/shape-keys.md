@@ -101,11 +101,11 @@ JCMs on Millennium 4 figures aren't driven yet: they're folded in and removed as
 **Joint Correctives**, in the import dialog under Shape Keys and in the **Shape Key Consolidation**
 panel, picks one of three:
 
-- **Drive or Bake** (the default): driven by the joints with **Figure CR2** set, folded in and
-  removed without it, as described above.
+- **Drive with CR2** (the default): driven by the joints when **Figure CR2** is set. Without the
+  CR2 there's nothing to drive them from, so they're folded in and removed, as described above.
 - **Keep Without Drivers**: every JCM stays a plain shape key at the amount Poser's pose gave it, for
   driving it yourself or from a rig. Its pieces merge by name like any other morph, so LaFemme's knee
-  corrective is one `JCMKneeBend90` key for both knees, not the two keys **Drive or Bake** makes.
+  corrective is one `JCMKneeBend90` key for both knees, not the two keys **Drive with CR2** makes.
 - **Bake and Remove**: folded in and removed even with **Figure CR2** set. The CR2 is still used for
   Millennium 4 naming.
 
