@@ -391,7 +391,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         # early return above ('FINISHED' not in result) exits before this point.
         if self.consolidate_shapekeys and 'FINISHED' in result:
             from ..core.m4_dial_drivers import add_dial_drivers
-            from ..core.jcm_drivers import build_jcm_drivers, plan_jcm_drivers
+            from ..core.jcm_drivers import MILLENNIUM4_JCM_NOTE, build_jcm_drivers, plan_jcm_drivers
             from ..core.functionsShapeKeys import (
                 CR2_PATH_PROP,
                 consolidate_poser_shapekeys,
@@ -439,7 +439,9 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                     m4_names = millennium4_cr2_names(figure_cr2)
                 jcm_lines = []
                 jcm_plan = None
-                if has_jcm and own_figure:
+                if has_jcm and own_figure and is_m4:
+                    jcm_lines.append(MILLENNIUM4_JCM_NOTE)
+                elif has_jcm and own_figure:
                     if figure_cr2 is not None:
                         jcm_plan = plan_jcm_drivers(obj, figure_cr2, jcm_lines)
                     elif not cr2_path:

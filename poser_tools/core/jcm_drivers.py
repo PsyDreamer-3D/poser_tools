@@ -35,6 +35,12 @@ JOINT_FRAMES_PROP = "poser_joint_frames"
 # steps (Bake Morphs, the panel) can tell driven JCMs apart.
 JCM_DRIVERS_PROP = "poser_jcm_drivers"
 PREFIXES = ("JCM",)
+# Millennium 4 JCMs wait for the M4 step (with its JSMs, developer docs "JCM Drivers (build
+# plan)"): the drivers were checked against Poser on LaFemme and Aiko 3 only, and Hiro 4's
+# merged CR2 chain gives two left-thumb JCMs the same factor twice, which needs checking
+# against Poser before it's driven (owner's order, 2026-12-09: non-M4 first).
+MILLENNIUM4_JCM_NOTE = ("Millennium 4 JCMs aren't driven yet (that comes with the JSM step); "
+                        "they're baked at their Poser values and removed, as before.")
 _DEDUP_RE = re.compile(r"\.\d{3}$")
 # A slice that moves no vertex further than this is one of Poser's one-vertex dial stubs.
 _EMPTY_EPS = 1e-6
