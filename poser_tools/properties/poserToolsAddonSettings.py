@@ -21,11 +21,12 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
 
     cr2_path: StringProperty(
         name="Figure CR2",
-        description="Required for Daz3D Millennium 4 figures (V4/M4/A4/H4): the figure's .cr2, "
-                    "in its Runtime folder. Used by Import Poser FBX and by Consolidate Shape Keys "
-                    "(where empty means the CR2 the mesh was imported with). Change it when "
-                    "importing a different Millennium 4 figure. With an injected morph pack "
-                    "(Morphs++, …), use a .cr2 saved to Poser's library after injecting",
+        description="The figure's .cr2, in its Runtime folder. Required for Daz3D Millennium 4 "
+                    "figures (V4/M4/A4/H4); on any figure with JCMs it lets the joints drive them "
+                    "(without it they're baked in). Used by Import Poser FBX and by Consolidate "
+                    "Shape Keys (where empty means the CR2 the mesh was imported with). Change it "
+                    "when importing a different figure. With an injected morph pack (Morphs++, …), "
+                    "use a .cr2 saved to Poser's library after injecting",
         # Not FILE_PATH: its built-in browser can't be limited to .cr2 files, so the panels draw
         # poser.browse_figure_file beside the field instead.
         subtype='NONE',

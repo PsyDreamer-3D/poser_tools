@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import json
+
 import bpy
 
 from ..core.functionsShapeKeys import M4_CR2_PENDING_PROP
+from ..core.jcm_drivers import JCM_DRIVERS_PROP
 from ..core.morph_bake import prebake_copy
 from ..core.utils import _TAB, _draw_file_field, _draw_selection_hint
 
@@ -29,7 +32,7 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
         layout.label(text="Legacy Daz3D Figure:")
         layout.prop(options, "legacy_daz_mode", text="")
 
-        layout.label(text="Figure CR2 (Millennium 4):")
+        layout.label(text="Figure CR2 (M4, JCM drivers):")
         _draw_file_field(layout, context, "cr2_path", 'CR2')
         obj = context.active_object
         if obj is not None and obj.get(M4_CR2_PENDING_PROP):
@@ -51,6 +54,43 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
             backup = prebake_copy(obj)
             if backup is not None:
                 layout.label(text=f"Pre-bake copy: {backup.name}", icon='DUPLICATE')
+
+
+class JointCorrectives_Panel(bpy.types.Panel):
+    """The dials JCM drivers read (core/jcm_drivers.py), on the active mesh's shape keys."""
+    bl_idname = "VIEW3D_PT_poser_joint_correctives"
+    bl_label = "Joint Correctives"
+    bl_parent_id = "VIEW3D_PT_poser_shape_keys"
+    bl_category = _TAB
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return obj is not None and obj.type == 'MESH' and JCM_DRIVERS_PROP in obj.data
+
+    def draw(self, context):
+        layout = self.layout
+        obj = context.active_object
+        key = obj.data.shape_keys
+        try:
+            record = json.loads(obj.data[JCM_DRIVERS_PROP])
+        except (TypeError, ValueError):
+            layout.label(text="JCM driver record unreadable; re-import", icon='ERROR')
+            return
+        layout.label(text=f"{len(record.get('keys', {}))} JCM key(s) driven by the joints",
+                     icon='DRIVER')
+        if key is None:
+            return
+        dials = record.get("dials", {})
+        if dials:
+            layout.label(text="Poser dials:")
+            col = layout.column(align=True)
+            # The master switch first: it's the one most people want.
+            for prop, label in sorted(dials.items(), key=lambda kv: ("Master" not in kv[0], kv[1])):
+                if prop in key:
+                    col.prop(key, f'["{bpy.utils.escape_identifier(prop)}"]', text=label)
 
 
 class POSER_UL_prebake_keys(bpy.types.UIList):

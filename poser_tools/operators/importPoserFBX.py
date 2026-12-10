@@ -129,7 +129,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             sub.label(text="Legacy Daz3D Figure:")
             sub.prop(self, "legacy_daz_mode", text="")
             cr2_path = context.scene.poser_shapekeys_addon.cr2_path
-            sub.label(text="Figure CR2 (Millennium 4):")
+            sub.label(text="Figure CR2 (M4, JCM drivers):")
             if cr2_path:
                 sub.label(text=bpy.path.basename(cr2_path), icon='FILE')
             else:
