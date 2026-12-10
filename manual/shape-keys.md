@@ -80,9 +80,11 @@ LaFemme's knee corrective comes in as `JCMlKneeBend90` and `JCMrKneeBend90`, aft
 turn each one up; parts that differ some other way get the body part's name added
 (`JCMlArmUpBack.neck`).
 
-Dials the JCMs read are in the **Joint Correctives** sub-panel of **Shape Key Consolidation**. On
-LaFemme that's her `ON <- Use JCM -> OFF` switch, which turns every JCM off at 1, and one dial per JCM
-that adds to it, as in Poser.
+The **Joint Correctives** sub-panel of **Shape Key Consolidation** has two lists. **Poser dials** are
+the dials the JCMs read, which you set by hand as in Poser: on LaFemme, her `ON <- Use JCM -> OFF`
+switch, which turns every JCM off at 1, and one dial per JCM that adds to it. Aiko 3's JCMs read
+only her joints, so she has none. **Driven keys** shows each JCM's current value, greyed because the
+joints set it: pose the figure and watch them change.
 
 The drivers follow bone renames (**Add .L/.R Suffixes**) and survive **Bake Morphs**, which never
 bakes a driven JCM. They read the imported armature's bones, though, so a rig generator that builds

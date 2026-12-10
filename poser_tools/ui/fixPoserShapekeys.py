@@ -92,6 +92,18 @@ class JointCorrectives_Panel(bpy.types.Panel):
                 if prop in key:
                     col.prop(key, f'["{bpy.utils.escape_identifier(prop)}"]', text=label)
 
+        # The dials above are inputs and don't move when the figure is posed; the key values
+        # are what the drivers compute, so they're listed here to watch a corrective come in.
+        # Greyed because the driver overwrites anything typed into them.
+        blocks = [key.key_blocks[name] for name in sorted(record.get("keys", {}))
+                  if name in key.key_blocks]
+        if blocks:
+            layout.label(text="Driven keys:")
+            col = layout.column(align=True)
+            col.enabled = False
+            for block in blocks:
+                col.prop(block, "value", text=block.name, slider=True)
+
 
 class POSER_UL_prebake_keys(bpy.types.UIList):
     """Shape keys on a pre-bake copy, each with a tick box, for Copy Shape Keys from Pre-Bake."""

@@ -253,8 +253,8 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    (LaFemme 39 keys, 8 joints; Aiko 3 10 keys, 12 joints), the keys show purple (driven), and
    LaFemme's knee JCM is two keys, `JCMlKneeBend90` and `JCMrKneeBend90`. Rotate `Left_Thigh` out to
    the side: `JCMlThighSide89` rises to 1 near 89° (0.51 at 45°, as Poser). **Shape Key
-   Consolidation** → **Joint Correctives** lists the dials; `ON <- Use JCM -> OFF` at 1 sends them
-   all to 0. Aiko 3's `Left_Collar` up 50° gives `JCMlCollarBend` 1. **Add .L/.R Suffixes** on the
+   Consolidation** → **Joint Correctives** lists the dials and the driven keys' live values (Aiko 3: keys only, no
+   dials); `ON <- Use JCM -> OFF` at 1 sends them all to 0. Aiko 3's `Left_Collar` up 50° gives `JCMlCollarBend` 1. **Add .L/.R Suffixes** on the
    armature: the drivers still follow. **Bake Morphs** with a morph dialed keeps every JCM key and
    driver. Without **Figure CR2**: no `JCM…` keys, and the report says they were baked.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
