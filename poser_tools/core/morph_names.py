@@ -162,6 +162,11 @@ def read_millennium4_cr2(path):
     Raises CR2ReadError; the caller reports it and carries on without the CR2. A readScript
     target that's missing isn't an error here: it lands in unresolved_scripts.
     """
+    return millennium4_cr2_names(read_figure_cr2(path))
+
+
+def read_figure_cr2(path):
+    """Parse a figure's CR2 and its readScript chain, without morph deltas. Raises CR2ReadError."""
     from .cr2.cr2_parser import CR2Parser
 
     try:
@@ -172,4 +177,4 @@ def read_millennium4_cr2(path):
     # ends mid-block, so either means the file isn't a CR2 it can read.
     except (ValueError, IndexError) as exc:
         raise CR2ReadError(f"couldn't parse {path}: {exc}") from exc
-    return millennium4_cr2_names(figure)
+    return figure

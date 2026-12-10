@@ -264,22 +264,29 @@ def corrective_chains(figure, prefixes=("JCM",)):
                                                                     chain=chain))
             group.actors.append(actor.name)
 
+    # Which morphs read each dial: a dial only one morph reads is that morph's own (the
+    # knee's `JCMlKneeBend90`); the master switch is read by all of them.
+    readers = {}
+    for name, groups in by_name.items():
+        for part in groups.values():
+            for inp in part.chain.inputs.values():
+                if isinstance(inp, DialInput):
+                    readers.setdefault(inp.channel, set()).add(name)
+
     out = []
     for name, groups in by_name.items():
         parts = list(groups.values())
         if len(parts) > 1:
-            dial_sets = [{inp.channel for inp in part.chain.inputs.values()
-                          if isinstance(inp, DialInput) and inp.channel.startswith(prefixes)}
-                         for part in parts]
-            shared = set.intersection(*dial_sets)  # the master switch, read by every part
-            used = set()
-            for part, dials in zip(parts, dial_sets):
-                own = sorted(dials - shared)
-                key = own[0] if len(own) == 1 else f"{name}.{part.actors[0]}"
-                while key in used:
-                    key = f"{key}.{part.actors[0]}"
-                used.add(key)
-                part.key_name = key
+            owns = [sorted({inp.channel for inp in part.chain.inputs.values()
+                            if isinstance(inp, DialInput) and readers[inp.channel] == {name}
+                            and inp.channel != name and inp.channel.startswith(prefixes)})
+                    for part in parts]
+            by_dial = all(len(own) == 1 for own in owns) and len({o[0] for o in owns}) == len(parts)
+            # Otherwise the pieces differ some other way (LaFemme's own CR2 gives one neck piece
+            # of JCMlArmUpBack the JCMrArmFwd dial instead of the master switch), so they're
+            # named after the first actor each covers.
+            for part, own in zip(parts, owns):
+                part.key_name = own[0] if by_dial else f"{name}.{part.actors[0]}"
         out.extend(parts)
     return out, refused
 

@@ -8,9 +8,17 @@ from ..core.functionsShapeKeys import (
     finish_millennium4_names,
     format_consolidation_summary,
     is_conforming,
+    is_jcm_shapekey,
 )
+from ..core.jcm_drivers import build_jcm_drivers, plan_jcm_drivers
 from ..core.m4_dial_drivers import add_dial_drivers
-from ..core.morph_names import CR2ReadError, has_millennium4_names, read_millennium4_cr2
+from ..core.morph_names import (
+    CR2ReadError,
+    has_millennium4_names,
+    millennium4_cr2_names,
+    read_figure_cr2,
+    read_millennium4_cr2,
+)
 from ..core.utils import _write_report
 
 _REPORT_TEXT = "Poser Shapekey Report"
@@ -19,9 +27,10 @@ _REPORT_TEXT = "Poser Shapekey Report"
 class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
     bl_idname = "poser.fix_poser_shapekeys"
     bl_label = "Consolidate Shape Keys"
-    bl_description = ("Merge Poser's split parent/child morphs into single shape keys and remove "
-                      "joint-corrective (JCM) morphs. Runs on import; use this to re-run it, for a "
-                      "mesh imported another way, or to finish a Millennium 4 figure once its CR2 is set")
+    bl_description = ("Merge Poser's split parent/child morphs into single shape keys; with the "
+                      "figure's CR2, drive joint-corrective (JCM) morphs from the joints, else bake "
+                      "them in. Runs on import; use this to re-run it, for a mesh imported another "
+                      "way, or to finish a Millennium 4 figure once its CR2 is set")
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
@@ -56,17 +65,31 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
 
         shapekeys = obj.data.shape_keys.key_blocks
         m4_names = None
-        if cr2_path and not is_conforming(obj) and has_millennium4_names(sh.name for sh in shapekeys):
-            m4_names = self._read_cr2(cr2_path)
-            if m4_names is None:
-                return {'CANCELLED'}
-
-        report = consolidate_poser_shapekeys(obj, shapekeys, options.legacy_daz_mode, m4_names)
-        obj["morphs_consolidated"] = True
+        jcm_plan = None
         drv_lines = []
-        if report["m4_cr2"] == "applied":
+        is_m4 = has_millennium4_names(sh.name for sh in shapekeys)
+        has_jcm = any(is_jcm_shapekey(sh.name) for sh in shapekeys)
+        if cr2_path and not is_conforming(obj) and (is_m4 or has_jcm):
+            try:
+                figure = read_figure_cr2(cr2_path)
+            except CR2ReadError as exc:
+                self.report({'ERROR'}, f"Figure CR2 not used: {exc}")
+                return {'CANCELLED'}
+            if is_m4:
+                m4_names = millennium4_cr2_names(figure)
+            if has_jcm:
+                jcm_plan = plan_jcm_drivers(obj, figure, drv_lines)
+
+        report = consolidate_poser_shapekeys(obj, shapekeys, options.legacy_daz_mode, m4_names, jcm_plan)
+        obj["morphs_consolidated"] = True
+        if report["m4_cr2"] == "applied" or report["jcm_driven"]:
             obj.data[CR2_PATH_PROP] = cr2_path
-            drv_lines = add_dial_drivers(obj, m4_names)["log"]
+        if report["m4_cr2"] == "applied":
+            drv_lines += add_dial_drivers(obj, m4_names)["log"]
+        if report["jcm_driven"]:
+            jcm_plan["correctives"] = [c for c in jcm_plan["correctives"]
+                                       if c.key_name in report["jcm_driven"]]
+            build_jcm_drivers(obj, jcm_plan, drv_lines)
 
         summary = format_consolidation_summary(report)
 

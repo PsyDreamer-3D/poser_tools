@@ -162,3 +162,10 @@ def test_every_expression_fits_blender(lafemme, aiko3):
         for c in correctives:
             assert len(c.chain.expression) <= ec.MAX_EXPRESSION
             assert "**" not in c.chain.expression
+
+
+def test_lafemme_pieces_that_differ_otherwise_are_named_by_actor(lafemme):
+    correctives, _ = lafemme
+    names = sorted(c.key_name for c in correctives if c.name == "JCMlArmUpBack")
+    assert names == ["JCMlArmUpBack.chest", "JCMlArmUpBack.neck"]
+    assert len({c.key_name for c in correctives}) == len(correctives)
