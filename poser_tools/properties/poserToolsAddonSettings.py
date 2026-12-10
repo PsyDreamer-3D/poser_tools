@@ -9,15 +9,18 @@ _LEGACY_DAZ_MODE_ITEMS = (
     ('OFF', "Force Off", "Treat as a modern figure (Genesis or newer) regardless of detection"),
 )
 
-# What consolidation does with joint-corrective (JCM) morphs; core/functionsShapeKeys.py.
+# What consolidation does with joint-corrective morphs (JCMs, and Millennium 4's JSMs);
+# core/functionsShapeKeys.py.
 _JCM_MODE_ITEMS = (
     ('AUTO', "Drive with CR2",
-     "With the Figure CR2, the joints drive the JCMs as in Poser; without it they're baked into "
-     "the mesh at their Poser values and removed"),
+     "With the Figure CR2, the joints drive the JCMs and JSMs as in Poser; without it they're "
+     "baked into the mesh at their Poser values and removed"),
     ('KEEP', "Keep Without Drivers",
-     "Keep every JCM as a plain shape key at its Poser value, for driving it yourself or from a rig"),
+     "Keep every JCM and JSM as a plain shape key at its Poser value, for driving it yourself or "
+     "from a rig"),
     ('BAKE', "Bake and Remove",
-     "Bake the JCMs into the mesh at their Poser values and remove them, even with the Figure CR2 set"),
+     "Bake the JCMs and JSMs into the mesh at their Poser values and remove them, even with the "
+     "Figure CR2 set"),
 )
 
 
@@ -32,7 +35,7 @@ class PoserShapeKeysAddon_Settings(bpy.types.PropertyGroup):
 
     jcm_mode: EnumProperty(
         name="Joint Correctives",
-        description="What Consolidate Shape Keys does with joint-corrective (JCM) morphs",
+        description="What Consolidate Shape Keys does with joint-corrective morphs (JCMs and JSMs)",
         items=_JCM_MODE_ITEMS,
         default='AUTO',
     )

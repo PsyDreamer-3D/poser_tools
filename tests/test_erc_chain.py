@@ -97,6 +97,53 @@ def test_a_link_to_a_translation_is_refused():
     assert refused and refused[0][:2] == ("JCMb", "lThigh") and "xtran" in refused[0][2]
 
 
+
+# A CR2 saved by a newer Poser writes a deltaAdd's factor as both strength and deltaAddDelta
+# (Hiro 4's saved JSMlFtBUp: strength -0.022222, deltaAddDelta -0.022222). It's one factor.
+_SAVED = """
+actor lFoot:1
+	{
+	channels
+		{
+		rotateX xrot { }
+		targetGeom JSMa
+			{
+			indexes 1
+			valueOpDeltaAdd
+				Figure 1
+				lFoot:1
+				xrot
+				strength -0.022222
+				deltaAddDelta -0.022222
+			}
+		targetGeom JSMb
+			{
+			indexes 1
+			valueOpDeltaAdd
+				Figure 1
+				lFoot:1
+				xrot
+				strength 0.5
+				deltaAddDelta -0.022222
+			}
+		}
+	}
+"""
+
+
+def test_a_saved_deltaadd_applies_its_factor_once():
+    fig = CR2Parser.parse_text(_SAVED)
+    chain = ec.chain_for(fig, fig.get_actor("lFoot").channel_map["JSMa"])
+    (var,) = chain.inputs
+    assert ec.evaluate(chain.expression, {var: -20}) == pytest.approx(0.44444, abs=1e-5)
+
+
+def test_a_deltaadd_whose_strength_disagrees_is_refused():
+    correctives, refused = ec.corrective_chains(CR2Parser.parse_text(_SAVED), ("JSM",))
+    assert [c.name for c in correctives] == ["JSMa"]
+    assert refused[0][:2] == ("JSMb", "lFoot") and "strength" in refused[0][2]
+
+
 @pytest.fixture(scope="module")
 def lafemme():
     from conftest import TEST_ASSETS_DIR

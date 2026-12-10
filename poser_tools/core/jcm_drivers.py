@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Drive joint-corrective (JCM) shape keys from bone rotations, as Poser's ERC links do.
+"""Drive joint-corrective shape keys (JCMs, and Millennium 4's JSMs) from bone rotations, as
+Poser's ERC links do. "JCM" below means either.
 
 The figure's CR2 says what drives each JCM (core/erc_chain.py); the FBX keeps the corrective
 shapes but drops those links, so without this a JCM key never moves. Three layers of drivers,
@@ -34,13 +35,14 @@ JOINT_FRAMES_PROP = "poser_joint_frames"
 # On the mesh data: what build_jcm_drivers() made, JSON, so a rebuild can remove it and other
 # steps (Bake Morphs, the panel) can tell driven JCMs apart.
 JCM_DRIVERS_PROP = "poser_jcm_drivers"
-PREFIXES = ("JCM",)
-# Millennium 4 JCMs wait for the M4 step (with its JSMs, developer docs "JCM Drivers (build
-# plan)"): the drivers were checked against Poser on LaFemme and Aiko 3 only, and Hiro 4's
-# merged CR2 chain gives two left-thumb JCMs the same factor twice, which needs checking
-# against Poser before it's driven (owner's order, 2026-12-09: non-M4 first).
-MILLENNIUM4_JCM_NOTE = ("Millennium 4 JCMs aren't driven yet (that comes with the JSM step); "
-                        "they're baked at their Poser values and removed, as before.")
+# JSMs are Millennium 4's joint correctives, built the same way. On Hiro 4 the drivers give the
+# default pose's exported values back (feet 0.44, thighs 0.06 / 0.02, to Poser's 1 % rounding),
+# so a driven JSM needs no bake. DAZ's left-thumb JCMs (JCMlThmbS{Bk,Fw}Ti, Hiro 4 and Michael 4)
+# multiply by the thumb's side factor twice, once from lThumb1 and once from lHand, where the
+# right side does it once. Poser runs the chain as written, so it's driven as written: with
+# both thumbs at Twist 12, Bend +/-12, Poser exports 0.03 left and 0.07 right (owner's
+# Hiro4_ThumbsBent.fbx, 2026-12-10); the drivers give 0.0346 and 0.072.
+PREFIXES = ("JCM", "JSM")
 _DEDUP_RE = re.compile(r"\.\d{3}$")
 # A slice that moves no vertex further than this is one of Poser's one-vertex dial stubs.
 _EMPTY_EPS = 1e-6
