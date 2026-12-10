@@ -225,7 +225,7 @@ class OT_ConvertToUdim_Operator(Operator):
             # Refused even with Ignore Out-of-Bounds UVs on: shifting groups that
             # already sit on their own tiles exports maps under the wrong tile
             # numbers. Supporting this layout is an open question in
-            # docs/handoff-udim-conversion.md.
+            # the developer docs' "UDIM Conversion" page (CLAUDE.md links it).
             lines += ["", "Current UV tiles:"]
             lines += [f"  {t}  {self._group_label(g)}"
                       for g, t in zip(textured, layout) if t is not None]

@@ -5,8 +5,8 @@ DAZ's full-head morphs (FHM…) change the face's shape and, through ERC links i
 scale and move the eyes and move the jaws (FHMH4HiroBase: eyes 1.75×). An FBX keeps the shape as a
 shape key and drops the links, so a dial turned in Blender reshapes the face but leaves the eyes
 and jaw where the export put them. core/m4_dial_drivers.py rebuilds the links as pose-bone drivers
-from what this module collects. docs/handoff-m4-drivers.md, "Eye/jaw spike result", has the
-measurements behind the scope.
+from what this module collects. The developer docs (CLAUDE.md links them), "Millennium 4
+Drivers & Joint Correctives", "Eye/jaw spike result", have the measurements behind the scope.
 
 Scope is what the spike checked against Poser's own export: FHM ``deltaAdd`` links into the eyes'
 scale and translation and the jaws' translation. Everything else that links a head dial into a

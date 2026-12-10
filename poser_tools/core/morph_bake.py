@@ -10,7 +10,8 @@ Millennium 4 figures add the eye/jaw drivers (core/m4_dial_drivers.py): they rea
 by name and write pose-bone channels, so a rebuilt rig drops them. When a mesh has them, the bake
 also moves the eye and jaw geometry to where the drivers had posed it, moves those bones' rest to
 match and removes the drivers; kept and copied-back keys are moved with the eyes and jaw.
-Spike and numbers in docs/handoff-m4-drivers.md ("Head-dial bake"): Hiro 4 with FHMH4Realistic
+Spike and numbers in the developer docs (CLAUDE.md links them), "Millennium 4 Drivers & Joint
+Correctives", "Head-dial bake": Hiro 4 with FHMH4Realistic
 dialed keeps its look to 0.000 mm, and keys copied back respond as they did before.
 
 That eye/jaw step models the Armature modifier as linear blend skinning over vertex groups, which
