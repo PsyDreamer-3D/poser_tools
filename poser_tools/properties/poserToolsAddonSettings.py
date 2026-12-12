@@ -4,7 +4,7 @@ import bpy
 from bpy.props import (BoolProperty, EnumProperty, StringProperty)
 
 _LEGACY_DAZ_MODE_ITEMS = (
-    ('AUTO', "Auto-Detect", "Sniff the raw shape-key names for the M3/M4 'p'/'PBM' prefix convention"),
+    ('AUTO', "Auto-Detect", "Sniff the raw shape-key names for the Mil3/Mil4 'p'/'PBM' prefix convention"),
     ('ON', "Force On", "Treat as a legacy Daz3D figure (Millennium 3/4) regardless of detection"),
     ('OFF', "Force Off", "Treat as a modern figure (Genesis or newer) regardless of detection"),
 )
