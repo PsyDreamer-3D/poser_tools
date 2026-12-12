@@ -31,7 +31,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Shape-key consolidation now removes empty shape keys instead of muting and keeping them, and the **Poser Shapekey Report** lists them with the reason. Poser's FBX export leaves out morphs marked hidden, so on Millennium 4 figures most full-body and head morph dials (Stylized, Built, the brow and mouth controls, …) arrived with nothing in them: 58–69 dead sliders per figure. Bone-driving dials such as LaFemme's Grasp and Spread go too.
 
 ### Removed
-- The **Import Animation** import option. It crashed the import on every supported Blender, and a still figure's FBX holds only one frame, the pose **Use Poser Pose as Rest** now applies. For Poser animation, export BVH from Poser and use Blender's **File → Import → Motion Capture (.bvh)**. Scripts that pass `use_anim` to `poser.import_poser_fbx` need to drop it.
+- The **Import Animation** import option. It crashed the import on every supported Blender, and a still figure's FBX holds only one frame, the pose **Use Poser Pose as Rest** now applies. Scripts that pass `use_anim` to `poser.import_poser_fbx` need to drop it.
 
 ## [1.1.1] - 2026-12-02
 
