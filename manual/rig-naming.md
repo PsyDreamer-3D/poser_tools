@@ -25,10 +25,12 @@ panel converts the names, and can add a prefix to every one.
 | `leftEye` | `Eye.L` |
 | `luLip` (LaFemme) | `UpperLip.L` |
 | `rdCheek` (LaFemme) | `LowerCheek.R` |
+| `LEye`, `LeftHand` | `Eye.L`, `Hand.L` |
 | `Hip`, `Upper_Lip` | unchanged (not sided) |
 
-The first three are the names Poser's FBX export uses. The rest are Poser's internal names, which
-some files carry instead.
+The first three are the names Poser's FBX export uses. The next four are Poser's internal names,
+which some files carry instead. The last sided row is how some third-party figures (AnimeDoll,
+NearMe) name their parts.
 
 Bones and vertex groups are renamed by exactly the same rules, so a vertex group always matches its
 bone. Renaming the bones also renames the matching vertex groups on every mesh the armature deforms,

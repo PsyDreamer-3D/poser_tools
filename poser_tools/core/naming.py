@@ -13,6 +13,9 @@ Poser figures name their sides two ways, depending on where the name came from:
 - Internal (CR2 actor) names: ``lShldr``, ``rCollar``, ``leftEye``, and
   LaFemme's face parts ``luLip`` / ``ldCheek``, where ``u``/``d`` are upper/lower
   (the CR2 names ``ldLip`` "Left Lower Lip").
+- Third-party figures' own actor names, which reach the FBX as-is: ``LEye``,
+  ``LEye_c`` and ``LeftHand`` (AnimeDoll, NearMe, Futapen Sera, next to
+  ``Left_Collar`` and ``lIndex1`` on the same skeleton).
 
 Both become Blender's ``.L``/``.R`` suffix, which mirroring and Rigify rely on.
 Each keeps the source's own word style, so ``Left_Upper_Lip`` → ``Upper_Lip.L``
@@ -23,12 +26,16 @@ import re
 
 # Order matters: the upper/lower form must be tried before the bare l/r form,
 # and the bare l/r form requires a capital next so that ordinary lowercase
-# names (``root``, ``lowerJaw``) aren't read as sided.
+# names (``root``, ``lowerJaw``) aren't read as sided. The capital L/R form
+# also needs a lowercase letter after the next capital, so ``LEye`` is sided
+# but an initialism or a numbered bone (``LCD``, NearMe's ``L1``) isn't.
 _SIDE_PATTERNS = (
     (re.compile(r'^Left_(?=.)'), 'L', ''),
     (re.compile(r'^Right_(?=.)'), 'R', ''),
-    (re.compile(r'^left(?=[A-Z])'), 'L', ''),
-    (re.compile(r'^right(?=[A-Z])'), 'R', ''),
+    (re.compile(r'^[Ll]eft(?=[A-Z])'), 'L', ''),
+    (re.compile(r'^[Rr]ight(?=[A-Z])'), 'R', ''),
+    (re.compile(r'^L(?=[A-Z][a-z])'), 'L', ''),
+    (re.compile(r'^R(?=[A-Z][a-z])'), 'R', ''),
     (re.compile(r'^lu(?=[A-Z])'), 'L', 'Upper'),
     (re.compile(r'^ld(?=[A-Z])'), 'L', 'Lower'),
     (re.compile(r'^ru(?=[A-Z])'), 'R', 'Upper'),
