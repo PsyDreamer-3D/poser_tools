@@ -43,6 +43,9 @@ Standard scaffold layout. Four things worth knowing:
   `release` or tag-push trigger would run on the tag and need a tag rule there. It's user-facing;
   the developer docs are in Notion (below), not the repo. A change to what a button does updates the matching manual page in the same commit, like the README. Screenshot slots
   are `<!-- SCREENSHOT: assets/… -->` comments, invisible on the site until an image replaces them.
+  In docs and UI text, the Millennium 4 generation is "Mil4" (Millennium 3 "Mil3"), never "M4":
+  Poser users read M4 as Michael 4, which is how `V4/M4/A4/H4` and product names use it (owner,
+  2026-12-11). Code identifiers (`m4_dial_drivers.py`, `poser_m4_cr2_pending`) keep `m4`.
   Local build: `cd manual && bundle install && bundle exec jekyll serve` (needs Ruby 3.3 with its
   headers, `ruby-dev` on Ubuntu, for the native `json` gem).
 - `poser_scripts/` holds PoserPython scripts users run in Poser before exporting, linked from the
@@ -68,7 +71,7 @@ decision updates that page, with the PR saying so. Agents reach it through the N
   CR2 prefix trace, Diffeomorphic as prior art, the eye/jaw spike (built), the head-dial bake
   (built as Bake Morphs), and the JCM spike on Aiko 3 and LaFemme (2026-12-08) with the build
   decisions of 2026-12-09.
-- [Conforming Hair & Clothing][ci]: what the M4 work does with clothing on, and the open gaps.
+- [Conforming Hair & Clothing][ci]: what the Mil4 work does with clothing on, and the open gaps.
 - [UDIM Conversion][udim]: guards, decisions, verification and the manual checklist.
 - [JCM Drivers (build plan)][jcm]: the plan for `feature/jcm-drivers` (2026-12-09).
 - [1.1.0 Public Release][rel]: the release plan, N-panel restructure and manual decisions.
@@ -153,7 +156,7 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
 - **The CR2 parser (`core/cr2/`) came from `feature/poser-library`** and was fixed here; that
   branch picks the fixes up on its next merge of `main`.
 - **Empty morph dials are deleted during consolidation** (`empty_removed`).
-- **M4 hidden morphs are recovered by unhiding them in Poser before export, not by injection in
+- **Mil4 hidden morphs are recovered by unhiding them in Poser before export, not by injection in
   Blender** (`poser_scripts/unhide_morphs_for_fbx.py`).
 - **Blender 5.1.2 crashes multi-figure FBX imports, and the add-on doesn't work around it**: the
   minimum is 5.2. Keep `remove_loose_verts()` on plain BMesh; don't revive the workarounds.
@@ -184,7 +187,7 @@ to `main` directly.
   merge of #11) plus PR #22's release-index commit, the one change from that range that stands on
   its own, and force-pushed (owner's call). Nothing was lost: the old `main` is that branch's history.
 - `feature/m4-figures` holds Millennium 4 figure support (V4/M4/A4/H4): empty-dial removal, the
-  Poser unhide script, M4 consolidation and CR2-backed naming, the posed-OBJ rest shape and the
+  Poser unhide script, Mil4 consolidation and CR2-backed naming, the posed-OBJ rest shape and the
   eye/jaw drivers (PRs #45-#50). Those were opened as a stack, each PR on the one before; on
   2026-12-05 the branch was cut from `main` and the stack merged into it in order (owner's call),
   so the work could be documented as a whole before it reaches `main`. Then, targeting the branch:
@@ -192,7 +195,7 @@ to `main` directly.
   injected morph packs from a saved CR2 (#55), merged 2026-12-06. It merged into `main` as #52 the
   same day; follow-ups since (#57-#63) went to `main` directly as small fixes.
 - `feature/jcm-drivers` holds the JCM/JSM drivers, cut from `main` on 2026-12-09 after the docs
-  moved to Notion (#69). Two PRs targeted it. #70 drives JCMs on non-M4 figures (LaFemme, Aiko 3)
+  moved to Notion (#69). Two PRs targeted it. #70 drives JCMs on non-Mil4 figures (LaFemme, Aiko 3)
   and added, in review, the one-list Joint Correctives panel and the **Joint Correctives** option.
   #71 drives Millennium 4 JSMs and JCMs, fixes the saved-CR2 deltaAdd factor (applied twice) and
   adds the scrolling panel list. Both merged 2026-12-10, then the branch merged into `main`.
@@ -210,7 +213,7 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    drag-and-drop a built zip). The add-on should enable with no registration errors.
 2. Import a Poser-exported FBX via the **Poser** N-panel tab → **Import** → **Import Poser FBX**
    (and once via **File → Import → Poser FBX (.fbx)**, which runs the same operator).
-   **Legacy Daz3D Figure** defaults to **Auto-Detect** and doesn't need to be touched for an M3/M4
+   **Legacy Daz3D Figure** defaults to **Auto-Detect** and doesn't need to be touched for a Mil3/Mil4
    figure — only override it (**Force On**/**Force Off**) if detection guessed wrong. The dialog has
    no **Import Animation** checkbox, and no action is created (Dope Sheet empty). Check: mesh +
    armature import, material-slot order restored, loose verts gone, bone rolls sane, neck centered,
@@ -219,14 +222,14 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `SocksShoes_Armature`); on LaFemme, the Info log lists the four lower
    cheek/lip bones moved back to their own side. A prop attached to a body part sits where it does
    in Poser, bone-parented, and follows that bone when posed: `Aiko4_Clothes.fbx`'s
-   `ClassicBobHair` on `Head`, with an Info line naming it. On an M4 figure (V4/M4/A4/H4 in
+   `ClassicBobHair` on `Head`, with an Info line naming it. On a Mil4 figure (V4/M4/A4/H4 in
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
    pointing forward, and on A4/H4 the eyes fill their sockets; unticking **Use Poser Pose as Rest**
    gives the zero pose (pointed feet, V4-size eyes). Shape keys: parent/child morphs collapsed
    into single sliders, no `.001`-suffixed or empty keys left (no `JCM…`/`JSM…` keys without a CR2), a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
-   An M4 figure exported after `poser_scripts/unhide_morphs_for_fbx.py`, with **Figure CR2** in the
+   A Mil4 figure exported after `poser_scripts/unhide_morphs_for_fbx.py`, with **Figure CR2** in the
    **Import** panel set to its `.cr2` (its folder button lists only `.cr2` files, **Poser Pose
    OBJ**'s only `.obj`; the import dialog shows the CR2's name under Shape Keys) (Hiro 4: `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`): one full-body key
    (`FBMH4HiroBody` on Hiro 4) at its Poser value, the `JSM…`/`JCM…` keys driven (124 by 20 joints;
@@ -251,9 +254,9 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    **Poser Pre-Bake** collection, still dialable. Undo and bake with Keep Undialed off: no keys left. **Copy Shape Keys from Pre-Bake**: the list marks
    `FHMH4Realistic` "baked at 1.00, head dial"; tick `MouthLaugh` → it comes back at 0 and opens the
    mouth as it did before. **Bake Morphs** is greyed on a mesh with no shape keys and refuses one
-   with nothing dialed; on a non-M4 figure (Aiko 3) it bakes the dialed keys with no bone changes.
+   with nothing dialed; on a non-Mil4 figure (Aiko 3) it bakes the dialed keys with no bone changes.
    Victoria 4 with Morphs++ (`Victoria4_Morphs++.fbx`) and the CR2 saved from Poser's library after
-   injecting (`Libraries/Character/Custom/Victoria 4 Morphs++.cr2` in the M4 runtime): no `WaistWidth`/`PBMWaistWidth`-style pairs left (361 keys, 19 driven JCMs; 342 with **Bake and Remove**), `Young` renamed
+   injecting (`Libraries/Character/Custom/Victoria 4 Morphs++.cr2` in the Mil4 runtime): no `WaistWidth`/`PBMWaistWidth`-style pairs left (361 keys, 19 driven JCMs; 342 with **Bake and Remove**), `Young` renamed
    `PHMHeadYoung`, `FBMYoung` kept. With the shipped `Victoria 4.2.cr2` instead, the 63 pairs stay
    and the report says to save a CR2 after injecting. The same for `Michael4_`, `Aiko4_` and
    `Hiro4_Morphs++.fbx` with `Custom/{Michael,Aiko,Hiro} 4 Morphs++.cr2` (saved after unhiding,

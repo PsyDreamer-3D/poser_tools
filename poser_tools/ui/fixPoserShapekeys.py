@@ -34,7 +34,7 @@ class FixPoserShapekeys_Panel(bpy.types.Panel):
         layout.label(text="Joint Correctives (JCMs):")
         layout.prop(options, "jcm_mode", text="")
 
-        layout.label(text="Figure CR2 (M4, JCM drivers):")
+        layout.label(text="Figure CR2 (Mil4, JCM drivers):")
         _draw_file_field(layout, context, "cr2_path", 'CR2')
         obj = context.active_object
         if obj is not None and obj.get(M4_CR2_PENDING_PROP):
