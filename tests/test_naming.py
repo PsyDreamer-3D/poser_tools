@@ -43,6 +43,14 @@ Right_Ring_Toe_1 Right_Ring_Toe_2 Right_Shin Right_Shoulder Right_Thigh Right_Th
 Right_Thumb_2 Right_Thumb_3 Right_Toes Right_Upper_Cheek Right_Upper_Eyelid Right_Upper_Lip Tongue1
 Tongue2 Tongue3 Tongue4 Tongue5 Upper_Brow Upper_Lip Upper_Teeth Waist""".split()
 
+# Third-party figures mixing three conventions on one skeleton (AnimeDoll, NearMe,
+# Futapen Sera). L1/L2/R1/R2 are NearMe's, and nothing says they're sided.
+THIRD_PARTY_FBX = """Abdomen Chest Head Hip LEye LEye_c LeftHand Left_Arm Left_Buttock Left_Collar
+Left_Foot Left_Forearm Left_Ring_3 Left_Shin Left_Thigh Left_Thumb_3 Neck REye REye_c RightHand
+Right_Arm Right_Buttock Right_Collar Right_Foot Right_Forearm Right_Ring_3 Right_Shin Right_Thigh
+Right_Thumb_3 lIndex1 lMid1 lPinky1 lRing1 lThumb1 lToe lUpArm lCP lCShin rIndex1 rMid1 rPinky1
+rRing1 rThumb1 rToe rUpArm rCP rCShin A1 L1 L2 R1 R2 bCP cCP fCP""".split()
+
 UNSIDED = {"Abdomen", "Chest", "Head", "Hip", "Jaw", "Lower_Lip", "Lower_Teeth", "Mid_Brow",
            "Mons_Pubis", "Neck", "Nose", "Tongue1", "Tongue2", "Tongue3", "Tongue4", "Tongue5",
            "Upper_Brow", "Upper_Lip", "Upper_Teeth", "Waist"}
@@ -60,7 +68,8 @@ def test_fbx_names(names):
             assert out == name[len("Right_"):] + ".R"
 
 
-@pytest.mark.parametrize("names", [M3_FBX, LAFEMME_FBX], ids=["m3", "lafemme"])
+@pytest.mark.parametrize("names", [M3_FBX, LAFEMME_FBX, THIRD_PARTY_FBX],
+                         ids=["m3", "lafemme", "third_party"])
 def test_every_left_has_its_right(names):
     """A .L with no matching .R breaks mirroring; LaFemme's face is where that would show."""
     out = {naming.to_blender_side_name(n) for n in names}
@@ -84,11 +93,21 @@ def test_every_left_has_its_right(names):
     ("rdCheek", "LowerCheek.R"),
     ("lLip", "Lip.L"),
     ("lEyelidLower", "EyelidLower.L"),
+    # Third-party actor names.
+    ("LEye", "Eye.L"),
+    ("REye", "Eye.R"),
+    ("LEye_c", "Eye_c.L"),
+    ("LeftHand", "Hand.L"),
+    ("RightHand", "Hand.R"),
     # Unsided: lowercase after the l/r, no prefix at all, or already converted.
     ("root", "root"),
     ("lowerJaw", "lowerJaw"),
     ("rightness", "rightness"),
     ("hip", "hip"),
+    ("L1", "L1"),
+    ("R2", "R2"),
+    ("LCD", "LCD"),
+    ("Leftover", "Leftover"),
     ("Upper_Lip", "Upper_Lip"),
     ("Shldr.L", "Shldr.L"),
     # Left_ only counts at the start.
@@ -101,7 +120,8 @@ def test_to_blender_side_name(name, expected):
     assert naming.to_blender_side_name(name) == expected
 
 
-@pytest.mark.parametrize("names", [M3_FBX, LAFEMME_FBX], ids=["m3", "lafemme"])
+@pytest.mark.parametrize("names", [M3_FBX, LAFEMME_FBX, THIRD_PARTY_FBX],
+                         ids=["m3", "lafemme", "third_party"])
 def test_idempotent(names):
     for name in names:
         once = naming.to_blender_side_name(name)
