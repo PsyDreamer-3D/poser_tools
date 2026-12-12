@@ -37,6 +37,9 @@ _LIMB_TYPES = (b"Limb", b"LimbNode")
 _MIN_TOTAL_WEIGHT = 1e-4
 # FBX units are Poser centimeters; 1e-4 is far below anything visible.
 _MOVED_EPS = 1e-4
+# How far the pose may carry the neck or head joint sideways and still count as symmetric.
+# Default poses move them 0.01 mm at most; A3_DeadRun.fbx moves them 2 cm.
+_NECK_SIDEWAYS = 0.05
 
 
 # --- Pure helpers -----------------------------------------------------------
@@ -462,6 +465,72 @@ def conform_to_figure(root, posed_values):
     return out, conformed
 
 
+def _wrong_side_bones(graph, static):
+    """Uuids of the bones the zero pose has across the midline from their name and their weights.
+
+    The same rule as mirror_wrong_side_bones() (LaFemme's lower lip and cheek bones), read
+    from the file. The zero pose is symmetric, so a bone on the wrong side there is an export
+    error, while a posed rest can carry a good bone across (A3_DeadRun.fbx's left collar,
+    behind a twisted torso).
+    """
+    from ..vendor.io_scene_fbx.fbx_utils import array_to_matrix4
+    from .naming import is_on_wrong_side, side_of
+
+    by_id = graph.by_id
+    sums = {}   # bone uuid -> [weighted sum of vertex X, total weight]
+    for geom_id, geom in by_id.items():
+        if geom.id != b"Geometry" or geom.props[2] != b"Mesh":
+            continue
+        vertices = np.asarray(_first(geom, b"Vertices").props[0], dtype=np.float64).reshape(-1, 3)
+        for skin_id in graph.children.get(geom_id, ()):
+            if by_id[skin_id].id != b"Deformer" or by_id[skin_id].props[2] != b"Skin":
+                continue
+            for cluster_id in graph.children.get(skin_id, ()):
+                cluster = by_id[cluster_id]
+                bone_id = next((b for b in graph.children.get(cluster_id, ()) if by_id[b].id == b"Model"), None)
+                indexes, weights = _first(cluster, b"Indexes"), _first(cluster, b"Weights")
+                if bone_id is None or indexes is None or weights is None:
+                    continue
+                weights = np.asarray(weights.props[0], dtype=np.float64)
+                keep = weights >= 0.1   # compute_vertex_group_centroids() ignores weaker ones too
+                if not keep.any():
+                    continue
+                link_elem, mesh_elem = _first(cluster, b"TransformLink"), _first(cluster, b"Transform")
+                bind = array_to_matrix4(link_elem.props[0]) if link_elem is not None else static[bone_id]
+                mesh_bind = bind @ array_to_matrix4(mesh_elem.props[0]) if mesh_elem is not None else bind
+                row = np.array(mesh_bind)[0]
+                x = vertices[np.asarray(indexes.props[0], dtype=np.int64)[keep]] @ row[:3] + row[3]
+                total = sums.setdefault(bone_id, [0.0, 0.0])
+                total[0] += float(x @ weights[keep])
+                total[1] += float(weights[keep].sum())
+
+    limb_children = {}
+    for mid, parent_id in graph.parent.items():
+        if _is_limb(by_id[mid]):
+            limb_children.setdefault(parent_id, []).append(mid)
+    wrong = []
+    for mid, (x_sum, total_w) in sums.items():
+        side = side_of(_name(by_id[mid]))
+        # An only child sits on its parent's tail, which mirroring it would drag along.
+        if side is None or len(limb_children.get(graph.parent.get(mid), ())) < 2:
+            continue
+        # 0.01 cm: the same 0.1 mm the armature-space check allows.
+        if is_on_wrong_side(side, static[mid].translation.x, x_sum / total_w, tolerance=0.01):
+            wrong.append(mid)
+    return wrong
+
+
+def _neck_posed_sideways(graph, static, posed):
+    """True if the pose carries the figure's neck joint, or the one above it, off to a side."""
+    skeletons = _skeletons(graph)
+    if not skeletons:
+        return False
+    figure = max(skeletons.values(), key=len)
+    necks = [m for m in figure if "neck" in _name(graph.by_id[m]).lower()]
+    joints = necks + [m for m in figure if graph.parent.get(m) in necks]
+    return any(abs(posed[m].translation.x - static[m].translation.x) > _NECK_SIDEWAYS for m in joints)
+
+
 def plan_pose_bake(root, posed_obj=None):
     """Compute the bake for a parsed Poser FBX. Raises on anything unexpected; the tree is untouched.
 
@@ -471,7 +540,7 @@ def plan_pose_bake(root, posed_obj=None):
     estimate; the outcome is in ``summary["posed_obj"]``.
     """
     import math
-    from mathutils import Euler, Matrix
+    from mathutils import Euler, Matrix, Vector
     from ..vendor.io_scene_fbx import import_fbx
     from ..vendor.io_scene_fbx.fbx_utils import array_to_matrix4, matrix4_to_array
 
@@ -499,6 +568,8 @@ def plan_pose_bake(root, posed_obj=None):
         # By name: a conformed item's bones repeat the figure's names.
         "bones_moved": sorted(set(moved)), "bones_scaled": sorted(set(scaled)), "conformed": conformed,
         "meshes": 0, "shape_keys": 0, "skipped": [], "posed_obj": None,
+        # For the armature fixes after the import, which can't tell a posed joint from a wrong one.
+        "mirrored": [], "neck_sideways": _neck_posed_sideways(graph, static, posed),
     })
     if not moved:
         # Nothing to bake. Leaving the tree alone also keeps binds exactly as exported.
@@ -513,6 +584,15 @@ def plan_pose_bake(root, posed_obj=None):
     # sees the same kind of skeleton it always has.
     new_world = {mid: (Matrix.Translation(posed[mid].translation) if mid in limbs else static[mid])
                  for mid in posed}
+
+    # Mirrored in the zero pose, then carried by the parent's pose: on a turned head, mirroring
+    # the posed position would put the bone somewhere else entirely.
+    for mid in _wrong_side_bones(graph, static):
+        parent_id = graph.parent.get(mid)
+        carry = posed[parent_id] @ static[parent_id].inverted_safe() if parent_id is not None else Matrix()
+        shift = carry.to_3x3() @ Vector((-2.0 * static[mid].translation.x, 0.0, 0.0))
+        new_world[mid] = Matrix.Translation(posed[mid].translation + shift)
+        plan.summary["mirrored"].append(_name(by_id[mid]))
 
     for mid in limbs:
         parent_id = graph.parent.get(mid)
