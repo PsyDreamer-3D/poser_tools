@@ -310,11 +310,16 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 # exists in Edit Mode and has no bpy.data-level accessor.
                 bpy.ops.object.mode_set(mode='EDIT')
                 try:
+                    # In a posed rest a joint off the midline is usually the pose, so the bake,
+                    # which sees the zero pose, decides for both side fixes below.
+                    baked = pose_bake.summary if pose_bake.summary and pose_bake.summary["bones_moved"] else None
                     fix_camera_target_bones(armature)
-                    center_neck_bone_tail(armature)
+                    if not (baked and baked["neck_sideways"]):
+                        center_neck_bone_tail(armature)
                     align_terminal_bones_to_parent(armature, centroids)
                     # Before the roll pass, so rolls are computed for the final positions.
-                    mirrored = mirror_wrong_side_bones(armature, centroids)
+                    # A baked file already has these bones back on their side.
+                    mirrored = baked["mirrored"] if baked else mirror_wrong_side_bones(armature, centroids)
                     recalculate_bone_rolls(armature)
                     wm.progress_update(80)
 

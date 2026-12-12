@@ -18,7 +18,8 @@ than the current one. After loading the file it fixes the things Poser exports g
   when you export becomes its rest pose, so export from Poser's default pose (or untick
   **Use Poser Pose as Rest**). Clothing and hair conformed to the figure get the same pose;
 - removes the `Face_Camera` camera-target bone Poser adds, and straightens the bones it bent;
-- centers the neck bone;
+- centers the neck bone (left where Poser has it if the pose you exported leans or twists the neck to a
+  side);
 - points fingertips, toe tips and thumbs along their finger or toe;
 - recalculates bone rolls toward Global +Z;
 - moves bones that Poser placed on the wrong side of the face back to their own side (on LaFemme,
