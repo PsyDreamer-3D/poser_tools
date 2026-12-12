@@ -138,7 +138,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             sub.label(text="Joint Correctives (JCMs):")
             sub.prop(self, "jcm_mode", text="")
             cr2_path = context.scene.poser_shapekeys_addon.cr2_path
-            sub.label(text="Figure CR2 (M4, JCM drivers):")
+            sub.label(text="Figure CR2 (Mil4, JCM drivers):")
             if cr2_path:
                 sub.label(text=bpy.path.basename(cr2_path), icon='FILE')
             else:
