@@ -205,7 +205,4 @@ the error is shown. Please [report it]({% link troubleshooting.md %}#reporting-a
 ## Animation
 
 The importer doesn't import animation, even when the FBX has some. A still figure's export holds a
-single frame, the pose Poser shows, and **Use Poser Pose as Rest** already applies it. To bring a
-Poser animation into Blender, export it from Poser as BVH and import that with Blender's own
-**File → Import → Motion Capture (.bvh)**. It arrives as an armature of its own, not on the imported
-figure.
+single frame, the pose Poser shows, and **Use Poser Pose as Rest** already applies it.

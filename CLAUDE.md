@@ -110,8 +110,8 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   head-dial keys leaves the drivers alone.
 - **Morphs are baked into the mesh before rigging, with a dialable copy kept** (`core/morph_bake.py`,
   **Bake Morphs**, the hidden `Poser Pre-Bake` collection, **Copy Shape Keys from Pre-Bake**).
-- **Import Animation was removed; the operator always passes `use_anim=False`.** Poser animation
-  goes through Poser's BVH export and Blender's BVH importer.
+- **Import Animation was removed; the operator always passes `use_anim=False`.** Poser Tools is a
+  rigging aid, so the docs name no route for Poser animation (owner, 2026-12-11).
 - **Two importer steps stay on `bpy.ops`**: `object.mode_set` and `armature.separate`, each
   commented in place. Transforms are applied with `apply_object_transforms()`.
 - **Props attached to a body part stay parented to their bone** (`detach_bone_parented()`,
