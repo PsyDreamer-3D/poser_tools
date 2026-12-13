@@ -15,6 +15,19 @@ def remove_loose_verts(obj):
     bm.free()
 
 
+def _face_material_indices(mesh):
+    """Per-polygon material index, read through mesh.polygons.
+
+    Blender only creates the 'material_index' attribute once some face uses a slot
+    other than 0, so a mesh with several slots and every face on the first (a Poser
+    clothing prop can export that way) has no such attribute. The polygon property
+    reads 0 in that case instead of raising.
+    """
+    face_mat = [0] * len(mesh.polygons)
+    mesh.polygons.foreach_get('material_index', face_mat)
+    return face_mat
+
+
 def remove_unused_material_slots(obj):
     """Remove material slots not referenced by any polygon.
 
@@ -28,9 +41,7 @@ def remove_unused_material_slots(obj):
     if n_mats <= 1:
         return
 
-    face_mat = [0] * len(mesh.polygons)
-    mesh.attributes['material_index'].data.foreach_get('value', face_mat)
-    used = set(face_mat)
+    used = set(_face_material_indices(mesh))
 
     for i in reversed(range(n_mats)):
         if i not in used:
@@ -49,9 +60,7 @@ def sort_material_slots_by_face_order(obj):
     if n_mats <= 1:
         return
 
-    mat_attr = mesh.attributes['material_index'].data
-    face_mat = [0] * len(mesh.polygons)
-    mat_attr.foreach_get('value', face_mat)
+    face_mat = _face_material_indices(mesh)
 
     # Find the first polygon index at which each slot is used.
     first_face = [len(face_mat)] * n_mats
@@ -70,7 +79,7 @@ def sort_material_slots_by_face_order(obj):
         old_to_new[old_idx] = new_idx
 
     remapped = [old_to_new[i] for i in face_mat]
-    mat_attr.foreach_set('value', remapped)
+    mesh.polygons.foreach_set('material_index', remapped)
 
     old_mats = list(mesh.materials)
     for new_idx, old_idx in enumerate(sorted_old):
