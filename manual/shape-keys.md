@@ -13,7 +13,7 @@ This runs on import (**Consolidate Shape Keys** in the import dialog, on by defa
 panel in the **Poser** tab is closed by default: you only need it to run consolidation again,
 or on a mesh imported some other way.
 
-![The Poser tab with the Import panel (Figure CR2 and Poser Pose OBJ fields, Import Poser FBX button) above the expanded Shape Key Consolidation panel: the Legacy Daz3D Figure dropdown set to Auto-Detect, the Figure CR2 field, the Consolidate Shape Keys button, and under Before rigging or sculpting the Bake Morphs button, with Copy Shape Keys from Pre-Bake greyed out until a bake has been done](assets/shape-keys-panel.png)
+![The Poser tab with the Import panel (Figure CR2 and Poser Pose OBJ fields, Import Poser FBX button) above the expanded Shape Key Consolidation panel: the Legacy Daz3D Figure dropdown set to Auto-Detect, the Joint Correctives dropdown set to Drive with CR2, the Figure CR2 field, the Consolidate Shape Keys button, and under Before rigging or sculpting the Bake Morphs button, with Copy Shape Keys from Pre-Bake greyed out until a bake has been done; the Joint Correctives sub-panel is closed below them](assets/shape-keys-panel.png)
 
 ## What happens to the shape keys
 
@@ -88,6 +88,8 @@ value is the Poser dial that JCM reads, which you set by hand as in Poser and wh
 joint gives. Dials read by more than one JCM sit above the list: on LaFemme, her
 `ON <- Use JCM -> OFF` switch, which turns every JCM off at 1, and the few dials her split JCMs share.
 Aiko 3's JCMs read only her joints, so she has values and no dials.
+
+![The Joint Correctives sub-panel on LaFemme with her left thigh turned out 45 degrees: 39 JCM keys driven by the joints, her shared dials (ON <- Use JCM -> OFF and the arm dials) above a scrolling list of driven keys, each with its live value and its own Poser dial; JCMlThighSide89 reads 0.467](assets/joint-correctives-panel.png)
 
 The drivers follow bone renames (**Add .L/.R Suffixes**) and survive **Bake Morphs**, which never
 bakes a driven JCM. They read the imported armature's bones, though, so a rig generator that builds
