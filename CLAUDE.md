@@ -239,7 +239,7 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    **Import** panel set to its `.cr2` (its folder button lists only `.cr2` files, **Poser Pose
    OBJ**'s only `.obj`; the import dialog shows the CR2's name under Shape Keys) (Hiro 4: `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`): one full-body key
    (`FBMH4HiroBody` on Hiro 4) at its Poser value, the `JSM…`/`JCM…` keys driven (124 by 20 joints;
-   `JSMlFtBUp` at 0.44 at rest), no `PHMH4…`/`FHMH4…` piece beside
+   `JSMlFtBUp` at 0.44 at rest with **Use Poser Pose as Rest** on, 0 with it off: the 0.44 is Poser's default pose), no `PHMH4…`/`FHMH4…` piece beside
    its head key (`MouthLaugh`), `FHMH4Realistic` and `FHMH4HiroBase` instead of `Realistic` and
    `Hiro4`, `Stylized1` kept, `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
    morph names)` in the report, no right-eye distortion from the eyebrow slice, and with **Use Poser
@@ -257,17 +257,17 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    Undialed on). The figure looks the same, the dialed and `FHMH4…` keys and the drivers are gone,
    the undialed keys still work (`MouthLaugh` opens the mouth), the eye/jaw bones' rest heads sit
    on the posed eyes and jaw, and `Michael_4 (Pre-Bake)` with its armature sits in the hidden
-   **Poser Pre-Bake** collection, still dialable. Undo and bake with Keep Undialed off: no keys left. **Copy Shape Keys from Pre-Bake**: the list marks
+   **Poser Pre-Bake** collection, still dialable. Undo and bake with Keep Undialed off: only the driven `JCM…`/`JSM…` keys left (Bake Morphs never bakes them). With **Preserve Volume** ticked on the Armature modifier, the bake refuses and says why. **Copy Shape Keys from Pre-Bake**: the list marks
    `FHMH4Realistic` "baked at 1.00, head dial"; tick `MouthLaugh` → it comes back at 0 and opens the
    mouth as it did before. **Bake Morphs** is greyed on a mesh with no shape keys and refuses one
    with nothing dialed; on a non-Mil4 figure (Aiko 3) it bakes the dialed keys with no bone changes.
    Victoria 4 with Morphs++ (`Victoria4_Morphs++.fbx`) and the CR2 saved from Poser's library after
-   injecting (`Libraries/Character/Custom/Victoria 4 Morphs++.cr2` in the Mil4 runtime): no `WaistWidth`/`PBMWaistWidth`-style pairs left (361 keys, 19 driven JCMs; 342 with **Bake and Remove**), `Young` renamed
+   injecting (`Libraries/Character/Custom/Victoria 4 Morphs++.cr2` in the Mil4 runtime): no `WaistWidth`/`PBMWaistWidth`-style pairs left (361 keys in all, 19 driven JCMs; 342 with **Bake and Remove**), `Young` renamed
    `PHMHeadYoung`, `FBMYoung` kept. With the shipped `Victoria 4.2.cr2` instead, the 63 pairs stay
    and the report says to save a CR2 after injecting. The same for `Michael4_`, `Aiko4_` and
    `Hiro4_Morphs++.fbx` with `Custom/{Michael,Aiko,Hiro} 4 Morphs++.cr2` (saved after unhiding,
    so their pieces are visible): 476, 495 and 612 keys (128, 19 and 124 driven; 348, 476 and 488
-   with **Bake and Remove**, the rest shape within 0.12 mm either way), `ChestSize` → `PBMChestSize` and `Jeremy` →
+   with **Bake and Remove**, the rest shape within 0.12 mm either way; these key counts were taken from the mesh before the report printed a total, and the UAT of 2026-12-13 couldn't confirm them, so re-measure against the report's `… shape key(s) on the mesh` figure with the Mil4 runtime mounted), `ChestSize` → `PBMChestSize` and `Jeremy` →
    `PHMHeadJeremy` on Michael and Hiro; Aiko and Hiro keep `BrowInnerUpL` beside
    `PHMBrowInnerUpL` (separate morphs).
    JCM drivers: LaFemme (`LaFemme.fbx`, **Figure CR2** `LaFemme Pro tmp.cr2`) and Aiko 3
