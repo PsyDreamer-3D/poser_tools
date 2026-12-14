@@ -11,7 +11,7 @@ fixed, merges Poser's split morphs into usable shape keys, renames the rig to Bl
 convention, and can move older figures' overlapping textures onto UDIM tiles so you can paint across
 the seams.
 
-![Aiko 3 in the 3D Viewport after Import Poser FBX, with the sidebar open on the Poser tab: the Import, Shape Key Consolidation, Rig Naming and Textures panels](assets/sidebar-overview.png)
+![Aiko 3 in the 3D Viewport after Import Poser FBX, with her armature, and the sidebar open on the Poser tab: the Import, Shape Key Consolidation, Rig Naming and Textures panels](assets/sidebar-overview.png)
 
 ## What it does
 
