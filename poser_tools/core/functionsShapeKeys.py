@@ -565,6 +565,7 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
         not_in_cr2        – keys the CR2 doesn't name (Millennium 4 pass only)
         overlaps          – {fbm: {vert_count, pairs}} where >1 child moved a vertex
         merge_record      – the dict also serialised to obj.data['poser_shapekey_merges']
+        key_count         – shape keys left on the mesh, Basis included
         log               – full itemized text, one entry per line, for _write_report()
     """
     log = []
@@ -787,6 +788,11 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
     obj.data["poser_shapekey_merges"] = json.dumps(merge_record)
     log.append(f'Merge record written to mesh["poser_shapekey_merges"] ({len(merges)} merge(s)).')
 
+    # The counts above are per category, so the summary also gives the total the Shape Keys
+    # list shows; it's the number a re-import is checked against.
+    key_data = obj.data.shape_keys
+    result["key_count"] = len(key_data.key_blocks) if key_data else 0
+
     return result
 
 
@@ -813,4 +819,6 @@ def format_consolidation_summary(report):
         summary += f", renamed {len(report['collision_renamed'])} label collision(s)"
     if report.get('m4_cr2') == 'pending':
         summary += "; Millennium 4 figure needs its CR2 to finish (see report)"
+    if report.get('key_count') is not None:
+        summary += f". {report['key_count']} shape key(s) on the mesh, Basis included"
     return summary
