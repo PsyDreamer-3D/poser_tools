@@ -317,3 +317,29 @@ def test_dominant_cluster_picks_the_heaviest_bone():
 def test_face_vertices_decodes_polygon_ends_and_skips_loose_vertices():
     # Two triangles over vertices 0, 1, 3, 4; vertex 2 is loose. Ends are -(i + 1).
     np.testing.assert_array_equal(rp.face_vertices([0, 1, -4, 1, 3, -5]), [0, 1, 3, 4])
+
+
+# --- Vertices weighted only to the figure's root follow their neighbors ---
+
+def test_polygon_edges_walk_each_polygon_and_close_it():
+    # A triangle 0-1-2 and a quad 2-1-3-4; the last index of each is stored as -(i + 1).
+    edges = rp.polygon_edges([0, 1, -3, 2, 1, 3, -5])
+    assert edges.tolist() == [[0, 1], [1, 2], [2, 0], [2, 1], [1, 3], [3, 4], [4, 2]]
+
+
+def test_root_only_vertices_take_their_neighbors_matrix_ring_by_ring():
+    lift = np.hstack([np.eye(3), [[0.0], [4.3], [0.0]]])
+    matrices = np.stack([lift, lift, np.hstack([np.eye(3), np.zeros((3, 1))]),
+                         np.hstack([np.eye(3), np.zeros((3, 1))])])
+    # 0 - 1 - 2 - 3 in a strip: 2 and 3 have no limb weight, 3 is two rings in.
+    edges = np.array([[0, 1], [1, 2], [2, 3]])
+    filled = rp.fill_from_neighbors(matrices, [False, False, True, True], edges)
+    assert filled == 2
+    np.testing.assert_allclose(matrices[2], lift)
+    np.testing.assert_allclose(matrices[3], lift)
+
+
+def test_a_root_only_island_keeps_its_matrix():
+    matrices = np.stack([np.hstack([np.eye(3), np.zeros((3, 1))])] * 2)
+    assert rp.fill_from_neighbors(matrices, [True, True], np.array([[0, 1]])) == 0
+    np.testing.assert_allclose(matrices[0][:, 3], [0.0, 0.0, 0.0])

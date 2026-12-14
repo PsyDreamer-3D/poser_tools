@@ -109,7 +109,9 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   (`core/fbx_rest_pose.py`, **Use Poser Pose as Rest**, default on). Conformed skeletons get the
   figure's pose by bone name (`conform_to_figure()`), in world space for a bone the item hangs
   off another parent (`_conform_reparented()`); props (unskinned meshes, on a bone or not) get
-  their own frame-0 placement (`prop_frame0_values()`, `_place_props()`); binds stay rotation-free;
+  their own frame-0 placement (`prop_frame0_values()`, `_place_props()`); skin weights on the
+  figure's root (BODY) are left out of the skinning, and a vertex weighted only to it follows its
+  mesh neighbors (`fill_from_neighbors()`); binds stay rotation-free;
   the vendored
   `parse_fbx.parse` is swapped only for the duration of `load()`.
 - **Poser's posed OBJ, when given, replaces the skinned rest mesh** (`plan_pose_bake()`,
@@ -234,7 +236,8 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `ClassicBobHair` on `Head`, with an Info line naming it. `AnimeDoll.fbx`: `AnimeEye1L` and
    `AnimeEye1R` sit over their own eyes (centers at x = ±53 mm, not both at the middle), and
    `LolitaShoes` and the feet of `ShortSocks` rise with her 43 mm hip lift (shoes from
-   z = −37 mm, not −80 mm; socks unstretched). The older `AnimeDoll_Clothes.fbx`, whose eye and
+   z = −37 mm, not −80 mm; socks unstretched), each shoe whole: straps and buckles in place, as
+   with **Use Poser Pose as Rest** off. The older `AnimeDoll_Clothes.fbx`, whose eye and
    hair props aren't on a bone, gets the same eyes. On a Mil4 figure (V4/M4/A4/H4 in
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
    pointing forward, and on A4/H4 the eyes fill their sockets; unticking **Use Poser Pose as Rest**

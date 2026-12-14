@@ -204,6 +204,43 @@ def face_vertices(polygon_vertex_index):
     return np.unique(np.where(pvi < 0, -pvi - 1, pvi))
 
 
+def polygon_edges(polygon_vertex_index):
+    """``(E, 2)`` vertex pairs along every polygon's sides, from an FBX PolygonVertexIndex array."""
+    pvi = np.asarray(polygon_vertex_index, dtype=np.int64)
+    ends = pvi < 0
+    verts = np.where(ends, -pvi - 1, pvi)
+    # Each corner links to the next one, and a polygon's last corner back to its first.
+    starts = np.concatenate(([0], np.flatnonzero(ends)[:-1] + 1))
+    nxt = np.roll(verts, -1)
+    nxt[ends] = verts[starts]
+    return np.stack([verts, nxt], axis=1)
+
+
+def fill_from_neighbors(matrices, missing, edges):
+    """Give each *missing* vertex the average skin matrix of its mesh neighbors, spreading inward.
+
+    For vertices whose only weight is on the figure's root (below). Ring by ring, a missing
+    vertex next to one that has a matrix takes the mean of those neighbors'. Missing vertices
+    no filled vertex reaches keep the matrix they had. Returns how many were filled.
+    """
+    missing = np.asarray(missing, dtype=bool).copy()
+    edges = np.concatenate([edges, edges[:, ::-1]])
+    filled = 0
+    while missing.any():
+        source = edges[~missing[edges[:, 0]] & missing[edges[:, 1]]]
+        if not len(source):
+            break
+        targets = np.unique(source[:, 1])
+        acc = np.zeros((len(matrices), 3, 4))
+        count = np.zeros(len(matrices))
+        np.add.at(acc, source[:, 1], matrices[source[:, 0]])
+        np.add.at(count, source[:, 1], 1)
+        matrices[targets] = acc[targets] / count[targets][:, None, None]
+        missing[targets] = False
+        filled += len(targets)
+    return filled
+
+
 def dominant_cluster(n_verts, clusters):
     """Per vertex, the index into *clusters* with the largest weight; -1 if none."""
     best = np.full(n_verts, -1, dtype=np.int64)
@@ -768,6 +805,13 @@ def plan_pose_bake(root, posed_obj=None):
 
         clusters = []
         cluster_bones = []      # bone uuid per entry of clusters, for the posed-OBJ report
+        # Poser's export also weights vertices to the figure's root (BODY), which has no
+        # geometry in Poser: it's the falloff toward a body part's parent, and a body part's
+        # move carries its whole group. Skinned as a joint that never moves, the root held
+        # AnimeDoll's shoe tops on the floor while the feet rose 4.3 cm (its shoes hang their
+        # feet off BODY). The importer makes no vertex group for the root either, so it's
+        # left out here; a vertex weighted only to it follows its mesh neighbors.
+        root_weighted = np.zeros(len(vertices), dtype=bool)
         for skin_id in skins:
             for cluster_id in graph.children.get(skin_id, ()):
                 cluster = by_id[cluster_id]
@@ -784,7 +828,10 @@ def plan_pose_bake(root, posed_obj=None):
                 deform = posed[bone_id] @ bind.inverted_safe()
                 deform_mesh = np.array(mesh_bind.inverted_safe() @ deform @ mesh_bind)[:3]
                 indexes, weights = _first(cluster, b"Indexes"), _first(cluster, b"Weights")
-                if indexes is not None and weights is not None:
+                if indexes is not None and weights is not None and not _is_limb(by_id[bone_id]):
+                    weighted = np.asarray(weights.props[0], dtype=np.float64) > _MIN_TOTAL_WEIGHT
+                    root_weighted[np.asarray(indexes.props[0], dtype=np.int64)[weighted]] = True
+                elif indexes is not None and weights is not None:
                     clusters.append((indexes.props[0], weights.props[0], deform_mesh))
                     cluster_bones.append(bone_id)
                 rebound = new_world[bone_id]
@@ -796,6 +843,16 @@ def plan_pose_bake(root, posed_obj=None):
                     plan.summary["skipped"].append(f"cluster '{_name(cluster)}' has no Transform")
 
         skin = blend_skin_matrices(len(vertices), clusters)
+        limb_weighted = np.zeros(len(vertices), dtype=bool)
+        for indexes, weights, _ in clusters:
+            weights = np.asarray(weights, dtype=np.float64)
+            limb_weighted[np.asarray(indexes, dtype=np.int64)[weights > _MIN_TOTAL_WEIGHT]] = True
+        root_only = root_weighted & ~limb_weighted
+        if root_only.any():
+            pvi = _first(geom, b"PolygonVertexIndex")
+            if pvi is None or not fill_from_neighbors(skin, root_only, polygon_edges(pvi.props[0])):
+                plan.summary["skipped"].append(f"{int(root_only.sum())} vertices of '{_name(geom)}' "
+                                               f"weighted only to the figure's root")
         skinned = apply_affine(skin, vertices)
 
         for layer in geom.elems:
