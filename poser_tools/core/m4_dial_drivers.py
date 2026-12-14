@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Pose-bone drivers that let Millennium 4 head dials move the eyes and jaw.
+"""Pose-bone drivers that let head dials move the eyes and jaw (Millennium 4, and Mil3 eyes).
 
 core/dial_transforms.py collects the links from the CR2; this module turns them into drivers on
 the figure's armature, reading the head-dial shape keys, and gives the driven parts rigid weights.
 Measured on Hiro 4 against Poser's own export (developer docs, "Millennium 4 Drivers & Joint
 Correctives", "Eye/jaw spike result"; CLAUDE.md links them): eyes, jaws and tongue within
-0.02 mm with `FHMH4Realistic` dialed in place of Hiro4.
+0.02 mm with `FHMH4Realistic` dialed in place of Hiro4. Millennium 3 eyes (Aiko 3, Hiro 3) use
+the same drivers; the module keeps its m4 name, which other code imports.
 
 Drivers are relative to the rest pose. With Use Poser Pose as Rest, the rest already holds the
 eyes and jaw at the export's dial values, so a driver applies only the change from those values;
@@ -15,8 +16,16 @@ without it, the rest is Poser's zero pose and a driver applies the dials' full e
 import bpy
 from mathutils import Vector
 
-from .dial_transforms import MAX_EXPRESSION, linear_expression, poser_to_blender_m, scale_expression
+from .dial_transforms import (
+    MAX_EXPRESSION,
+    collect_dial_transforms,
+    head_dial_key_names,
+    linear_expression,
+    poser_to_blender_m,
+    scale_expression,
+)
 from .fbx_rest_pose import read_obj_groups
+from .naming import actor_bone_candidates
 
 # On the mesh data, written by the import: whether Poser's pose was baked into the rest, and the
 # posed OBJ the rest shape came from. The re-run button reads both, since by then the import's
@@ -49,16 +58,17 @@ def _add_driver(arm, key, data_path, index, expression, key_names):
     driver.expression = expression
 
 
-def add_dial_drivers(obj, m4_names):
+def add_dial_drivers(obj, links, key_name):
     """Drive the eyes' and jaws' pose bones from obj's head-dial shape keys.
 
-    Run after the Millennium 4 pass, when the keys have their final names. Replaces drivers it
-    made before on the same bones, so a re-run doesn't stack them. Returns
-    ``{"bones": [...], "drivers": n, "reweighted": n, "log": [...]}``.
+    *links* is a DialTransforms (core/dial_transforms.py); *key_name* maps a dial's internal
+    name to its shape key: ``Millennium4Names.key_name`` on Millennium 4, a lookup in
+    ``head_dial_key_names()`` on Millennium 3. Run after consolidation, when the keys have their
+    final names. Replaces drivers it made before on the same bones, so a re-run doesn't stack
+    them. Returns ``{"bones": [...], "drivers": n, "reweighted": n, "log": [...]}``.
     """
     out = {"bones": [], "drivers": 0, "reweighted": 0, "log": []}
     log = out["log"]
-    links = m4_names.dial_transforms
     actors = sorted(set(links.scale) | set(links.translate))
     for name, count in sorted(links.skipped.items()):
         log.append(f"  head-dial link not driven: {name} ×{count}")
@@ -76,7 +86,7 @@ def add_dial_drivers(obj, m4_names):
     # no head-dial keys: rebuilding from it would remove the figure's drivers and add none.
     dials = {d for links_by_actor in (links.scale, links.translate)
              for per_actor in links_by_actor.values() for d in per_actor}
-    if not any(m4_names.key_name(d) in blocks for d in dials):
+    if not any(key_name(d) in blocks for d in dials):
         log.append(f"Eye/jaw drivers: {obj.name} has none of the head-dial shape keys; "
                    "the armature's drivers are left as they are")
         return out
@@ -101,7 +111,7 @@ def add_dial_drivers(obj, m4_names):
     def resolve(dials):
         pairs = []
         for dial in sorted(dials):
-            name = m4_names.key_name(dial)
+            name = key_name(dial)
             if name in blocks:
                 pairs.append((dial, name))
             else:
@@ -110,11 +120,12 @@ def add_dial_drivers(obj, m4_names):
 
     moved = []
     for actor in actors:
-        bone = arm.data.bones.get(actor)
+        # Mil4 FBXs name these bones by actor (lEye), Mil3 ones by display name (Left_Eye).
+        bone = next((arm.data.bones[n] for n in actor_bone_candidates(actor) if n in arm.data.bones), None)
         if bone is None:
-            log.append(f"Eye/jaw drivers: no bone '{actor}' on {arm.name} (renamed?), not driven")
+            log.append(f"Eye/jaw drivers: no bone for '{actor}' on {arm.name} (renamed?), not driven")
             continue
-        path = f'pose.bones["{bpy.utils.escape_identifier(actor)}"]'
+        path = f'pose.bones["{bpy.utils.escape_identifier(bone.name)}"]'
         arm.driver_remove(f"{path}.scale")
         arm.driver_remove(f"{path}.location")
         added = 0
@@ -125,7 +136,7 @@ def add_dial_drivers(obj, m4_names):
             refs = [rest_value(n) for n in names]
             expr = scale_expression([links.scale[actor][d] for d, _ in pairs], refs)
             if len(expr) > MAX_EXPRESSION:
-                log.append(f"Eye/jaw drivers: {actor} scale needs a {len(expr)}-character expression, "
+                log.append(f"Eye/jaw drivers: {bone.name} scale needs a {len(expr)}-character expression, "
                            f"over Blender's {MAX_EXPRESSION}; not driven")
             else:
                 for axis in range(3):
@@ -134,7 +145,7 @@ def add_dial_drivers(obj, m4_names):
 
         pairs = resolve(links.translate.get(actor, {}))
         if pairs and bone.use_connect:
-            log.append(f"Eye/jaw drivers: {actor} is connected to its parent, so it can't move; "
+            log.append(f"Eye/jaw drivers: {bone.name} is connected to its parent, so it can't move; "
                        "translation not driven")
         elif pairs:
             names = [n for _, n in pairs]
@@ -150,15 +161,15 @@ def add_dial_drivers(obj, m4_names):
                 if not expr:
                     continue
                 if len(expr) > MAX_EXPRESSION:
-                    log.append(f"Eye/jaw drivers: {actor} location needs a {len(expr)}-character "
+                    log.append(f"Eye/jaw drivers: {bone.name} location needs a {len(expr)}-character "
                                f"expression, over Blender's {MAX_EXPRESSION}; axis {axis} not driven")
                     continue
                 _add_driver(arm, key, f"{path}.location", axis, expr, names)
                 added += 1
-            moved.append(actor)
+            moved.append((actor, bone.name))
 
         if added:
-            out["bones"].append(actor)
+            out["bones"].append(bone.name)
             out["drivers"] += added
     if missing:
         log.append(f"Eye/jaw drivers: no shape key for {', '.join(sorted(missing))}; those dials "
@@ -172,8 +183,22 @@ def add_dial_drivers(obj, m4_names):
     return out
 
 
-def _rigid_part_weights(obj, arm, actors, log):
+def add_mil3_eye_drivers(obj, figure):
+    """add_dial_drivers() for a figure without Millennium 4 names, from its parsed CR2.
+
+    Millennium 3 eyes (core/dial_transforms.py); the keys are found by head_dial_key_names().
+    A CR2 with no such links builds nothing, and one whose dials have no key on obj leaves the
+    armature alone (add_dial_drivers()).
+    """
+    names = head_dial_key_names(figure)
+    return add_dial_drivers(obj, collect_dial_transforms(figure), lambda dial: names.get(dial, dial))
+
+
+def _rigid_part_weights(obj, arm, parts, log):
     """Give each moved part's vertices to its own bone; returns how many vertices changed.
+
+    *parts* is ``[(actor, bone name)]``: the posed OBJ's groups are named after the actor, the
+    vertex groups after the bone (``leftEye`` and ``Left_Eye`` on Millennium 3).
 
     Poser moves a body part rigidly, but its FBX weights some upper-jaw vertices partly to Head
     (Hiro 4: 1,372, e.g. 0.97/0.03), so a translated jaw bone left the gums behind. Weight held by
@@ -184,8 +209,9 @@ def _rigid_part_weights(obj, arm, actors, log):
     vertices whose largest weight is the part's bone, which on Hiro 4 misses 260 of the upper
     jaw's 4,869 (the ones weighted mostly to Head).
     """
-    if not actors:
+    if not parts:
         return 0
+    actors = [actor for actor, _ in parts]
     members = None
     obj_path = obj.data.get(POSED_OBJ_PROP, "")
     if obj_path:
@@ -207,11 +233,11 @@ def _rigid_part_weights(obj, arm, actors, log):
     groups = obj.vertex_groups
     index_of = {g.name: g.index for g in groups}
     changed = 0
-    for actor in actors:
-        if actor not in index_of:
+    for actor, bone_name in parts:
+        if bone_name not in index_of:
             continue
-        part = index_of[actor]
-        own = {index_of[b] for b in [actor] + [c.name for c in arm.data.bones[actor].children_recursive]
+        part = index_of[bone_name]
+        own = {index_of[b] for b in [bone_name] + [c.name for c in arm.data.bones[bone_name].children_recursive]
                if b in index_of}
         if members:
             candidates = [obj.data.vertices[i] for i in members[actor]]
@@ -228,6 +254,6 @@ def _rigid_part_weights(obj, arm, actors, log):
             groups[part].add([v.index], sum(w for _, w in outside), 'ADD')
             n_part += 1
         if n_part:
-            log.append(f"Eye/jaw weights: {n_part} {actor} vertices given fully to {actor} ({method})")
+            log.append(f"Eye/jaw weights: {n_part} {actor} vertices given fully to {bone_name} ({method})")
         changed += n_part
     return changed

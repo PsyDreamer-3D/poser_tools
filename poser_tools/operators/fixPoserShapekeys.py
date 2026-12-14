@@ -10,7 +10,7 @@ from ..core.functionsShapeKeys import (
     is_conforming,
 )
 from ..core.jcm_drivers import build_jcm_drivers, is_jcm_name, plan_jcm_drivers
-from ..core.m4_dial_drivers import add_dial_drivers
+from ..core.m4_dial_drivers import add_dial_drivers, add_mil3_eye_drivers
 from ..core.morph_names import (
     CR2ReadError,
     has_millennium4_names,
@@ -69,12 +69,19 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
         is_m4 = has_millennium4_names(sh.name for sh in shapekeys)
         has_jcm = any(is_jcm_name(sh.name) for sh in shapekeys)  # JCMs and JSMs
         drive_jcm = has_jcm and options.jcm_mode == 'AUTO'
-        if cr2_path and not is_conforming(obj) and (is_m4 or drive_jcm):
+        figure = None
+        if cr2_path and not is_conforming(obj):
             try:
                 figure = read_figure_cr2(cr2_path)
             except CR2ReadError as exc:
-                self.report({'ERROR'}, f"Figure CR2 not used: {exc}")
-                return {'CANCELLED'}
+                if is_m4 or drive_jcm:
+                    self.report({'ERROR'}, f"Figure CR2 not used: {exc}")
+                    return {'CANCELLED'}
+                # Only wanted for eye drivers here; the field persists between imports, so a
+                # CR2 left from another figure mustn't block consolidating this one.
+                drv_lines.append(f"WARNING: Figure CR2 not used, so no eye drivers: {exc}")
+                self.report({'WARNING'}, f"Figure CR2 not used, so no eye drivers: {exc}")
+        if figure is not None:
             if is_m4:
                 m4_names = millennium4_cr2_names(figure)
             if drive_jcm:
@@ -83,10 +90,15 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
         report = consolidate_poser_shapekeys(obj, shapekeys, options.legacy_daz_mode, m4_names, jcm_plan,
                                              keep_jcm=options.jcm_mode == 'KEEP')
         obj["morphs_consolidated"] = True
-        if report["m4_cr2"] == "applied" or report["jcm_driven"]:
-            obj.data[CR2_PATH_PROP] = cr2_path
+        drivers = None
         if report["m4_cr2"] == "applied":
-            drv_lines += add_dial_drivers(obj, m4_names)["log"]
+            drivers = add_dial_drivers(obj, m4_names.dial_transforms, m4_names.key_name)
+        elif figure is not None and not is_m4:
+            drivers = add_mil3_eye_drivers(obj, figure)
+        if drivers is not None:
+            drv_lines += drivers["log"]
+        if report["m4_cr2"] == "applied" or report["jcm_driven"] or (drivers and drivers["bones"]):
+            obj.data[CR2_PATH_PROP] = cr2_path
         if report["jcm_driven"]:
             jcm_plan["correctives"] = [c for c in jcm_plan["correctives"]
                                        if c.key_name in report["jcm_driven"]]
@@ -124,7 +136,7 @@ class OT_FixPoserShapekeys_Operator(bpy.types.Operator):
 
         out = finish_millennium4_names(obj, m4_names)
         obj.data[CR2_PATH_PROP] = cr2_path
-        drivers = add_dial_drivers(obj, m4_names)
+        drivers = add_dial_drivers(obj, m4_names.dial_transforms, m4_names.key_name)
         summary = (f"Millennium 4 names applied from the CR2: merged {len(out['slices_merged'])} "
                    f"morph piece(s), renamed {len(out['collision_renamed'])} label collision(s)")
         if drivers["bones"]:

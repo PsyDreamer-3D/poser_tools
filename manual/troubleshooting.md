@@ -82,8 +82,9 @@ If the report says the CR2 couldn't be read, or that some of its files weren't f
 their morphs from other files in that Runtime.
 
 ### Turning a head morph doesn't move the eyes or jaw
-The eye and jaw drivers are only added to a Millennium 4 figure imported with its CR2; see the entry
-above. With the CR2 set, check the **Poser Shapekey Report** for its `Eye/jaw drivers` line. Two
+The eye and jaw drivers are only added to a figure imported with its CR2: Millennium 4 figures get
+eye and jaw drivers, Aiko 3 and Hiro 3 eye drivers. A figure imported without it has to be imported
+again with **Figure CR2** set; pressing **Consolidate Shape Keys** on it does nothing. With the CR2 set, check the **Poser Shapekey Report** for its `Eye/jaw drivers` line. Two
 things aren't driven yet: the jaw rotation from Aiko 4's (and Victoria 4's) Stylized head morph,
 and the eye movement from expression dials (`PHM…`).
 

@@ -22,7 +22,7 @@ the seams.
 - **[Shape keys]({% link shape-keys.md %})**: Poser's split morphs become one slider each. Given
   the figure's CR2, joint-corrective morphs (JCMs) follow the joints as in Poser; without it they're
   folded into the mesh. On Millennium 4 figures, the CR2 also puts head morphs back together, and
-  turning one moves the eyes and jaw as in Poser. This runs during import.
+  turning one moves the eyes and jaw as in Poser; on Aiko 3 and Hiro 3, it moves the eyes. This runs during import.
 - **[Rig naming]({% link rig-naming.md %})**: `Left_Shoulder` becomes `Shoulder.L`, so mirroring,
   Rigify and CloudRig work, with an optional prefix such as `DEF-`.
 - **[Textures]({% link textures.md %})**: for figures like Victoria 3, Michael 3 and Aiko 3, each
