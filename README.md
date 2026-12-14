@@ -45,10 +45,10 @@ Everything is in the 3D Viewport sidebar (`N`) under the **Poser** tab.
 
 The [manual](https://psydreamer-3d.github.io/poser_tools/) covers every option.
 
-Exporting a Victoria 4, Michael 4, Aiko 4 or Hiro 4 figure? If you won't dial its morphs in Blender,
-tick **Bake all morphs** in Poser's FBX export options. If you will, run
-[`poser_scripts/unhide_morphs_for_fbx.py`](poser_scripts/unhide_morphs_for_fbx.py) in Poser first, or
-most of its morphs are left out of the FBX, and set **Figure CR2** in the **Import** panel to the
+Exporting a Victoria 4, Michael 4, Aiko 4 or Hiro 4 figure? If you won't need its morphs in Blender,
+tick **Bake all morphs** in Poser's FBX export options. If you do, run
+[`poser_scripts/unhide_morphs_for_fbx.py`](poser_scripts/unhide_morphs_for_fbx.py) in Poser first, otherwise
+most of the figure's morphs will be left out of the FBX. Then, in Blender set **Figure CR2** in the **Import** panel to the
 figure's `.cr2` before importing. For any figure with joint-corrective morphs (LaFemme, Aiko 3, …),
 setting **Figure CR2** makes those JCMs follow the joints as in Poser. For any figure, an OBJ exported from Poser beside the FBX, under
 the same name, makes the rest shape match Poser exactly. The manual's
