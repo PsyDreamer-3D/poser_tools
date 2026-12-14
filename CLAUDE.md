@@ -267,7 +267,7 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    and the report says to save a CR2 after injecting. The same for `Michael4_`, `Aiko4_` and
    `Hiro4_Morphs++.fbx` with `Custom/{Michael,Aiko,Hiro} 4 Morphs++.cr2` (saved after unhiding,
    so their pieces are visible): 476, 495 and 612 keys (128, 19 and 124 driven; 348, 476 and 488
-   with **Bake and Remove**, the rest shape within 0.12 mm either way; these key counts were taken from the mesh before the report printed a total, and the UAT of 2026-12-13 couldn't confirm them, so re-measure against the report's `… shape key(s) on the mesh` figure with the Mil4 runtime mounted), `ChestSize` → `PBMChestSize` and `Jeremy` →
+   with **Bake and Remove**, the rest shape within 0.12 mm either way; key counts are the total on the mesh, Basis included, which the report's summary line ends with: the summary's other counts overlap on Mil4 figures and don't add up to it), `ChestSize` → `PBMChestSize` and `Jeremy` →
    `PHMHeadJeremy` on Michael and Hiro; Aiko and Hiro keep `BrowInnerUpL` beside
    `PHMBrowInnerUpL` (separate morphs).
    JCM drivers: LaFemme (`LaFemme.fbx`, **Figure CR2** `LaFemme Pro tmp.cr2`) and Aiko 3
