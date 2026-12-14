@@ -107,8 +107,15 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   sideways (`_neck_posed_sideways()`). Without a bake both run on the armature.
 - **Poser's displayed pose is baked into the rest pose, in the parsed FBX, before import**
   (`core/fbx_rest_pose.py`, **Use Poser Pose as Rest**, default on). Conformed skeletons get the
-  figure's pose by bone name (`conform_to_figure()`); binds stay rotation-free; the vendored
+  figure's pose by bone name (`conform_to_figure()`), in world space for a bone the item hangs
+  off another parent (`_conform_reparented()`); props (unskinned meshes, on a bone or not) get
+  their own frame-0 placement (`prop_frame0_values()`, `_place_props()`); skin weights on the
+  figure's root (BODY) are left out of the skinning; binds stay rotation-free; the vendored
   `parse_fbx.parse` is swapped only for the duration of `load()`.
+- **Vertices weighted only to a figure's root (BODY) get their neighbors' bone, in the parsed FBX,
+  with or without the bake** (`assign_root_only_vertices()`, `spread_to_neighbors()`). BODY has
+  no geometry in Poser and gets no vertex group, so they'd follow no pose; partly root-weighted
+  vertices are left to Blender's normalizing. The Info log names each mesh.
 - **Poser's posed OBJ, when given, replaces the skinned rest mesh** (`plan_pose_bake()`,
   `sibling_obj_path()`), behind a median/coverage guard, on one mesh only.
 - **Millennium 4 head dials drive the eye and jaw bones** (`core/dial_transforms.py`,
@@ -228,7 +235,13 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    lists none: `Left_Collar` stays on Poser's joint (head at x = −11 mm, not flipped to +11 mm) and
    `Head` stays off center (x = −26 mm). A prop attached to a body part sits where it does
    in Poser, bone-parented, and follows that bone when posed: `Aiko4_Clothes.fbx`'s
-   `ClassicBobHair` on `Head`, with an Info line naming it. On a Mil4 figure (V4/M4/A4/H4 in
+   `ClassicBobHair` on `Head`, with an Info line naming it. `AnimeDoll.fbx`: `AnimeEye1L` and
+   `AnimeEye1R` sit over their own eyes (centers at x = ±53 mm, not both at the middle), and
+   `LolitaShoes` and the feet of `ShortSocks` rise with her 43 mm hip lift (shoes from
+   z = −37 mm, not −80 mm; socks unstretched), each shoe whole: straps and buckles in place, as
+   with **Use Poser Pose as Rest** off. Either way the Info log names `LolitaShoes (82)` as
+   weighted to the neighbors' bone, and rotating `Left_Foot` carries the whole left shoe. The older `AnimeDoll_Clothes.fbx`, whose eye and
+   hair props aren't on a bone, gets the same eyes. On a Mil4 figure (V4/M4/A4/H4 in
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
    pointing forward, and on A4/H4 the eyes fill their sockets; unticking **Use Poser Pose as Rest**
    gives the zero pose (pointed feet, V4-size eyes). Shape keys: parent/child morphs collapsed

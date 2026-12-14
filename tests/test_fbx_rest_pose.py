@@ -6,6 +6,7 @@ core/fbx_rest_pose.py. The tree bake itself needs Blender (mathutils and the
 vendored importer); it's checked headless against Test_Poser_Assets/.
 """
 
+import array
 import importlib.util
 import pathlib
 from collections import namedtuple
@@ -128,7 +129,8 @@ def skeleton(root_id, bones, rot_order=None):
 def two_skeletons(item_rot_order=None):
     fig, fig_links = skeleton(1, [(10, "Hip", [0.0, 100.0, 0.0]), (11, "Left_Shin", [10.0, -50.0, 0.0]),
                                   (12, "Left_Foot", [0.0, -40.0, 0.0])])
-    item, item_links = skeleton(2, [(20, "Hip", [0.0, 101.0, 0.0]), (22, "Left_Foot", [0.0, -90.0, 0.0])],
+    item, item_links = skeleton(2, [(20, "Hip", [0.0, 101.0, 0.0]), (21, "Left_Shin", [10.0, -51.0, 0.0]),
+                                    (22, "Left_Foot", [0.0, -40.0, 0.0])],
                                 rot_order=item_rot_order)
     return elem(b"", children=[elem(b"Objects", children=fig + item),
                                elem(b"Connections", children=fig_links + item_links)])
@@ -143,32 +145,97 @@ FIGURE_POSE = {
 
 def test_a_zero_posed_item_takes_the_figures_pose_by_bone_name():
     posed = {**FIGURE_POSE, 20: {b"Lcl Rotation": [0.0, 0.0, 0.0]}, 22: {b"Lcl Rotation": [0.0, 0.0, 0.0]}}
-    out, conformed = rp.conform_to_figure(two_skeletons(), posed)
+    out, conformed, reparented = rp.conform_to_figure(two_skeletons(), posed)
+    assert out[21][b"Lcl Rotation"] == [3.0, 0.0, 0.0]
     assert out[22][b"Lcl Rotation"] == [-20.0, -10.0, 0.0]
     assert out[22][b"Lcl Scaling"] == [1.0, 1.0, 1.0]
     # The figure's hip moved 0.5 from its own offset; the item's moves by the same from its own.
     assert out[20][b"Lcl Translation"] == [0.0, 101.5, 0.0]
-    assert conformed == [(2, 0)]
+    assert conformed == [(3, 0)] and reparented == []
     assert posed[22][b"Lcl Rotation"] == [0.0, 0.0, 0.0]     # the input is left alone
 
 
 def test_an_item_with_its_own_rotation_is_left_alone():
     posed = {**FIGURE_POSE, 22: {b"Lcl Rotation": [5.0, 0.0, 0.0]}}
-    out, conformed = rp.conform_to_figure(two_skeletons(), posed)
+    out, conformed, reparented = rp.conform_to_figure(two_skeletons(), posed)
     assert out[22][b"Lcl Rotation"] == [5.0, 0.0, 0.0]
-    assert conformed == []
+    assert conformed == [] and reparented == []
 
 
 def test_a_bone_with_another_rotation_order_is_skipped():
     posed = dict(FIGURE_POSE)
-    out, conformed = rp.conform_to_figure(two_skeletons(item_rot_order=3), posed)
-    assert 22 not in out and 20 not in out
-    assert conformed == [(0, 2)]      # reported, so the import can say which bones it left out
+    out, conformed, reparented = rp.conform_to_figure(two_skeletons(item_rot_order=3), posed)
+    assert not {20, 21, 22} & set(out)
+    assert conformed == [(0, 3)]      # reported, so the import can say which bones it left out
+
+
+def shoe_skeletons():
+    """The figure's foot under its shin; the shoe's straight under its hip, as AnimeDoll's shoes hang them."""
+    fig, fig_links = skeleton(1, [(10, "Hip", [0.0, 100.0, 0.0]), (11, "Left_Shin", [10.0, -50.0, 0.0]),
+                                  (12, "Left_Foot", [0.0, -40.0, 0.0])])
+    shoe, shoe_links = skeleton(2, [(20, "Hip", [0.0, 100.0, 0.0]), (22, "Left_Foot", [10.0, -90.0, 0.0])],
+                                rot_order=3)
+    return elem(b"", children=[elem(b"Objects", children=fig + shoe),
+                               elem(b"Connections", children=fig_links + shoe_links)])
+
+
+def test_a_bone_under_another_parent_is_left_for_world_space():
+    posed = {**FIGURE_POSE, 22: {b"Lcl Translation": [10.0, -90.0, 0.0]}}
+    out, conformed, reparented = rp.conform_to_figure(shoe_skeletons(), posed)
+    # Not copied (local values mean another thing under another parent) and placed by
+    # plan_pose_bake() instead, whatever its rotation order.
+    assert out[22] == {b"Lcl Translation": [10.0, -90.0, 0.0]}
+    assert reparented == [(22, 12)]
+    assert conformed == [(1, 1)]      # the foot matched; the hip's rotation order differs
 
 
 def test_one_skeleton_is_returned_unchanged():
-    out, conformed = rp.conform_to_figure(tree(), {10: {b"Lcl Rotation": [-20.0, 6.0, 7.0]}})
-    assert out == {10: {b"Lcl Rotation": [-20.0, 6.0, 7.0]}} and conformed == []
+    out, conformed, reparented = rp.conform_to_figure(tree(), {10: {b"Lcl Rotation": [-20.0, 6.0, 7.0]}})
+    assert out == {10: {b"Lcl Rotation": [-20.0, 6.0, 7.0]}} and conformed == [] and reparented == []
+
+
+# --- prop_frame0_values: props have their own placement in the take ---
+
+def prop_tree():
+    eye = elem(b"Model", 10, b"LEye\x00\x01Model", b"LimbNode")
+    prop = elem(b"Model", 20, b"AnimeEye1L\x00\x01Model", b"Mesh")
+    loose = elem(b"Model", 21, b"Ball\x00\x01Model", b"Mesh")
+    figure = elem(b"Model", 22, b"Figure\x00\x01Model", b"Mesh")
+    geometry = elem(b"Geometry", 23, b"Figure\x00\x01Geometry", b"Mesh")
+    skin = elem(b"Deformer", 24, b"Skin\x00\x01Deformer", b"Skin")
+    t_node = elem(b"AnimationCurveNode", 30, b"T", b"", children=[p70((b"d|X", [2.09]), (b"d|Y", [-178.5]), (b"d|Z", [-7.3]))])
+    s_node = elem(b"AnimationCurveNode", 31, b"S", b"", children=[p70((b"d|X", [0.84]), (b"d|Y", [0.84]), (b"d|Z", [0.84]))])
+    loose_node = elem(b"AnimationCurveNode", 32, b"T", b"", children=[p70((b"d|X", [1.0]), (b"d|Y", [1.0]), (b"d|Z", [1.0]))])
+    eye_node = elem(b"AnimationCurveNode", 33, b"R", b"", children=[p70((b"d|X", [0.0]), (b"d|Y", [0.0]), (b"d|Z", [0.0]))])
+    figure_node = elem(b"AnimationCurveNode", 34, b"T", b"", children=[p70((b"d|X", [0.0]), (b"d|Y", [5.0]), (b"d|Z", [0.0]))])
+    objects = elem(b"Objects", children=[eye, prop, loose, figure, geometry, skin,
+                                         t_node, s_node, loose_node, eye_node, figure_node])
+    connections = elem(b"Connections", children=[
+        elem(b"C", b"OO", 20, 10),
+        elem(b"C", b"OO", 23, 22),
+        elem(b"C", b"OO", 24, 23),
+        elem(b"C", b"OP", 30, 20, b"Lcl Translation"),
+        elem(b"C", b"OP", 31, 20, b"Lcl Scaling"),
+        elem(b"C", b"OP", 32, 21, b"Lcl Translation"),
+        elem(b"C", b"OP", 33, 10, b"Lcl Rotation"),
+        elem(b"C", b"OP", 34, 22, b"Lcl Translation"),
+    ])
+    return elem(b"", children=[objects, connections])
+
+
+def test_props_on_a_bone_or_in_the_scene_get_their_frame0_placement():
+    assert rp.prop_frame0_values(prop_tree()) == {
+        20: {b"Lcl Translation": [2.09, -178.5, -7.3], b"Lcl Scaling": [0.84, 0.84, 0.84]},
+        21: {b"Lcl Translation": [1.0, 1.0, 1.0]},
+    }
+
+
+def test_a_skinned_mesh_is_not_a_prop():
+    assert 22 not in rp.prop_frame0_values(prop_tree())
+
+
+def test_props_stay_out_of_the_bones_pose():
+    assert rp.frame0_values(prop_tree()) == {10: {b"Lcl Rotation": [0.0, 0.0, 0.0]}}
 
 
 # --- Poser's posed OBJ as the rest mesh ---
@@ -251,3 +318,70 @@ def test_dominant_cluster_picks_the_heaviest_bone():
 def test_face_vertices_decodes_polygon_ends_and_skips_loose_vertices():
     # Two triangles over vertices 0, 1, 3, 4; vertex 2 is loose. Ends are -(i + 1).
     np.testing.assert_array_equal(rp.face_vertices([0, 1, -4, 1, 3, -5]), [0, 1, 3, 4])
+
+
+# --- Vertices weighted only to the figure's root follow their neighbors ---
+
+def test_polygon_edges_walk_each_polygon_and_close_it():
+    # A triangle 0-1-2 and a quad 2-1-3-4; the last index of each is stored as -(i + 1).
+    edges = rp.polygon_edges([0, 1, -3, 2, 1, 3, -5])
+    assert edges.tolist() == [[0, 1], [1, 2], [2, 0], [2, 1], [1, 3], [3, 4], [4, 2]]
+
+
+def test_root_only_vertices_take_their_neighbors_cluster_ring_by_ring():
+    # Strip 0 - 1 - 2 - 3 - 4: 0 and 1 on cluster 0, 4 on cluster 1; 2 and 3 root-only.
+    edges = np.array([[0, 1], [1, 2], [2, 3], [3, 4]])
+    out = rp.spread_to_neighbors([0, 0, -1, -1, 1], [False, False, True, True, False], edges)
+    assert out.tolist() == [0, 0, 0, 1, 1]
+
+
+def test_the_commonest_neighbor_cluster_wins_and_ties_take_the_lower_index():
+    # 3 touches two cluster-1 vertices and one cluster-0; 4 touches one of each.
+    edges = np.array([[0, 3], [1, 3], [2, 3], [0, 4], [1, 4]])
+    out = rp.spread_to_neighbors([0, 1, 1, -1, -1], [False, False, False, True, True], edges)
+    assert out[3] == 1 and out[4] == 0
+
+
+def test_an_unreached_root_only_island_stays_unassigned():
+    out = rp.spread_to_neighbors([0, -1, -1], [False, True, True], np.array([[1, 2]]))
+    assert out.tolist() == [0, -1, -1]
+
+
+def skinned_strip():
+    """Two triangles, 0-1-2 and 1-3-2, on a foot bone; vertex 3 weighted only to the root."""
+    root_model = elem(b"Model", 1, b"Body\x00\x01Model", b"Root")
+    foot = elem(b"Model", 2, b"Left_Foot\x00\x01Model", b"LimbNode")
+    mesh_model = elem(b"Model", 3, b"Shoes\x00\x01Model", b"Mesh")
+    geom = elem(b"Geometry", 10, b"Shoes\x00\x01Geometry", b"Mesh", children=[
+        elem(b"Vertices", array.array("d", [0.0] * 12)),
+        elem(b"PolygonVertexIndex", array.array("i", [0, 1, ~2, 1, 3, ~2])),
+    ])
+    skin = elem(b"Deformer", 11, b"Skin\x00\x01Deformer", b"Skin")
+    foot_cluster = elem(b"Deformer", 12, b"lFoot\x00\x01SubDeformer", b"Cluster", children=[
+        elem(b"Indexes", array.array("i", [0, 1, 2])), elem(b"Weights", array.array("d", [1.0, 0.9, 1.0]))])
+    root_cluster = elem(b"Deformer", 13, b"BODY\x00\x01SubDeformer", b"Cluster", children=[
+        elem(b"Indexes", array.array("i", [1, 3])), elem(b"Weights", array.array("d", [0.1, 1.0]))])
+    objects = elem(b"Objects", children=[root_model, foot, mesh_model, geom, skin, foot_cluster, root_cluster])
+    connections = elem(b"Connections", children=[
+        elem(b"C", b"OO", 10, 3), elem(b"C", b"OO", 11, 10), elem(b"C", b"OO", 12, 11), elem(b"C", b"OO", 13, 11),
+        elem(b"C", b"OO", 2, 12), elem(b"C", b"OO", 1, 13), elem(b"C", b"OO", 2, 1),
+    ])
+    return elem(b"", children=[objects, connections]), foot_cluster, root_cluster
+
+
+def test_root_only_vertices_join_their_neighbors_cluster_in_the_tree():
+    tree_, foot_cluster, root_cluster = skinned_strip()
+    assert rp.assign_root_only_vertices(tree_) == {"Shoes": (1, 0)}
+    assert list(foot_cluster.elems[0].props[0]) == [0, 1, 2, 3]
+    assert list(foot_cluster.elems[1].props[0]) == [1.0, 0.9, 1.0, 1.0]
+    assert foot_cluster.elems[0].props[0].typecode == "i"
+    # The root's own cluster, and vertex 1's partial root weight, are left as exported.
+    assert list(root_cluster.elems[0].props[0]) == [1, 3]
+
+
+def test_a_mesh_with_nothing_root_only_is_untouched():
+    tree_, foot_cluster, root_cluster = skinned_strip()
+    root_cluster.elems[0].props[0] = array.array("i", [1])
+    root_cluster.elems[1].props[0] = array.array("d", [0.1])
+    assert rp.assign_root_only_vertices(tree_) == {}
+    assert list(foot_cluster.elems[0].props[0]) == [0, 1, 2]
