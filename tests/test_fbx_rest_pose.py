@@ -385,3 +385,14 @@ def test_a_mesh_with_nothing_root_only_is_untouched():
     root_cluster.elems[1].props[0] = array.array("d", [0.1])
     assert rp.assign_root_only_vertices(tree_) == {}
     assert list(foot_cluster.elems[0].props[0]) == [0, 1, 2]
+
+
+# --- Millennium 4 detection ------------------------------------------------------
+
+def test_millennium4_skeleton_needs_eye_and_jaw_bones():
+    mil4 = ["Hip", "Head", "lEye", "rEye", "upperJaw", "lowerJaw", "tongue01", "lToe"]
+    assert rp.is_millennium4_skeleton(mil4)
+    # AnimeDoll, Futapen and NearMe share Mil4's lToe but have no jaw; Mil3 names its eyes Left_Eye.
+    assert not rp.is_millennium4_skeleton(["Hip", "Head", "lToe", "Left_Eye", "Right_Eye"])
+    assert not rp.is_millennium4_skeleton(["Hip", "lEye", "rEye", "upperJaw"])
+    assert not rp.is_millennium4_skeleton([])

@@ -334,6 +334,23 @@ def prop_frame0_values(root):
     return _frame0(graph, lambda mid: _is_prop(graph, mid))
 
 
+# Bones every Millennium 4 export has and no other tested figure does: on 2026-12-14 every FBX in
+# Test_Poser_Assets/ was checked, and Mil3, LaFemme, Jessi, AnimeDoll, Futapen, NearMe and DawnSE
+# have none of the jaw bones. Read from the skeleton rather than the morph names, so an export
+# made with Poser's "Bake all morphs" (no shape keys at all) is recognized too.
+MILLENNIUM4_BONES = frozenset({"lEye", "rEye", "upperJaw", "lowerJaw"})
+
+
+def is_millennium4_skeleton(bone_names):
+    """True if *bone_names* include every MILLENNIUM4_BONES bone (Victoria, Michael, Aiko, Hiro 4)."""
+    return MILLENNIUM4_BONES <= set(bone_names)
+
+
+def limb_names(root):
+    """Names of every bone (limb Model) in a parsed FBX, conformed items' included."""
+    return [_name(e) for e in _index(root).by_id.values() if _is_limb(e)]
+
+
 def _frame0(graph, keep):
     out = {}
     for node_id, (model_id, prop) in graph.curve_node_target.items():
@@ -696,6 +713,28 @@ def _neck_posed_sideways(graph, static, posed):
     return any(abs(posed[m].translation.x - static[m].translation.x) > _NECK_SIDEWAYS for m in joints)
 
 
+def plan_props_only(root):
+    """A plan that moves only the props to where Poser shows them; every bone keeps its zero pose.
+
+    Used by Auto-Detect to find props Poser moved off their zero placement
+    (``summary["props_placed"]``): any there, and the figure's pose is baked as well, because
+    Poser placed them for the posed figure. Placing props on an unposed figure doesn't work:
+    AnimeDoll's zero pose sinks her 43 mm, and in AnimeDoll_Clothes.fbx, whose eye props hang
+    off no bone, the eyes stayed 44 mm above her head. Left at zero, they stack in the middle
+    of her face instead. With none moved, the plan writes nothing.
+    """
+    graph = _index(root)
+    transform_data, world_matrices = _transform_tools(root, graph)
+    static = world_matrices({})
+    posed = world_matrices(prop_frame0_values(root))
+    plan = PoseBakePlan(summary={
+        "bones_moved": [], "bones_scaled": [], "conformed": [], "meshes": 0, "shape_keys": 0,
+        "skipped": [], "posed_obj": None, "props_placed": [], "mirrored": [], "neck_sideways": False,
+    })
+    _place_props(graph, transform_data, lambda mid: static[mid], posed, plan)
+    return plan
+
+
 def plan_pose_bake(root, posed_obj=None):
     """Compute the bake for a parsed Poser FBX. Raises on anything unexpected; the tree is untouched.
 
@@ -1028,6 +1067,14 @@ def assign_root_only_vertices(root):
 class PoseBakeResult:
     summary: dict = None
     error: Exception = None
+    # True if the figure's pose went into the rest pose (Force On, or Auto-Detect on a
+    # Millennium 4 skeleton or moved props); meaningless if error is set.
+    baked: bool = False
+    # Why Auto-Detect baked: "millennium4", or "props" (with the props' names in
+    # summary["props_placed"]); "" when it kept the zero pose, or for Force On / Off.
+    auto_reason: str = ""
+    # Auto-Detect found neither, so the figure kept its zero pose.
+    auto_kept_zero: bool = False
     traceback: str = ""
     # What happened to the posed OBJ, None if none was given; set even when it couldn't
     # be read: {"status": "used"/"refused"/"unused", "message"/"max_mm"..., "parts": [...]}.
@@ -1042,17 +1089,26 @@ class PoseBakeResult:
 
 
 @contextlib.contextmanager
-def poser_pose_baked(enabled, posed_obj_path=""):
+def poser_pose_baked(mode, posed_obj_path=""):
     """While active, every vendored ``parse_fbx.parse`` call bakes Poser's pose into the parsed tree.
 
-    With *enabled* off nothing is baked; either way ``result.joint_frames`` gets the
-    figure's joint frames (joint_frames()) for the rest the import builds, and vertices
-    weighted only to a figure's root get a bone (assign_root_only_vertices(), first, so the
-    bake skins them too).
+    *mode* is the import's **Use Poser Pose as Rest** setting:
+
+    - ``'AUTO'`` bakes the figure's pose into a Millennium 4 skeleton
+      (is_millennium4_skeleton()), whose zero pose is wrong (pointed feet, Victoria 4's eyes
+      on Aiko 4 and Hiro 4), and into any figure with props Poser moved for the pose
+      (plan_props_only(); AnimeDoll's eyes). Other figures keep their zero pose: there
+      Poser's default pose is a stance users mostly don't want as rest (LaFemme's bent knees,
+      Jessi's arms; owner, 2026-12-14).
+    - ``'ON'`` bakes any figure's pose; ``'OFF'`` changes nothing, props included.
+
+    Either way ``result.joint_frames`` gets the figure's joint frames (joint_frames()) for
+    the rest the import builds, and vertices weighted only to a figure's root get a bone
+    (assign_root_only_vertices(), first, so the bake skins them too).
 
     *posed_obj_path* is an optional OBJ Poser exported in the same pose; see
-    plan_pose_bake(). One that can't be read is reported in ``result.posed_obj``
-    and the bake goes ahead with skinning alone.
+    plan_pose_bake(). It's read only when the pose is baked. One that can't be read is
+    reported in ``result.posed_obj`` and the bake goes ahead with skinning alone.
 
     The vendored importer's load() parses the file itself, and editing the
     vendored copy to add a hook was ruled out (owner, 2026-12-04: it stays as
@@ -1066,13 +1122,16 @@ def poser_pose_baked(enabled, posed_obj_path=""):
     the plan isn't caught; it cancels the import rather than letting a
     half-rewritten file through.
     """
+    if mode not in ('AUTO', 'ON', 'OFF'):
+        raise ValueError(f"unknown Use Poser Pose as Rest mode {mode!r}")
     result = PoseBakeResult()
-    posed_obj = None
-    if enabled and posed_obj_path:
+
+    def read_posed_obj():
         try:
-            posed_obj = read_obj_vertices(posed_obj_path)
+            return read_obj_vertices(posed_obj_path)
         except (OSError, ValueError) as exc:
             result.posed_obj = {"status": "refused", "parts": [], "message": f"couldn't read it: {exc}"}
+            return None
 
     from ..vendor.io_scene_fbx import parse_fbx
     original_parse = parse_fbx.parse
@@ -1091,11 +1150,36 @@ def poser_pose_baked(enabled, posed_obj_path=""):
         except Exception as exc:
             # Planned before any write, so the tree is as exported; reported by the operator.
             result.root_only_error = f"{type(exc).__name__}: {exc}"
-        if not enabled:
+        if mode == 'OFF':
             read_frames(root, None)
             return root, version
         try:
-            plan = plan_pose_bake(root, posed_obj)
+            bake_pose = mode == 'ON'
+            plan = None
+            if mode == 'AUTO':
+                if is_millennium4_skeleton(limb_names(root)):
+                    bake_pose, result.auto_reason = True, "millennium4"
+                else:
+                    plan = plan_props_only(root)
+                    if plan.summary["props_placed"]:
+                        bake_pose, result.auto_reason = True, "props"
+                        props_moved = plan.summary["props_placed"]
+                result.auto_kept_zero = not bake_pose
+            posed_obj = None
+            if posed_obj_path and bake_pose:
+                posed_obj = read_posed_obj()
+            elif posed_obj_path:
+                result.posed_obj = {
+                    "status": "unused", "parts": [],
+                    "message": "Auto-Detect keeps the zero pose on this figure (not Millennium 4, "
+                               "no props Poser moved); set Use Poser Pose as Rest to Force On to use it",
+                }
+            if bake_pose:
+                plan = plan_pose_bake(root, posed_obj)
+                if result.auto_reason == "props" and not plan.summary["props_placed"]:
+                    # Props carried by their bone into place need no Lcl write of their
+                    # own, so the full plan doesn't list them; the report still should.
+                    plan.summary["props_placed"] = props_moved
         except Exception as exc:
             result.error = exc
             result.traceback = traceback.format_exc()
@@ -1103,6 +1187,7 @@ def poser_pose_baked(enabled, posed_obj_path=""):
             return root, version
         read_frames(root, plan.posed_values if plan.summary.get("bones_moved") else None)
         result.summary = apply_pose_bake(plan)
+        result.baked = bake_pose
         if plan.summary.get("posed_obj") is not None:
             result.posed_obj = plan.summary["posed_obj"]
         return root, version

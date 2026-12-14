@@ -598,6 +598,19 @@ def consolidate_poser_shapekeys(obj, shapekeys, legacy_daz_mode='AUTO', m4_names
     # ERC links that fire it. With the figure's CR2 those links come back as drivers
     # (core/jcm_drivers.py): the keys it can drive are merged here, one per morph, and kept.
     # The rest (no CR2, or links it can't express) are baked at their Poser values and deleted.
+    from .m4_dial_drivers import REST_BAKED_PROP
+    if obj.data.get(REST_BAKED_PROP) is False:
+        # Poser's values belong to its displayed pose, and this rest is the zero pose
+        # (Use Poser Pose as Rest kept it, as Auto-Detect does on LaFemme). There the joints
+        # give every corrective 0: baking LaFemme's stance values would put bent-knee
+        # corrections on straight legs. None (meshes from before the flag) keeps the values.
+        zeroed = [sh.name for sh in shapekeys
+                  if (is_jcm_shapekey(sh.name) or is_jsm_name(sh.name)) and sh.value != 0.0]
+        for name in zeroed:
+            shapekeys[name].value = 0.0
+        if zeroed:
+            log.append(f"Joint correctives set to 0 for the zero-pose rest ({len(zeroed)} were "
+                       f"non-zero in Poser's pose): {', '.join(sorted(zeroed))}")
     if jcm_plan is not None:
         log.append("JCM morphs the CR2 drives:")
         result["jcm_driven"] = merge_jcm_slices(obj, shapekeys, jcm_plan, log)

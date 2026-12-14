@@ -106,7 +106,14 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   (`_wrong_side_bones()`), and neck centering is skipped if the pose moves the neck or head joint
   sideways (`_neck_posed_sideways()`). Without a bake both run on the armature.
 - **Poser's displayed pose is baked into the rest pose, in the parsed FBX, before import**
-  (`core/fbx_rest_pose.py`, **Use Poser Pose as Rest**, default on). Conformed skeletons get the
+  (`core/fbx_rest_pose.py`, **Use Poser Pose as Rest**, `poser_pose_mode`). Its default,
+  **Auto-Detect**, bakes only a Millennium 4 skeleton (`is_millennium4_skeleton()`: `lEye`, `rEye`,
+  `upperJaw`, `lowerJaw`) or a figure with props Poser moved (`plan_props_only()`, AnimeDoll); other
+  figures keep the zero pose, where Poser's default pose is a stance (LaFemme, Jessi; owner,
+  2026-12-14). Props aren't placed on an unbaked figure: they'd float or sink with it. A posed OBJ
+  is read only when the pose is baked. **Force On**/**Force Off** override. On a zero-pose rest
+  (`mesh["poser_rest_from_poser_pose"]` False) consolidation sets JCM/JSM values to 0 before
+  baking or keeping them: Poser exported them for its pose. Conformed skeletons get the
   figure's pose by bone name (`conform_to_figure()`), in world space for a bone the item hangs
   off another parent (`_conform_reparented()`); props (unskinned meshes, on a bone or not) get
   their own frame-0 placement (`prop_frame0_values()`, `_place_props()`); skin weights on the
@@ -239,12 +246,15 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `AnimeEye1R` sit over their own eyes (centers at x = ±53 mm, not both at the middle), and
    `LolitaShoes` and the feet of `ShortSocks` rise with her 43 mm hip lift (shoes from
    z = −37 mm, not −80 mm; socks unstretched), each shoe whole: straps and buckles in place, as
-   with **Use Poser Pose as Rest** off. Either way the Info log names `LolitaShoes (82)` as
+   with **Use Poser Pose as Rest** on **Force Off**. Auto-Detect bakes AnimeDoll's pose because of
+   those props, and its Info line names them. Either way the Info log names `LolitaShoes (82)` as
    weighted to the neighbors' bone, and rotating `Left_Foot` carries the whole left shoe. The older `AnimeDoll_Clothes.fbx`, whose eye and
    hair props aren't on a bone, gets the same eyes. On a Mil4 figure (V4/M4/A4/H4 in
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
-   pointing forward, and on A4/H4 the eyes fill their sockets; unticking **Use Poser Pose as Rest**
-   gives the zero pose (pointed feet, V4-size eyes). Shape keys: parent/child morphs collapsed
+   pointing forward, and on A4/H4 the eyes fill their sockets; **Use Poser Pose as Rest** on
+   **Force Off** gives the zero pose (pointed feet, V4-size eyes). LaFemme, Jessi and Aiko 3 keep
+   their zero pose on **Auto-Detect** (straight legs; an Info line says why, and LaFemme's
+   `LaFemme.obj` is named as not used); **Force On** gives LaFemme her stance (knees bent about 8°). Shape keys: parent/child morphs collapsed
    into single sliders, no `.001`-suffixed or empty keys left (no `JCM…`/`JSM…` keys without a CR2), a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
@@ -252,11 +262,11 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    **Import** panel set to its `.cr2` (its folder button lists only `.cr2` files, **Poser Pose
    OBJ**'s only `.obj`; the import dialog shows the CR2's name under Shape Keys) (Hiro 4: `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`): one full-body key
    (`FBMH4HiroBody` on Hiro 4) at its Poser value, the `JSM…`/`JCM…` keys driven (124 by 20 joints;
-   `JSMlFtBUp` at 0.44 at rest with **Use Poser Pose as Rest** on, 0 with it off: the 0.44 is Poser's default pose), no `PHMH4…`/`FHMH4…` piece beside
+   `JSMlFtBUp` at 0.44 at rest with **Use Poser Pose as Rest** on Auto-Detect, 0 on Force Off: the 0.44 is Poser's default pose), no `PHMH4…`/`FHMH4…` piece beside
    its head key (`MouthLaugh`), `FHMH4Realistic` and `FHMH4HiroBase` instead of `Realistic` and
    `Hiro4`, `Stylized1` kept, `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
    morph names)` in the report, no right-eye distortion from the eyebrow slice, and with **Use Poser
-   Pose as Rest** off the mesh matches the figure's no-morphs export (0.149 mm on
+   Pose as Rest** on **Force Off** the mesh matches the figure's no-morphs export (0.149 mm on
    `H4_Morphs_Unhidden_H4Only-v2.fbx`). Importing `Hiro4.fbx` with **Poser Pose OBJ** empty picks
    up `Hiro4.obj` beside it; **Poser Pose OBJ** set to an OBJ of another name (`Hiro4.obj` for
    `Hiro4_2026-12-05@1249.fbx`) overrides that. Either way: an Info line naming the OBJ the rest shape came from, no groin pinch, upper teeth inside the lips, and a per-bone list in the **Poser Import
@@ -294,8 +304,9 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    armature: the drivers still follow. **Bake Morphs** with a morph dialed keeps every JCM key and
    driver. Without **Figure CR2**: no `JCM…`/`JSM…` keys, and the report says they were baked.
    **Joint Correctives** → **Keep Without Drivers** on LaFemme, with or without the CR2: 34 plain
-   `JCM…` keys, no drivers, `JCMKneeBend90` at 0.09; **Bake and Remove** with the CR2: none, 10
-   baked.
+   `JCM…` keys, no drivers, `JCMKneeBend90` at 0 (0.09 with **Use Poser Pose as Rest** on **Force
+   On**); **Bake and Remove** with the CR2: none, 0 baked (10 on Force On), and the report lists the
+   10 set to 0 for the zero-pose rest.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.
