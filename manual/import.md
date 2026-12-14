@@ -16,7 +16,8 @@ than the current one. After loading the file it fixes the things Poser exports g
   and Michael 4 arrive with pointed feet and Aiko 4 and Hiro 4 with Victoria's and Michael's smaller
   eyes. LaFemme keeps her default stance, with slightly bent knees. Whatever pose the figure is in
   when you export becomes its rest pose, so export from Poser's default pose (or untick
-  **Use Poser Pose as Rest**). Clothing and hair conformed to the figure get the same pose;
+  **Use Poser Pose as Rest**). Clothing and hair conformed to the figure get the same pose, and
+  props (AnimeDoll's eyes) are moved, turned and scaled as Poser shows them;
 - removes the `Face_Camera` camera-target bone Poser adds, and straightens the bones it bent;
 - centers the neck bone (left where Poser has it if the pose you exported leans or twists the neck to a
   side);

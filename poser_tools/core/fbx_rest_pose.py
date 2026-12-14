@@ -267,12 +267,40 @@ def frame0_values(root):
 
     Each channel is its curve's first key, or the curve node's own ``d|X/Y/Z``
     default when that channel has no curve. Only limbs: non-bone Models (the
-    mesh, the root) aren't part of the pose this pass bakes.
+    mesh, the root) aren't part of the pose; props have their own reader,
+    prop_frame0_values().
     """
     graph = _index(root)
+    return _frame0(graph, lambda mid: _is_limb(graph.by_id[mid]))
+
+
+def _is_prop(graph, mid):
+    """A mesh Model no skin deforms: a Poser prop, on a body part (hair, eyes, a hat) or in the scene."""
+    elem = graph.by_id[mid]
+    if elem.id != b"Model" or len(elem.props) < 3 or elem.props[2] != b"Mesh":
+        return False
+    return not any(graph.by_id[d].id == b"Deformer" and graph.by_id[d].props[2] == b"Skin"
+                   for g in graph.children.get(mid, ()) if graph.by_id[g].id == b"Geometry"
+                   for d in graph.children.get(g, ()))
+
+
+def prop_frame0_values(root):
+    """Where Poser shows each prop: ``{prop Model uuid: {Lcl prop: [x, y, z]}}``.
+
+    A prop's own translate, rotate and scale dials, like the limbs' pose, are only in the
+    take; the Model's Lcl values are the prop at zero. AnimeDoll's eye props are one mesh
+    each, both centered, that Poser moves 5.5 cm sideways, turns 24 degrees and scales to
+    0.84 onto their eyes; read at zero, both land in the middle of the face. Skinned meshes
+    (the figure, conformed clothing) follow their bones instead.
+    """
+    graph = _index(root)
+    return _frame0(graph, lambda mid: _is_prop(graph, mid))
+
+
+def _frame0(graph, keep):
     out = {}
     for node_id, (model_id, prop) in graph.curve_node_target.items():
-        if not _is_limb(graph.by_id[model_id]):
+        if not keep(model_id):
             continue
         node_p70 = _first(graph.by_id[node_id], b"Properties70")
         values = []
@@ -354,6 +382,90 @@ def _transform_tools(root, graph):
     return transform_data, world_matrices
 
 
+def _lcl_values(transform_data, mid, local):
+    """Lcl values that give Model *mid* the matrix *local* under its parent, or None if none can.
+
+    *local* is relative to the parent and includes the Model's geometric transform, as
+    world_matrices() composes it. Works through the Model's own pivots, pre/post rotations and
+    rotation order. None means a shear, which Lcl values can't express (a non-uniform scale
+    under a rotated parent).
+    """
+    import math
+    from mathutils import Euler
+    from ..vendor.io_scene_fbx import import_fbx
+
+    td = transform_data(mid)
+    geom = import_fbx.blen_read_object_transform_do(td)[2]
+    base = local @ geom.inverted_safe()
+    _, quat, scale = base.decompose()
+    pre = Euler([math.radians(x) for x in td.pre_rot], 'XYZ').to_matrix()
+    post = Euler([math.radians(x) for x in td.pst_rot], 'XYZ').to_matrix()
+    # Pre @ R @ Post^-1 is the rotation the matrix shows.
+    rotation = [math.degrees(a) for a in (pre.inverted() @ quat.to_matrix() @ post).to_euler(td.rot_ord)]
+    values = {b"Lcl Translation": [0.0, 0.0, 0.0], b"Lcl Rotation": rotation, b"Lcl Scaling": list(scale)}
+    # Lcl Translation is the outermost factor, so it is whatever the pivots leave over.
+    at_origin = import_fbx.blen_read_object_transform_do(transform_data(mid, values))[1]
+    values[b"Lcl Translation"] = list(base.translation - at_origin.translation)
+    check = import_fbx.blen_read_object_transform_do(transform_data(mid, values))[0]
+    if max(abs(a - b) for ra, rb in zip(check, local) for a, b in zip(ra, rb)) > 1e-3:
+        return None
+    return values
+
+
+def _conform_reparented(graph, transform_data, world_matrices, posed_values, reparented, skipped):
+    """Pose conform_to_figure()'s *reparented* bones in place: each moves with its figure bone.
+
+    The figure bone's change from its zero pose, a rigid move about its own joint, is applied
+    to the item bone's zero-pose matrix, and the result expressed under the item bone's own
+    (posed) parent. Parents first, so a bone under another reparented one sees it placed.
+    """
+    from mathutils import Matrix
+
+    def depth(mid):
+        return 0 if mid not in graph.parent else 1 + depth(graph.parent[mid])
+
+    static = world_matrices({})
+    for level in sorted({depth(mid) for mid, _ in reparented}):
+        posed = world_matrices(posed_values)
+        for mid, src in reparented:
+            if depth(mid) != level:
+                continue
+            parent_id = graph.parent.get(mid)
+            parent_world = posed[parent_id] if parent_id is not None else Matrix()
+            target = posed[src] @ static[src].inverted_safe() @ static[mid]
+            values = _lcl_values(transform_data, mid, parent_world.inverted_safe() @ target)
+            if values is None:
+                skipped.append(f"conformed bone '{_name(graph.by_id[mid])}' (can't follow the figure's)")
+                continue
+            posed_values[mid] = values
+
+
+def _place_props(graph, transform_data, parent_world, posed, plan):
+    """Write each prop's Lcl values so it sits where Poser shows it, under its parent's new rest.
+
+    *parent_world* maps a Model uuid to the world matrix it will have after the bake; *posed* has
+    the props at their prop_frame0_values(). A prop already there is left alone.
+    """
+    from mathutils import Matrix
+    from ..vendor.io_scene_fbx import import_fbx
+
+    for mid, elem in graph.by_id.items():
+        if not _is_prop(graph, mid):
+            continue
+        parent_id = graph.parent.get(mid)
+        local = (parent_world(parent_id) if parent_id is not None else Matrix()).inverted_safe() @ posed[mid]
+        current = import_fbx.blen_read_object_transform_do(transform_data(mid))[0]
+        if max(abs(a - b) for ra, rb in zip(current, local) for a, b in zip(ra, rb)) <= _MOVED_EPS:
+            continue
+        values = _lcl_values(transform_data, mid, local)
+        if values is None:
+            plan.summary["skipped"].append(f"prop '{_name(elem)}' (can't express its Poser placement)")
+            continue
+        for prop, prop_values in values.items():
+            plan.lcl_writes.append((elem, prop, prop_values))
+        plan.summary["props_placed"].append(_name(elem))
+
+
 def _skeletons(graph):
     """``{root limb uuid: [limb uuids]}``, one entry per skeleton in the file."""
     skeletons = {}
@@ -407,7 +519,7 @@ def joint_frames(root, posed_values=None):
 
 
 def conform_to_figure(root, posed_values):
-    """Give conformed items' skeletons the figure's pose; returns ``(posed values, conformed)``.
+    """Give conformed items' skeletons the figure's pose; returns ``(posed values, conformed, reparented)``.
 
     Poser's FBX writes each conformed item (clothing, hair) as its own skeleton and, in the
     take, every one of its bones at zero, while in Poser those bones follow the figure's. Baked
@@ -419,13 +531,24 @@ def conform_to_figure(root, posed_values):
     with any rotation of its own is posed independently and left alone. A bone whose rotation
     order differs from the figure's is skipped, since its Euler values would mean another turn.
 
+    Values copy only between bones under the same-named parent. Poser conforms each body part
+    to its ``conformingTarget`` wherever the item's CR2 hangs it, and shoes often hang their
+    feet straight off BODY: AnimeDoll's socks and shoes do, so given the foot's local values
+    they stayed 4.3 cm below her feet, which her hip lift had raised. Those bones keep their own
+    take values here and are listed in *reparented* as ``(item bone uuid, figure bone uuid)``,
+    for plan_pose_bake() to place in world space, rotation order regardless.
+
     *conformed* lists ``(bones matched, bones skipped)`` per skeleton that took the pose.
     """
     graph = _index(root)
     by_id = graph.by_id
     skeletons = _skeletons(graph)
     if len(skeletons) < 2:
-        return posed_values, []
+        return posed_values, [], []
+
+    def parent_name(mid):
+        parent_id = graph.parent.get(mid)
+        return _name(by_id[parent_id]) if parent_id is not None else None
 
     figure_root = max(skeletons, key=lambda r: len(skeletons[r]))
     figure = {_name(by_id[m]): m for m in skeletons[figure_root]}
@@ -435,6 +558,7 @@ def conform_to_figure(root, posed_values):
 
     out = {mid: dict(values) for mid, values in posed_values.items()}
     conformed = []
+    reparented = []
     for top, members in skeletons.items():
         if top == figure_root or any(own_rotation(m) for m in members):
             continue
@@ -442,6 +566,10 @@ def conform_to_figure(root, posed_values):
         for mid in members:
             src = figure.get(_name(by_id[mid]))
             if src is None or src not in posed_values:
+                continue
+            if parent_name(mid) != parent_name(src):
+                reparented.append((mid, src))
+                matched += 1
                 continue
             if _p70_value(by_id[mid], b"RotationOrder") != _p70_value(by_id[src], b"RotationOrder"):
                 skipped += 1
@@ -462,7 +590,7 @@ def conform_to_figure(root, posed_values):
             matched += 1
         if matched or skipped:
             conformed.append((matched, skipped))
-    return out, conformed
+    return out, conformed, reparented
 
 
 def _wrong_side_bones(graph, static):
@@ -546,11 +674,14 @@ def plan_pose_bake(root, posed_obj=None):
 
     graph = _index(root)
     by_id = graph.by_id
-    posed_values, conformed = conform_to_figure(root, frame0_values(root))
+    posed_values, conformed, reparented = conform_to_figure(root, frame0_values(root))
     transform_data, world_matrices = _transform_tools(root, graph)
+    skipped = []
+    _conform_reparented(graph, transform_data, world_matrices, posed_values, reparented, skipped)
 
     static = world_matrices({})
-    posed = world_matrices(posed_values)
+    # Props ride along in the world matrices; they aren't bones, so they stay out of posed_values.
+    posed = world_matrices({**posed_values, **prop_frame0_values(root)})
 
     limbs = [mid for mid, e in by_id.items() if _is_limb(e)]
     # "Moved" means posed by its own channels, not carried along by a parent:
@@ -567,12 +698,14 @@ def plan_pose_bake(root, posed_obj=None):
     plan = PoseBakePlan(posed_values=posed_values, summary={
         # By name: a conformed item's bones repeat the figure's names.
         "bones_moved": sorted(set(moved)), "bones_scaled": sorted(set(scaled)), "conformed": conformed,
-        "meshes": 0, "shape_keys": 0, "skipped": [], "posed_obj": None,
+        "meshes": 0, "shape_keys": 0, "skipped": skipped, "posed_obj": None, "props_placed": [],
         # For the armature fixes after the import, which can't tell a posed joint from a wrong one.
         "mirrored": [], "neck_sideways": _neck_posed_sideways(graph, static, posed),
     })
     if not moved:
-        # Nothing to bake. Leaving the tree alone also keeps binds exactly as exported.
+        # Nothing to bake. Leaving the bones alone also keeps binds exactly as exported; a prop
+        # Poser moved off its zero still needs its own Lcl values.
+        _place_props(graph, transform_data, lambda mid: static[mid], posed, plan)
         if posed_obj is not None:
             plan.summary["posed_obj"] = {"status": "unused", "parts": [],
                                          "message": "the figure is in its zero pose, so the FBX's mesh is already exact"}
@@ -615,6 +748,11 @@ def plan_pose_bake(root, posed_obj=None):
                              f"(off by {err:.4g}); unusual pivots or inherit type")
         for prop, values in new_values.items():
             plan.lcl_writes.append((by_id[mid], prop, values))
+
+    # After the limbs: a prop's parent bone loses its posed rotation in the rotation-free rest, so
+    # the prop is re-solved against the new rest even when Poser left it at zero, to keep the
+    # bone's turn (Aiko 4's hair moves 0.3 mm with her head's).
+    _place_props(graph, transform_data, lambda mid: new_world[mid], posed, plan)
 
     mesh_counts = []    # vertex counts of the skinned meshes, for the posed-OBJ report
     for geom_id, geom in by_id.items():
