@@ -377,6 +377,19 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             wm.progress_end()
 
         self._report_pose_bake(context, pose_bake, obj_file)
+        if pose_bake.root_only_error:
+            self.report({'WARNING'}, "Vertices weighted only to the figure's root got no bone, so they "
+                        f"won't follow a pose: {pose_bake.root_only_error}")
+        assigned = {name: n for name, (n, _) in pose_bake.root_only.items() if n}
+        unreached = {name: n for name, (_, n) in pose_bake.root_only.items() if n}
+        if assigned:
+            # Named in full: it's a change to the FBX's own weights.
+            self.report({'INFO'}, "Weighted vertices Poser weights only to the figure's root to their "
+                        "neighbors' bone: " + ", ".join(f"{name} ({n})" for name, n in assigned.items()))
+        if unreached:
+            self.report({'WARNING'}, "Vertices weighted only to the figure's root, with no weighted "
+                        "neighbor, are in no vertex group: "
+                        + ", ".join(f"{name} ({n})" for name, n in unreached.items()))
         if pose_bake.joint_frames_error:
             self.report({'WARNING'}, "Couldn't read the joints' rotation frames from the FBX, so JCMs "
                         f"can't be driven: {pose_bake.joint_frames_error}")

@@ -216,29 +216,29 @@ def polygon_edges(polygon_vertex_index):
     return np.stack([verts, nxt], axis=1)
 
 
-def fill_from_neighbors(matrices, missing, edges):
-    """Give each *missing* vertex the average skin matrix of its mesh neighbors, spreading inward.
+def spread_to_neighbors(dominant, missing, edges):
+    """Give each *missing* vertex the cluster most of its mesh neighbors have, spreading inward.
 
-    For vertices whose only weight is on the figure's root (below). Ring by ring, a missing
-    vertex next to one that has a matrix takes the mean of those neighbors'. Missing vertices
-    no filled vertex reaches keep the matrix they had. Returns how many were filled.
+    *dominant* is dominant_cluster()'s per-vertex cluster index (-1: none). Ring by ring, a
+    missing vertex next to vertices that have one takes the commonest among them (the lowest
+    index on a tie). Returns the new array; vertices no assigned vertex reaches stay -1.
     """
+    dominant = np.asarray(dominant, dtype=np.int64).copy()
     missing = np.asarray(missing, dtype=bool).copy()
     edges = np.concatenate([edges, edges[:, ::-1]])
-    filled = 0
     while missing.any():
-        source = edges[~missing[edges[:, 0]] & missing[edges[:, 1]]]
+        source = edges[~missing[edges[:, 0]] & missing[edges[:, 1]] & (dominant[edges[:, 0]] >= 0)]
         if not len(source):
             break
-        targets = np.unique(source[:, 1])
-        acc = np.zeros((len(matrices), 3, 4))
-        count = np.zeros(len(matrices))
-        np.add.at(acc, source[:, 1], matrices[source[:, 0]])
-        np.add.at(count, source[:, 1], 1)
-        matrices[targets] = acc[targets] / count[targets][:, None, None]
+        pairs, counts = np.unique(np.stack([source[:, 1], dominant[source[:, 0]]], axis=1),
+                                  axis=0, return_counts=True)
+        # Per target, the most common cluster first (np.unique sorted ties by cluster index).
+        pairs = pairs[np.lexsort((-counts, pairs[:, 0]))]
+        _, first = np.unique(pairs[:, 0], return_index=True)
+        targets, chosen = pairs[first, 0], pairs[first, 1]
+        dominant[targets] = chosen
         missing[targets] = False
-        filled += len(targets)
-    return filled
+    return dominant
 
 
 def dominant_cluster(n_verts, clusters):
@@ -805,13 +805,10 @@ def plan_pose_bake(root, posed_obj=None):
 
         clusters = []
         cluster_bones = []      # bone uuid per entry of clusters, for the posed-OBJ report
-        # Poser's export also weights vertices to the figure's root (BODY), which has no
-        # geometry in Poser: it's the falloff toward a body part's parent, and a body part's
-        # move carries its whole group. Skinned as a joint that never moves, the root held
-        # AnimeDoll's shoe tops on the floor while the feet rose 4.3 cm (its shoes hang their
-        # feet off BODY). The importer makes no vertex group for the root either, so it's
-        # left out here; a vertex weighted only to it follows its mesh neighbors.
-        root_weighted = np.zeros(len(vertices), dtype=bool)
+        # The root (BODY) is no joint in Poser; see assign_root_only_vertices(), which already
+        # gave the vertices weighted only to it a bone. The importer makes no vertex group for
+        # it, and skinned as a joint that never moves it held AnimeDoll's shoe tops on the
+        # floor while her feet rose 4.3 cm, so it's left out here too.
         for skin_id in skins:
             for cluster_id in graph.children.get(skin_id, ()):
                 cluster = by_id[cluster_id]
@@ -828,10 +825,7 @@ def plan_pose_bake(root, posed_obj=None):
                 deform = posed[bone_id] @ bind.inverted_safe()
                 deform_mesh = np.array(mesh_bind.inverted_safe() @ deform @ mesh_bind)[:3]
                 indexes, weights = _first(cluster, b"Indexes"), _first(cluster, b"Weights")
-                if indexes is not None and weights is not None and not _is_limb(by_id[bone_id]):
-                    weighted = np.asarray(weights.props[0], dtype=np.float64) > _MIN_TOTAL_WEIGHT
-                    root_weighted[np.asarray(indexes.props[0], dtype=np.int64)[weighted]] = True
-                elif indexes is not None and weights is not None:
+                if indexes is not None and weights is not None and _is_limb(by_id[bone_id]):
                     clusters.append((indexes.props[0], weights.props[0], deform_mesh))
                     cluster_bones.append(bone_id)
                 rebound = new_world[bone_id]
@@ -843,16 +837,6 @@ def plan_pose_bake(root, posed_obj=None):
                     plan.summary["skipped"].append(f"cluster '{_name(cluster)}' has no Transform")
 
         skin = blend_skin_matrices(len(vertices), clusters)
-        limb_weighted = np.zeros(len(vertices), dtype=bool)
-        for indexes, weights, _ in clusters:
-            weights = np.asarray(weights, dtype=np.float64)
-            limb_weighted[np.asarray(indexes, dtype=np.int64)[weights > _MIN_TOTAL_WEIGHT]] = True
-        root_only = root_weighted & ~limb_weighted
-        if root_only.any():
-            pvi = _first(geom, b"PolygonVertexIndex")
-            if pvi is None or not fill_from_neighbors(skin, root_only, polygon_edges(pvi.props[0])):
-                plan.summary["skipped"].append(f"{int(root_only.sum())} vertices of '{_name(geom)}' "
-                                               f"weighted only to the figure's root")
         skinned = apply_affine(skin, vertices)
 
         for layer in geom.elems:
@@ -972,6 +956,74 @@ def apply_pose_bake(plan):
     return plan.summary
 
 
+def assign_root_only_vertices(root):
+    """Weight the vertices Poser weights only to a figure's root to their neighbors' bone, in place.
+
+    Poser's export weights some vertices to the root (BODY): the falloff toward a body part's
+    parent, where BODY is the parent, though BODY has no geometry in Poser and a body part's
+    move carries its whole group. The importer makes no vertex group for the root, so a
+    vertex weighted only to it ends up in none and stays behind when the skeleton is posed:
+    82 at the top of AnimeDoll's shoes, which hang their feet off BODY. Each is added, at full
+    weight, to the cluster (bone) most of its mesh neighbors belong to. Partly root-weighted
+    vertices are left alone; Blender normalizes their other weights.
+
+    Returns ``{mesh name: (vertices assigned, vertices left: no weighted neighbor)}``.
+    """
+    graph = _index(root)
+    by_id = graph.by_id
+    writes = []
+    out = {}
+    for geom_id, geom in by_id.items():
+        if geom.id != b"Geometry" or geom.props[2] != b"Mesh":
+            continue
+        limb_clusters, root_weighted = [], None
+        n_verts = len(_first(geom, b"Vertices").props[0]) // 3
+        for skin_id in graph.children.get(geom_id, ()):
+            if by_id[skin_id].id != b"Deformer" or by_id[skin_id].props[2] != b"Skin":
+                continue
+            for cluster_id in graph.children.get(skin_id, ()):
+                cluster = by_id[cluster_id]
+                indexes, weights = _first(cluster, b"Indexes"), _first(cluster, b"Weights")
+                bone_id = next((b for b in graph.children.get(cluster_id, ()) if by_id[b].id == b"Model"), None)
+                if bone_id is None or indexes is None or weights is None:
+                    continue
+                if _is_limb(by_id[bone_id]):
+                    limb_clusters.append((indexes, weights))
+                    continue
+                if root_weighted is None:
+                    root_weighted = np.zeros(n_verts, dtype=bool)
+                w = np.asarray(weights.props[0], dtype=np.float64)
+                root_weighted[np.asarray(indexes.props[0], dtype=np.int64)[w > _MIN_TOTAL_WEIGHT]] = True
+        if root_weighted is None or not limb_clusters:
+            continue
+        dominant = dominant_cluster(n_verts, [(i.props[0], w.props[0], None) for i, w in limb_clusters])
+        missing = root_weighted & (dominant < 0)
+        if not missing.any():
+            continue
+        pvi = _first(geom, b"PolygonVertexIndex")
+        edges = polygon_edges(pvi.props[0]) if pvi is not None else np.empty((0, 2), dtype=np.int64)
+        spread = spread_to_neighbors(dominant, missing, edges)
+        assigned = missing & (spread >= 0)
+        for k, (indexes, weights) in enumerate(limb_clusters):
+            new = np.flatnonzero(assigned & (spread == k))
+            if len(new):
+                writes.append((indexes, [*indexes.props[0], *new.tolist()]))
+                writes.append((weights, [*weights.props[0], *([1.0] * len(new))]))
+        model_id = next((m for m, kids in graph.children.items()
+                         if geom_id in kids and by_id[m].id == b"Model"), None)
+        name = _name(by_id[model_id]) if model_id is not None else _name(geom)
+        out[name] = (int(assigned.sum()), int((missing & ~assigned).sum()))
+    # Every array is built before any is swapped in, so a failure leaves the tree as exported.
+    built = []
+    for elem, values in writes:
+        old = elem.props[0]
+        typecode = old.typecode if isinstance(old, array.array) else ('i' if elem.id == b"Indexes" else 'd')
+        built.append((elem, array.array(typecode, values)))
+    for elem, values in built:
+        elem.props[0] = values
+    return out
+
+
 @dataclass
 class PoseBakeResult:
     summary: dict = None
@@ -984,6 +1036,9 @@ class PoseBakeResult:
     # with joint_frames_error set if they couldn't be read (the import goes on without).
     joint_frames: dict = field(default_factory=dict)
     joint_frames_error: str = ""
+    # assign_root_only_vertices()'s result, or its error; the import goes on either way.
+    root_only: dict = field(default_factory=dict)
+    root_only_error: str = ""
 
 
 @contextlib.contextmanager
@@ -991,7 +1046,9 @@ def poser_pose_baked(enabled, posed_obj_path=""):
     """While active, every vendored ``parse_fbx.parse`` call bakes Poser's pose into the parsed tree.
 
     With *enabled* off nothing is baked; either way ``result.joint_frames`` gets the
-    figure's joint frames (joint_frames()) for the rest the import builds.
+    figure's joint frames (joint_frames()) for the rest the import builds, and vertices
+    weighted only to a figure's root get a bone (assign_root_only_vertices(), first, so the
+    bake skins them too).
 
     *posed_obj_path* is an optional OBJ Poser exported in the same pose; see
     plan_pose_bake(). One that can't be read is reported in ``result.posed_obj``
@@ -1029,6 +1086,11 @@ def poser_pose_baked(enabled, posed_obj_path=""):
 
     def parse_and_bake(*args, **kwargs):
         root, version = original_parse(*args, **kwargs)
+        try:
+            result.root_only = assign_root_only_vertices(root)
+        except Exception as exc:
+            # Planned before any write, so the tree is as exported; reported by the operator.
+            result.root_only_error = f"{type(exc).__name__}: {exc}"
         if not enabled:
             read_frames(root, None)
             return root, version

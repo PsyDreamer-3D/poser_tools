@@ -6,6 +6,7 @@ core/fbx_rest_pose.py. The tree bake itself needs Blender (mathutils and the
 vendored importer); it's checked headless against Test_Poser_Assets/.
 """
 
+import array
 import importlib.util
 import pathlib
 from collections import namedtuple
@@ -327,19 +328,60 @@ def test_polygon_edges_walk_each_polygon_and_close_it():
     assert edges.tolist() == [[0, 1], [1, 2], [2, 0], [2, 1], [1, 3], [3, 4], [4, 2]]
 
 
-def test_root_only_vertices_take_their_neighbors_matrix_ring_by_ring():
-    lift = np.hstack([np.eye(3), [[0.0], [4.3], [0.0]]])
-    matrices = np.stack([lift, lift, np.hstack([np.eye(3), np.zeros((3, 1))]),
-                         np.hstack([np.eye(3), np.zeros((3, 1))])])
-    # 0 - 1 - 2 - 3 in a strip: 2 and 3 have no limb weight, 3 is two rings in.
-    edges = np.array([[0, 1], [1, 2], [2, 3]])
-    filled = rp.fill_from_neighbors(matrices, [False, False, True, True], edges)
-    assert filled == 2
-    np.testing.assert_allclose(matrices[2], lift)
-    np.testing.assert_allclose(matrices[3], lift)
+def test_root_only_vertices_take_their_neighbors_cluster_ring_by_ring():
+    # Strip 0 - 1 - 2 - 3 - 4: 0 and 1 on cluster 0, 4 on cluster 1; 2 and 3 root-only.
+    edges = np.array([[0, 1], [1, 2], [2, 3], [3, 4]])
+    out = rp.spread_to_neighbors([0, 0, -1, -1, 1], [False, False, True, True, False], edges)
+    assert out.tolist() == [0, 0, 0, 1, 1]
 
 
-def test_a_root_only_island_keeps_its_matrix():
-    matrices = np.stack([np.hstack([np.eye(3), np.zeros((3, 1))])] * 2)
-    assert rp.fill_from_neighbors(matrices, [True, True], np.array([[0, 1]])) == 0
-    np.testing.assert_allclose(matrices[0][:, 3], [0.0, 0.0, 0.0])
+def test_the_commonest_neighbor_cluster_wins_and_ties_take_the_lower_index():
+    # 3 touches two cluster-1 vertices and one cluster-0; 4 touches one of each.
+    edges = np.array([[0, 3], [1, 3], [2, 3], [0, 4], [1, 4]])
+    out = rp.spread_to_neighbors([0, 1, 1, -1, -1], [False, False, False, True, True], edges)
+    assert out[3] == 1 and out[4] == 0
+
+
+def test_an_unreached_root_only_island_stays_unassigned():
+    out = rp.spread_to_neighbors([0, -1, -1], [False, True, True], np.array([[1, 2]]))
+    assert out.tolist() == [0, -1, -1]
+
+
+def skinned_strip():
+    """Two triangles, 0-1-2 and 1-3-2, on a foot bone; vertex 3 weighted only to the root."""
+    root_model = elem(b"Model", 1, b"Body\x00\x01Model", b"Root")
+    foot = elem(b"Model", 2, b"Left_Foot\x00\x01Model", b"LimbNode")
+    mesh_model = elem(b"Model", 3, b"Shoes\x00\x01Model", b"Mesh")
+    geom = elem(b"Geometry", 10, b"Shoes\x00\x01Geometry", b"Mesh", children=[
+        elem(b"Vertices", array.array("d", [0.0] * 12)),
+        elem(b"PolygonVertexIndex", array.array("i", [0, 1, ~2, 1, 3, ~2])),
+    ])
+    skin = elem(b"Deformer", 11, b"Skin\x00\x01Deformer", b"Skin")
+    foot_cluster = elem(b"Deformer", 12, b"lFoot\x00\x01SubDeformer", b"Cluster", children=[
+        elem(b"Indexes", array.array("i", [0, 1, 2])), elem(b"Weights", array.array("d", [1.0, 0.9, 1.0]))])
+    root_cluster = elem(b"Deformer", 13, b"BODY\x00\x01SubDeformer", b"Cluster", children=[
+        elem(b"Indexes", array.array("i", [1, 3])), elem(b"Weights", array.array("d", [0.1, 1.0]))])
+    objects = elem(b"Objects", children=[root_model, foot, mesh_model, geom, skin, foot_cluster, root_cluster])
+    connections = elem(b"Connections", children=[
+        elem(b"C", b"OO", 10, 3), elem(b"C", b"OO", 11, 10), elem(b"C", b"OO", 12, 11), elem(b"C", b"OO", 13, 11),
+        elem(b"C", b"OO", 2, 12), elem(b"C", b"OO", 1, 13), elem(b"C", b"OO", 2, 1),
+    ])
+    return elem(b"", children=[objects, connections]), foot_cluster, root_cluster
+
+
+def test_root_only_vertices_join_their_neighbors_cluster_in_the_tree():
+    tree_, foot_cluster, root_cluster = skinned_strip()
+    assert rp.assign_root_only_vertices(tree_) == {"Shoes": (1, 0)}
+    assert list(foot_cluster.elems[0].props[0]) == [0, 1, 2, 3]
+    assert list(foot_cluster.elems[1].props[0]) == [1.0, 0.9, 1.0, 1.0]
+    assert foot_cluster.elems[0].props[0].typecode == "i"
+    # The root's own cluster, and vertex 1's partial root weight, are left as exported.
+    assert list(root_cluster.elems[0].props[0]) == [1, 3]
+
+
+def test_a_mesh_with_nothing_root_only_is_untouched():
+    tree_, foot_cluster, root_cluster = skinned_strip()
+    root_cluster.elems[0].props[0] = array.array("i", [1])
+    root_cluster.elems[1].props[0] = array.array("d", [0.1])
+    assert rp.assign_root_only_vertices(tree_) == {}
+    assert list(foot_cluster.elems[0].props[0]) == [0, 1, 2]

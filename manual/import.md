@@ -26,6 +26,8 @@ than the current one. After loading the file it fixes the things Poser exports g
 - moves bones that Poser placed on the wrong side of the face back to their own side (on LaFemme,
   the lower cheek and lower lip bones); the status bar lists any it moved;
 - removes the loose seam vertices Poser leaves behind;
+- weights vertices Poser ties only to the figure's root to the bone of the vertices around them, so
+  they follow a pose (the tops of AnimeDoll's shoes); the status bar lists the meshes it changed;
 - removes unused material slots and restores Poser's body-part material order;
 - splits conforming figures (hair, clothing) into their own armatures and parents their meshes to the
   main figure's armature;
