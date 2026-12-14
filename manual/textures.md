@@ -71,6 +71,32 @@ before.
 
 ![A Texture Paint stroke on Aiko 3 running from the cheek down onto the neck, across the seam between the head and body texture maps](assets/udim-paint-across-seam.png)
 
+## Painting a new layer
+
+To paint on a layer of your own (makeup, a tattoo, dirt) rather than on the converted textures, you
+need a new tiled image, and it has to have a tile for every part you'll paint. A new tiled image in
+Blender starts with **one tile, 1001**, which on a converted figure is only the head. Anywhere else
+the layer shows nothing, and a paint stroke stops at the edge of the head. On Aiko 3 the neck and
+torso are on 1002, so a layer with only 1001 covers the face and stops at the neck seam.
+
+The **Tiles** list in the **Poser UDIM Report** gives the tiles your figure uses (1001 to 1008 on
+Aiko 3). To make a layer that covers them all:
+
+1. In the Image Editor, **Image → New…**, tick **Tiled**, and give it a name. For a layer that goes
+   over the skin, set the color's alpha to 0 so it starts transparent.
+2. In the sidebar (**N**), **Image** tab → **UDIM Tiles** → **+** (**Add Tile**). Set **Number**
+   to 1002 and **Count** to the rest of the figure's tiles (7 for 1002 to 1008 on Aiko 3), leave
+   **Fill** on, and use the same transparent color. Tiles can have different sizes, so you can match
+   each one to the texture on that tile.
+3. Wire the image into each material you'll paint, with the `UDIM` UV map, for example mixed over
+   the base color by the image's alpha.
+4. Save it with **Image → Save As**, keeping `<UDIM>` in the file name so every tile is written.
+   Until then it isn't on disk, and unless you pack it into the `.blend`, it's lost when you close
+   the file.
+
+To add tiles to an image you've already made, select it in the Image Editor and use **+** in the
+same **UDIM Tiles** panel; **Fill Tile** fills the selected tile.
+
 ## When it refuses
 
 The report says why. The common cases:
