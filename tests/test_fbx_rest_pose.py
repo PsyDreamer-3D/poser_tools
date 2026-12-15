@@ -385,3 +385,58 @@ def test_a_mesh_with_nothing_root_only_is_untouched():
     root_cluster.elems[1].props[0] = array.array("d", [0.1])
     assert rp.assign_root_only_vertices(tree_) == {}
     assert list(foot_cluster.elems[0].props[0]) == [0, 1, 2]
+
+
+# --- root_placement: Poser's whole-figure placement, warned about, not applied ---
+
+def placed_figures():
+    """A figure lifted 39.3 mm (NearMe), its conformed item left at zero, and a scaled skeleton with no mesh."""
+    figure_root = elem(b"Model", 1, b"Body\x00\x01Model", b"Root",
+                       children=[p70((b"Lcl Translation", [0.0, 76.5414, 6.0289]))])
+    hip = elem(b"Model", 2, b"Hip\x00\x01Model", b"Limb")
+    mesh_model = elem(b"Model", 3, b"near_me\x00\x01Model", b"Mesh")
+    geom = elem(b"Geometry", 4, b"near_me\x00\x01Geometry", b"Mesh")
+    skin = elem(b"Deformer", 5, b"Skin\x00\x01Deformer", b"Skin")
+    cluster = elem(b"Deformer", 6, b"hip\x00\x01SubDeformer", b"Cluster")
+    item_root = elem(b"Model", 7, b"Body\x00\x01Model", b"Root",
+                     children=[p70((b"Lcl Translation", [0.0, 76.5414, 6.0289]))])
+    scaled_root = elem(b"Model", 8, b"Body\x00\x01Model", b"Root")
+    lift = elem(b"AnimationCurveNode", 20, b"T", b"",
+                children=[p70((b"d|X", [0.0]), (b"d|Y", [80.4733]), (b"d|Z", [6.0289]))])
+    turn = elem(b"AnimationCurveNode", 21, b"R", b"", children=[p70((b"d|X", [0.0]), (b"d|Y", [0.0]), (b"d|Z", [0.0]))])
+    item_still = elem(b"AnimationCurveNode", 22, b"T", b"",
+                      children=[p70((b"d|X", [0.0]), (b"d|Y", [76.5414]), (b"d|Z", [6.0289]))])
+    shrink = elem(b"AnimationCurveNode", 23, b"S", b"",
+                  children=[p70((b"d|X", [0.96]), (b"d|Y", [0.96]), (b"d|Z", [0.96]))])
+    objects = elem(b"Objects", children=[figure_root, hip, mesh_model, geom, skin, cluster, item_root,
+                                         scaled_root, lift, turn, item_still, shrink])
+    connections = elem(b"Connections", children=[
+        elem(b"C", b"OO", 2, 1), elem(b"C", b"OO", 4, 3), elem(b"C", b"OO", 5, 4), elem(b"C", b"OO", 6, 5),
+        elem(b"C", b"OO", 2, 6),
+        elem(b"C", b"OP", 20, 1, b"Lcl Translation"), elem(b"C", b"OP", 21, 1, b"Lcl Rotation"),
+        elem(b"C", b"OP", 22, 7, b"Lcl Translation"), elem(b"C", b"OP", 23, 8, b"Lcl Scaling"),
+    ])
+    return elem(b"", children=[objects, connections])
+
+
+def test_a_moved_or_scaled_root_is_reported_in_poser_dials():
+    # The conformed item (uuid 7), whose take matches its static Lcl, and the figure's
+    # zero rotation channel aren't reported.
+    assert rp.root_placement(placed_figures()) == {
+        "near_me": ["yTran +39.3 mm"],   # named after the mesh its skeleton skins
+        "Body": ["Scale 96%"],           # no mesh: the Root's own name
+    }
+
+
+def test_only_root_models_are_read():
+    # A scaled mesh is a prop, placed by the bake (prop_frame0_values()), not BODY.
+    tree_ = placed_figures()
+    tree_.elems[0].elems[7] = elem(b"Model", 8, b"Ball\x00\x01Model", b"Mesh")
+    assert rp.root_placement(tree_) == {"near_me": ["yTran +39.3 mm"]}
+
+
+def test_a_non_uniform_root_scale_lists_each_axis():
+    tree_ = placed_figures()
+    tree_.elems[0].elems[11] = elem(b"AnimationCurveNode", 23, b"S", b"",
+                                    children=[p70((b"d|X", [0.9]), (b"d|Y", [1.0]), (b"d|Z", [1.0]))])
+    assert rp.root_placement(tree_)["Body"] == ["Scale x/y/z 90/100/100%"]
