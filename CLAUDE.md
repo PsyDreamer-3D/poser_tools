@@ -128,7 +128,11 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
 - **Millennium 4 head dials drive the eye and jaw bones** (`core/dial_transforms.py`,
   `core/m4_dial_drivers.py`), relative to the baked rest, with rigid upper-jaw weights. A driver
   expression over 255 characters is refused, never left for Blender to cut. A mesh without
-  head-dial keys leaves the drivers alone.
+  head-dial keys leaves the drivers alone. **Millennium 3 head dials drive the eyes** the same way
+  (owner, 2026-12-14; `add_mil3_eye_drivers()`): every head-channel `deltaAdd` into `leftEye`/
+  `rightEye` (bones `Left_Eye`/`Right_Eye`), keys named by `head_dial_key_names()`, per-axis scale
+  reported, not driven. The CR2 is read for the figure's own mesh whenever it's set; existing Mil3
+  imports need re-importing, the re-run button stays a no-op on a consolidated mesh.
 - **Morphs are baked into the mesh before rigging, with a dialable copy kept** (`core/morph_bake.py`,
   **Bake Morphs**, the hidden `Poser Pre-Bake` collection, **Copy Shape Keys from Pre-Bake**).
 - **Import Animation was removed; the operator always passes `use_anim=False`.** Poser Tools is a
@@ -293,6 +297,13 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    with **Bake and Remove**, the rest shape within 0.12 mm either way; key counts are the total on the mesh, Basis included, which the report's summary line ends with: the summary's other counts overlap on Mil4 figures and don't add up to it), `ChestSize` → `PBMChestSize` and `Jeremy` →
    `PHMHeadJeremy` on Michael and Hiro; Aiko and Hiro keep `BrowInnerUpL` beside
    `PHMBrowInnerUpL` (separate morphs).
+   Mil3 eye drivers: Aiko 3 (`Aiko3.fbx`, `!Aiko 3.cr2`) and Hiro 3 (`Hiro3_AllMorphs_Textured.fbx`,
+   `Hiro 3.cr2`). The report has `Eye/jaw drivers: 12 on Left_Eye, Right_Eye` (Aiko 3 also two
+   `leftEye.zScale`/`rightEye.zScale` not-driven lines); at the export's values the eye bones are
+   unmoved; `Realistic` up by 1 moves the eyes 7.86 mm toward the midline (`EyeWidth` 3.28 mm;
+   Hiro 3's `HdRealistic` 9.17 mm). After **Add .L/.R Suffixes** the same. **Bake Morphs** with
+   `Realistic` dialed: no visible change (0.0001 mm), no eye drivers left, `Eye.L`/`Eye.R` rest
+   heads moved 7.86 mm. Hiro 4 keeps its `18 on lEye, lowerJaw, rEye, upperJaw`.
    JCM drivers: LaFemme (`LaFemme.fbx`, **Figure CR2** `LaFemme Pro tmp.cr2`) and Aiko 3
    (`Aiko3.fbx`, `!Aiko 3.cr2`). The report has a `JCM drivers: … key(s) driven by … joint(s)` line
    (LaFemme 39 keys, 8 joints; Aiko 3 10 keys, 12 joints), the keys show purple (driven), and

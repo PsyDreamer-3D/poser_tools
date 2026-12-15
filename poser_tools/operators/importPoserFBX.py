@@ -432,7 +432,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         # (consolidate_poser_shapekeys drives its own progress bar). The only
         # early return above ('FINISHED' not in result) exits before this point.
         if self.consolidate_shapekeys and 'FINISHED' in result:
-            from ..core.m4_dial_drivers import add_dial_drivers
+            from ..core.m4_dial_drivers import add_dial_drivers, add_mil3_eye_drivers
             from ..core.jcm_drivers import build_jcm_drivers, is_jcm_name, plan_jcm_drivers
             from ..core.functionsShapeKeys import (
                 CR2_PATH_PROP,
@@ -469,8 +469,9 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 has_jcm = any(is_jcm_name(k.name) for k in key_blocks)  # JCMs and JSMs
                 drive_jcm = has_jcm and self.jcm_mode == 'AUTO'
                 # Reading a Millennium 4 CR2 follows ~1,000 readScript files (about a
-                # second), so it's done once, and only for a mesh that needs it.
-                if cr2_path and not cr2_tried and own_figure and (is_m4 or drive_jcm):
+                # second), so it's done once, for the figure's own mesh: it's needed for
+                # Mil4 names, JCM drivers or Mil3 eye drivers.
+                if cr2_path and not cr2_tried and own_figure:
                     cr2_tried = True
                     try:
                         figure_cr2 = read_figure_cr2(cr2_path)
@@ -495,12 +496,16 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                                                   jcm_plan, keep_jcm=self.jcm_mode == 'KEEP')
                 obj["morphs_consolidated"] = True
                 drv_lines = []
-                if rep["m4_cr2"] == "applied" or rep["jcm_driven"]:
-                    obj.data[CR2_PATH_PROP] = cr2_path
+                drivers = None
                 if rep["m4_cr2"] == "applied":
-                    drivers = add_dial_drivers(obj, m4_names)
+                    drivers = add_dial_drivers(obj, m4_names.dial_transforms, m4_names.key_name)
+                elif figure_cr2 is not None and own_figure and not is_m4:
+                    drivers = add_mil3_eye_drivers(obj, figure_cr2)
+                if drivers is not None:
                     driven_bones += drivers["bones"]
                     drv_lines = drivers["log"]
+                if rep["m4_cr2"] == "applied" or rep["jcm_driven"] or (drivers and drivers["bones"]):
+                    obj.data[CR2_PATH_PROP] = cr2_path
                 if rep["jcm_driven"]:
                     jcm_plan["correctives"] = [c for c in jcm_plan["correctives"]
                                                if c.key_name in rep["jcm_driven"]]

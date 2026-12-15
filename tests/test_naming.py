@@ -165,6 +165,9 @@ def test_is_on_wrong_side(side, head_x, deform_x, wrong):
     ("waist", "Waist", "Waist"),
     ("lThumb2", "", "Left_Thumb_2"),
     ("lButtock", "Left Buttock", "Left_Buttock"),
+    # Millennium 3 eyes spell the side out; Millennium 4's lEye keeps its own name as fallback.
+    ("leftEye", "", "Left_Eye"),
+    ("rightEye", "", "Right_Eye"),
 ])
 def test_actor_bone_candidates_put_the_fbx_name_first(actor, display, expected):
     assert naming.actor_bone_candidates(actor, display)[0] == expected
@@ -172,3 +175,7 @@ def test_actor_bone_candidates_put_the_fbx_name_first(actor, display, expected):
 
 def test_actor_bone_candidates_fall_back_to_display_and_actor_name():
     assert naming.actor_bone_candidates("lHeel", "Left Heel Bone") == ["Left_Heel", "Left_Heel_Bone", "lHeel"]
+
+
+def test_actor_bone_candidates_keep_mil4_eye_name_as_fallback():
+    assert naming.actor_bone_candidates("lEye") == ["Left_Eye", "lEye"]

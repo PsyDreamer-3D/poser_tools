@@ -115,6 +115,9 @@ def is_on_wrong_side(side: str, head_x: float, deform_x: float, tolerance: float
 # GetStringRes lookup into Poser's own string table, which the parser skips. These are the
 # abbreviations that table expands; every other word is kept (`lCollar` -> `Left_Collar`).
 _ACTOR_WORDS = {"Shldr": "Shoulder", "ForeArm": "Forearm"}
+# Millennium 3 eye actors spell the side out, which the l/r rule below can't read
+# (checked in Aiko3.fbx and Hiro3_AllMorphs_Textured.fbx).
+_ACTOR_NAMES = {"leftEye": "Left_Eye", "rightEye": "Right_Eye"}
 _ACTOR_RE = re.compile(r'^(?:(l|r)(?=[A-Z]))?([A-Za-z]+?)(\d*)$')
 
 
@@ -125,9 +128,9 @@ def actor_bone_candidates(actor: str, display_name: str = "") -> list[str]:
     ``Left_Thumb_2``, ``hip`` → ``Hip``. The CR2's own display name (``Left Buttock``)
     and the actor name itself follow as fallbacks.
     """
-    out = []
+    out = [_ACTOR_NAMES[actor]] if actor in _ACTOR_NAMES else []
     match = _ACTOR_RE.match(actor)
-    if match:
+    if match and not out:
         side, word, digits = match.groups()
         word = _ACTOR_WORDS.get(word, word[:1].upper() + word[1:])
         parts = ({"l": ["Left"], "r": ["Right"]}.get(side, [])) + [word] + ([digits] if digits else [])
