@@ -28,13 +28,19 @@ Check the add-on is enabled in **Edit → Preferences → Add-ons**, and that yo
 later.
 
 ### The figure's rest pose has bent knees, raised arms or another pose
-With **Use Poser Pose as Rest** on (the default), the pose the figure was in when you exported it
-becomes its rest pose. Export again from the figure's default pose, or untick **Use Poser Pose as
-Rest** to get its zero pose. The zero pose gives Victoria 4 and Michael 4 pointed feet, and Aiko 4
-and Hiro 4 smaller eyes.
+When **Use Poser Pose as Rest** uses Poser's pose (always on **Force On**; on the default
+**Auto-Detect**, for Millennium 4 figures and figures whose props Poser moves), the pose the figure
+was in when you exported it becomes its rest pose. Export again from the figure's default pose, or
+set **Use Poser Pose as Rest** to **Force Off** to get its zero pose. The zero pose gives Victoria 4
+and Michael 4 pointed feet, and Aiko 4 and Hiro 4 smaller eyes.
+
+### LaFemme's knees aren't bent as in Poser
+**Auto-Detect** keeps the zero pose on figures other than Millennium 4, so LaFemme, Jessi and
+Aiko 3 arrive with straight limbs. Set **Use Poser Pose as Rest** to **Force On** for the stance
+Poser shows; an OBJ beside the FBX is used only then.
 
 ### The figure looks right in Poser, but its shape is off in Blender
-With **Use Poser Pose as Rest** on, the bones land where Poser has them, but the skin around bent
+When Poser's pose is used, the bones land where Poser has them, but the skin around bent
 joints is worked out from the FBX's skin weights, which only approximate how Poser bends a figure.
 On Hiro 4 that pinches the groin, twists the ankles and leaves the upper teeth behind the lips.
 Export an OBJ beside the FBX to get Poser's exact shape; see

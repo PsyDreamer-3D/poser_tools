@@ -7,17 +7,20 @@ nav_order: 4
 
 **Poser** tab → **Import** → **Import Poser FBX**, or **File → Import → Poser FBX (.fbx)**.
 
-![The Import Poser FBX file browser, with the import options on the right: Custom Normals, the Armature section with the Pose OBJ line under Use Poser Pose as Rest, and the Shape Keys section with the Legacy Daz3D Figure and Joint Correctives dropdowns, ending with the Figure CR2 line naming Hiro 4.cr2](assets/import-dialog.png)
+![The Import Poser FBX file browser, with the import options on the right: Custom Normals, the Armature section with the Use Poser Pose as Rest dropdown set to Auto-Detect and the Pose OBJ line under it, and the Shape Keys section with the Legacy Daz3D Figure and Joint Correctives dropdowns, ending with the Figure CR2 line naming Hiro 4.cr2](assets/import-dialog.png)
 
 The importer is based on Blender's legacy FBX importer, which handles Poser's axes and bones better
 than the current one. After loading the file it fixes the things Poser exports get wrong:
 
-- puts the figure in the pose Poser shows. Poser exports it in its zero pose, so without this Victoria 4
-  and Michael 4 arrive with pointed feet and Aiko 4 and Hiro 4 with Victoria's and Michael's smaller
-  eyes. LaFemme keeps her default stance, with slightly bent knees. Whatever pose the figure is in
-  when you export becomes its rest pose, so export from Poser's default pose (or untick
-  **Use Poser Pose as Rest**). Clothing and hair conformed to the figure get the same pose, and
-  props (AnimeDoll's eyes) are moved, turned and scaled as Poser shows them;
+- puts Millennium 4 figures in the pose Poser shows. Poser exports a figure in its zero pose, so
+  without this Victoria 4 and Michael 4 arrive with pointed feet and Aiko 4 and Hiro 4 with
+  Victoria's and Michael's smaller eyes. A figure whose props Poser moves for its pose gets it too:
+  AnimeDoll's eyes are separate props, and her zero pose sinks her into the floor. Other figures keep
+  their zero pose, so LaFemme arrives with straight legs instead of her slightly bent default
+  stance; set **Use Poser Pose as Rest** to **Force On** to get it. When the pose is used, whatever
+  pose the figure is in when you export becomes its rest pose, so export from Poser's default pose.
+  Clothing and hair conformed to the figure get the same pose, and props are moved, turned and scaled
+  as Poser shows them;
 - removes the `Face_Camera` camera-target bone Poser adds, and straightens the bones it bent;
 - centers the neck bone (left where Poser has it if the pose you exported leans or twists the neck to a
   side);
@@ -67,9 +70,10 @@ and the upper teeth and gums don't follow the jaw forward.
 **When you need it:** when the figure's shape in Blender doesn't match Poser around bent joints. The
 bones are in the right place; it's the skin around them that's off. Daz3D's Millennium 4 figures
 (Victoria 4, Michael 4, Aiko 4, Hiro 4) are the main case, since their default pose bends the feet
-and moves the eyes and jaw. So far only Hiro 4 has been measured. A figure whose default pose bends a
-joint slightly, like LaFemme's knees, may benefit too. A figure Poser exports in its zero pose
-doesn't need one: the import says so and leaves the OBJ unused.
+and moves the eyes and jaw. So far only Hiro 4 has been measured. The OBJ is used only when the
+pose is: for a figure **Auto-Detect** leaves in its zero pose, like LaFemme, set **Use Poser Pose as
+Rest** to **Force On**, or the import says the OBJ wasn't used and why. A figure Poser exports in its
+zero pose doesn't need one either: the import says so and leaves the OBJ unused.
 
 Poser can tell you the real shape:
 
@@ -191,7 +195,7 @@ vertices.
 | Option | Default | What it does |
 |---|---|---|
 | Custom Normals | Off | Uses the FBX's normals instead of letting Blender compute them. |
-| Use Poser Pose as Rest | On | Imports the figure in the pose Poser shows: flat feet on Victoria 4 and Michael 4, stylized eyes on Aiko 4 and Hiro 4. Turn off for the figure's zero pose. |
+| Use Poser Pose as Rest | Auto-Detect | Imports the figure in the pose Poser shows. **Auto-Detect** does it for Millennium 4 figures (flat feet on Victoria 4 and Michael 4, stylized eyes on Aiko 4 and Hiro 4) and for figures with props Poser moves for the pose (AnimeDoll); others keep their zero pose. **Force On** does it for every figure, **Force Off** for none. |
 | Pose OBJ | Beside the FBX | Shows where the import looks for Poser's OBJ: a same-name `.obj` beside the FBX, or the file set as **Poser Pose OBJ** in the **Poser** tab's **Import** panel. See [Match Poser's shape exactly](#match-posers-shape-exactly-export-an-obj-too). |
 | Ignore Leaf Bones | Off | Skips the last bone of each chain. |
 | Force Connect Children | On | Connects child bones to their parent. |

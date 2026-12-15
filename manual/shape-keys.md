@@ -26,6 +26,9 @@ or on a mesh imported some other way.
   **Figure CR2** set the import adds drivers that turn each JCM up as its joint bends, as Poser
   does (see [Joint correctives](#joint-correctives) below). Without the CR2 they'd never move, so
   the amount Poser's pose gives them is folded into the base shape and the sliders are removed.
+  That's only when the figure takes Poser's pose as its rest (see **Use Poser Pose as Rest** on the
+  [Import]({% link import.md %}) page): a figure kept in its zero pose, like LaFemme on
+  **Auto-Detect**, gets them at 0, since straight joints don't turn them up.
   **Joint Correctives** changes that (below).
 - **Millennium 4 joint correctives (JSMs) are treated like JCMs.** With the CR2 they follow the
   joints. Poser exports some of them already turned up by the figure's default pose (on Hiro 4, the
@@ -108,7 +111,8 @@ panel, picks one of three:
 
 - **Drive with CR2** (the default): driven by the joints when **Figure CR2** is set. Without the
   CR2 there's nothing to drive them from, so they're folded in and removed, as described above.
-- **Keep Without Drivers**: every JCM stays a plain shape key at the amount Poser's pose gave it, for
+- **Keep Without Drivers**: every JCM stays a plain shape key at the amount Poser's pose gave it (0
+  on a figure kept in its zero pose), for
   driving it yourself or from a rig. Its pieces merge by name like any other morph, so LaFemme's knee
   corrective is one `JCMKneeBend90` key for both knees, not the two keys **Drive with CR2** makes.
 - **Bake and Remove**: folded in and removed even with **Figure CR2** set. The CR2 is still used for
