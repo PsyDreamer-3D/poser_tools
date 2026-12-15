@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Millennium 4 head dials that move the eyes and jaw. Pure Python, no bpy.
+"""Head dials that move the eyes and jaw, on Millennium 4 and 3 figures. Pure Python, no bpy.
 
 DAZ's full-head morphs (FHM…) change the face's shape and, through ERC links in the CR2, also
 scale and move the eyes and move the jaws (FHMH4HiroBase: eyes 1.75×). An FBX keeps the shape as a
@@ -8,11 +8,19 @@ and jaw where the export put them. core/m4_dial_drivers.py rebuilds the links as
 from what this module collects. The developer docs (CLAUDE.md links them), "Millennium 4
 Drivers & Joint Correctives", "Eye/jaw spike result", have the measurements behind the scope.
 
-Scope is what the spike checked against Poser's own export: FHM ``deltaAdd`` links into the eyes'
-scale and translation and the jaws' translation. Everything else that links a head dial into a
-transform (Aiko 4 / Victoria 4 turn the jaws' xrot, a jaw's scale) is listed in ``skipped``, not
-driven. PHM expression dials also move the eyes, but with them an eye driver needs ~20 terms and
-Blender cuts a driver expression at 255 characters (checked on 5.3), so they're left out too.
+Millennium 4 scope is what the spike checked against Poser's own export: FHM ``deltaAdd`` links
+into the eyes' scale and translation and the jaws' translation. Everything else that links a head
+dial into a transform (Aiko 4 / Victoria 4 turn the jaws' xrot, a jaw's scale) is listed in
+``skipped``, not driven. PHM expression dials also move the eyes, but with them an eye driver
+needs ~20 terms and Blender cuts a driver expression at 255 characters (checked on 5.3), so
+they're left out too.
+
+Millennium 3 figures (Aiko 3, Hiro 3) have no jaw actors and name their eyes ``leftEye`` and
+``rightEye``; every ``deltaAdd`` from a head channel into them is taken, whatever the dial's name
+(``PBMRealistic``, ``HdStylized``, ``EyeWidth``): at most five per eye axis, about 70 characters
+(developer docs, "Millennium 3 Eye Drivers (scope)"). Their per-axis eye scale (Aiko 3's
+``HdFaceCheeky`` → ``zScale``) is skipped like Mil4's jaw rotation: Bake Morphs assumes uniform
+scale.
 """
 
 from collections import defaultdict
@@ -30,7 +38,11 @@ _DRIVEN = {
     "rEye": ("scale", "xtran", "ytran", "ztran"),
     "upperJaw": ("xtran", "ytran", "ztran"),
     "lowerJaw": ("xtran", "ytran", "ztran"),
+    "leftEye": ("scale", "xtran", "ytran", "ztran"),
+    "rightEye": ("scale", "xtran", "ytran", "ztran"),
 }
+# Millennium 3 eye actors: their links come from any head channel, not only FHM ones.
+_MIL3_EYES = {"leftEye", "rightEye"}
 _TRANSFORM_CHANNELS = {"scale", "xscale", "yscale", "zscale", "xtran", "ytran", "ztran",
                        "xrot", "yrot", "zrot"}
 
@@ -64,7 +76,10 @@ def collect_dial_transforms(figure):
             if channel not in _TRANSFORM_CHANNELS:
                 continue
             for op in ch.value_operations:
-                if not op.target_channel.startswith("FHM"):
+                if name in _MIL3_EYES:
+                    if op.target_actor.split(":")[0] != "head":
+                        continue
+                elif not op.target_channel.startswith("FHM"):
                     continue
                 if op.op_type != "deltaAdd" or channel not in _DRIVEN.get(name, ()):
                     skipped[f"{name}.{ch.internal_name} ({op.op_type})"] += 1
@@ -77,6 +92,28 @@ def collect_dial_transforms(figure):
                     vec = out.translate.setdefault(name, {}).setdefault(dial, [0.0, 0.0, 0.0])
                     vec[_TRANSLATE_AXES[channel]] += op.delta
     out.skipped = dict(skipped)
+    return out
+
+
+def head_dial_key_names(figure):
+    """``{head channel internal name: shape-key name}`` for a figure without Millennium 4 names.
+
+    A head channel that follows a BODY channel of its own name through a ``deltaAdd`` is that
+    body morph's head piece, and consolidation folds it into the body dial's key: on Aiko 3,
+    ``head:PBMRealistic`` (labelled ``pRealistic``) is in the key ``Realistic``, the label of
+    ``BODY:PBMRealistic``. Any other head channel's key is its own label (``HdStylized``,
+    ``EyeWidth``), or its internal name when the CR2 gives no label.
+    """
+    actors = {a.name.split(":")[0]: a for a in figure.actors}
+    body = {ch.internal_name: ch for ch in actors["BODY"].channels} if "BODY" in actors else {}
+    head = actors.get("head")
+    out = {}
+    for ch in (head.channels if head is not None else ()):
+        parent = next((body[op.target_channel] for op in ch.value_operations
+                       if op.op_type == "deltaAdd" and op.target_channel == ch.internal_name
+                       and op.target_actor.split(":")[0] == "BODY" and op.target_channel in body), None)
+        source = parent if parent is not None else ch
+        out[ch.internal_name] = source.display_name or source.internal_name
     return out
 
 

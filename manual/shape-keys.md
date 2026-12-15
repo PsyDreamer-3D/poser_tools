@@ -26,6 +26,9 @@ or on a mesh imported some other way.
   **Figure CR2** set the import adds drivers that turn each JCM up as its joint bends, as Poser
   does (see [Joint correctives](#joint-correctives) below). Without the CR2 they'd never move, so
   the amount Poser's pose gives them is folded into the base shape and the sliders are removed.
+  That's only when the figure takes Poser's pose as its rest (see **Use Poser Pose as Rest** on the
+  [Import]({% link import.md %}) page): a figure kept in its zero pose, like LaFemme on
+  **Auto-Detect**, gets them at 0, since straight joints don't turn them up.
   **Joint Correctives** changes that (below).
 - **Millennium 4 joint correctives (JSMs) are treated like JCMs.** With the CR2 they follow the
   joints. Poser exports some of them already turned up by the figure's default pose (on Hiro 4, the
@@ -53,6 +56,13 @@ or on a mesh imported some other way.
   that's exact; without one the add-on goes by each vertex's largest weight, which misses a few gum
   vertices. Two things aren't driven: the jaw rotation some Aiko 4 and Victoria 4 head morphs add,
   and the eye movement from expression dials (`PHM…`). The report lists the first.
+- **Millennium 3 head dials move the eyes too.** On Aiko 3 and Hiro 3, `Realistic` (Hiro 3:
+  `HdRealistic`), `HdStylized` and the eye dials (`EyeWidth`, `EyeHeight`, `EyeDepth`,
+  `EyesSmall`) move the eyes in Poser as well as reshaping the head. With **Figure CR2** set, the
+  import adds the same kind of drivers to the eye bones, so turning `Realistic` up on Aiko 3 brings
+  the eyes 7.86 mm in to match the narrower sockets. Aiko 3's `HdFaceCheeky` also flattens the eyes
+  slightly; that isn't driven, and the report says so. A Millennium 3 figure imported without its
+  CR2, or before this version, has to be imported again with **Figure CR2** set to get them.
 - **Empty morphs are removed.** Poser's FBX export leaves out morphs marked hidden and writes the
   dials that drive them as empty shape keys. Daz3D's Millennium 4 figures build most full-body and
   head morphs that way, so dials like Stylized or the brow and mouth controls arrive with nothing
@@ -108,7 +118,8 @@ panel, picks one of three:
 
 - **Drive with CR2** (the default): driven by the joints when **Figure CR2** is set. Without the
   CR2 there's nothing to drive them from, so they're folded in and removed, as described above.
-- **Keep Without Drivers**: every JCM stays a plain shape key at the amount Poser's pose gave it, for
+- **Keep Without Drivers**: every JCM stays a plain shape key at the amount Poser's pose gave it (0
+  on a figure kept in its zero pose), for
   driving it yourself or from a rig. Its pieces merge by name like any other morph, so LaFemme's knee
   corrective is one `JCMKneeBend90` key for both knees, not the two keys **Drive with CR2** makes.
 - **Bake and Remove**: folded in and removed even with **Figure CR2** set. The CR2 is still used for
@@ -165,10 +176,10 @@ and its armature) into a hidden **Poser Pre-Bake** collection, named `… (Pre-B
 all its shape keys (and drivers), so it's still a working, dialable figure: show the collection in
 the Outliner to use it, or delete it once you're done with it. Each bake makes a new copy.
 
-### Millennium 4 figures: eyes and jaw
+### Eyes and jaw driven by head morphs
 
 On a Victoria 4, Michael 4, Aiko 4 or Hiro 4 imported with its CR2, the head morphs also move the
-eye and jaw bones, through drivers. A new rig (Rigify, CloudRig, your own) replaces those bones and
+eye and jaw bones, through drivers; on Aiko 3 and Hiro 3, the eye bones. A new rig (Rigify, CloudRig, your own) replaces those bones and
 drops the drivers, so bake before rigging. The bake handles them too:
 
 - The eyes and jaws move to where the drivers had them, their bones' rest pose moves with them (the

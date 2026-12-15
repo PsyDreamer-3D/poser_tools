@@ -440,3 +440,14 @@ def test_a_non_uniform_root_scale_lists_each_axis():
     tree_.elems[0].elems[11] = elem(b"AnimationCurveNode", 23, b"S", b"",
                                     children=[p70((b"d|X", [0.9]), (b"d|Y", [1.0]), (b"d|Z", [1.0]))])
     assert rp.root_placement(tree_)["Body"] == ["Scale x/y/z 90/100/100%"]
+
+
+# --- Millennium 4 detection ------------------------------------------------------
+
+def test_millennium4_skeleton_needs_eye_and_jaw_bones():
+    mil4 = ["Hip", "Head", "lEye", "rEye", "upperJaw", "lowerJaw", "tongue01", "lToe"]
+    assert rp.is_millennium4_skeleton(mil4)
+    # AnimeDoll, Futapen and NearMe share Mil4's lToe but have no jaw; Mil3 names its eyes Left_Eye.
+    assert not rp.is_millennium4_skeleton(["Hip", "Head", "lToe", "Left_Eye", "Right_Eye"])
+    assert not rp.is_millennium4_skeleton(["Hip", "lEye", "rEye", "upperJaw"])
+    assert not rp.is_millennium4_skeleton([])

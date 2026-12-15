@@ -128,3 +128,49 @@ def test_mil4_aiko4_jaw_rotation_is_reported_not_driven():
     links = _read_mil4("Aiko 4").dial_transforms
     assert set(links.scale) == {"lEye", "rEye"}
     assert links.skipped == {"upperJaw.xrot (deltaAdd)": 1, "lowerJaw.xrot (deltaAdd)": 1}
+
+
+# --- Millennium 3 eyes (Aiko 3's !Aiko 3.cr2 links) ------------------------------
+
+def _body_link(channel):
+    return ValueOperation(op_type="deltaAdd", target_actor="BODY", target_channel=channel, delta=1.0)
+
+
+MIL3 = _figure({
+    "BODY:1": [Channel(internal_name="PBMRealistic", kind="targetGeom", display_name="Realistic")],
+    "head:1": [
+        Channel(internal_name="PBMRealistic", kind="targetGeom", display_name="pRealistic",
+                value_operations=[_body_link("PBMRealistic")]),
+        Channel(internal_name="HdStylized", kind="targetGeom", display_name="HdStylized"),
+        Channel(internal_name="EyeWidth", kind="targetGeom"),
+    ],
+    "leftEye:1": [
+        _transform("xtran", _link("PBMRealistic", -0.003), _link("HdStylized", 0.0019),
+                   _link("EyeWidth", -0.00125)),
+        _transform("ytran", _link("HdStylized", -0.00125)),
+        _transform("scale", _link("EyesSmall", -0.01)),
+        _transform("zScale", _link("HdFaceCheeky", -0.07)),
+    ],
+})
+
+
+def test_mil3_eyes_take_every_head_dial():
+    out = dt.collect_dial_transforms(MIL3)
+    assert out.translate["leftEye"] == {"PBMRealistic": [-0.003, 0.0, 0.0],
+                                        "HdStylized": [0.0019, -0.00125, 0.0],
+                                        "EyeWidth": [-0.00125, 0.0, 0.0]}
+    assert out.scale["leftEye"] == {"EyesSmall": -0.01}
+    # Per-axis scale isn't driven (Bake Morphs assumes uniform scale), only reported.
+    assert out.skipped == {"leftEye.zScale (deltaAdd)": 1}
+
+
+def test_mil3_eyes_ignore_links_from_other_actors():
+    fig = _figure({"leftEye:1": [_transform("xtran", ValueOperation(
+        op_type="deltaAdd", target_actor="BODY", target_channel="PBMRealistic", delta=0.1))]})
+    assert dt.collect_dial_transforms(fig).translate == {}
+
+
+def test_head_dial_key_names_follow_the_body_dial_the_head_piece_belongs_to():
+    names = dt.head_dial_key_names(MIL3)
+    # The head piece pRealistic is consolidated into the body dial's key.
+    assert names == {"PBMRealistic": "Realistic", "HdStylized": "HdStylized", "EyeWidth": "EyeWidth"}

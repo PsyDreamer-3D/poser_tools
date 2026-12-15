@@ -28,13 +28,19 @@ Check the add-on is enabled in **Edit → Preferences → Add-ons**, and that yo
 later.
 
 ### The figure's rest pose has bent knees, raised arms or another pose
-With **Use Poser Pose as Rest** on (the default), the pose the figure was in when you exported it
-becomes its rest pose. Export again from the figure's default pose, or untick **Use Poser Pose as
-Rest** to get its zero pose. The zero pose gives Victoria 4 and Michael 4 pointed feet, and Aiko 4
-and Hiro 4 smaller eyes.
+When **Use Poser Pose as Rest** uses Poser's pose (always on **Force On**; on the default
+**Auto-Detect**, for Millennium 4 figures and figures whose props Poser moves), the pose the figure
+was in when you exported it becomes its rest pose. Export again from the figure's default pose, or
+set **Use Poser Pose as Rest** to **Force Off** to get its zero pose. The zero pose gives Victoria 4
+and Michael 4 pointed feet, and Aiko 4 and Hiro 4 smaller eyes.
+
+### LaFemme's knees aren't bent as in Poser
+**Auto-Detect** keeps the zero pose on figures other than Millennium 4, so LaFemme, Jessi and
+Aiko 3 arrive with straight limbs. Set **Use Poser Pose as Rest** to **Force On** for the stance
+Poser shows; an OBJ beside the FBX is used only then.
 
 ### The figure looks right in Poser, but its shape is off in Blender
-With **Use Poser Pose as Rest** on, the bones land where Poser has them, but the skin around bent
+When Poser's pose is used, the bones land where Poser has them, but the skin around bent
 joints is worked out from the FBX's skin weights, which only approximate how Poser bends a figure.
 On Hiro 4 that pinches the groin, twists the ankles and leaves the upper teeth behind the lips.
 Export an OBJ beside the FBX to get Poser's exact shape; see
@@ -62,7 +68,7 @@ Report** text block has the details; please [report it](#reporting-a-problem) wi
 ### "Poser's figure placement (BODY dials) isn't imported"
 In Poser you can move, turn or scale a whole figure with its BODY dials (**Drop to Floor** moves
 it with BODY's yTran too). The FBX keeps those apart from the figure, and the import doesn't
-apply them, with **Use Poser Pose as Rest** on or off: the figure, with its clothing and hair,
+apply them, whatever **Use Poser Pose as Rest** is set to: the figure, with its clothing and hair,
 comes in where BODY is at zero. The warning names each figure and the dials Poser had set, so
 `near_me: yTran +39.3 mm` means it sits 39.3 mm lower than in Poser, and `Scale 96%` means it
 comes in at full size. Either zero BODY's dials in Poser before exporting, or in Blender select
@@ -92,8 +98,9 @@ If the report says the CR2 couldn't be read, or that some of its files weren't f
 their morphs from other files in that Runtime.
 
 ### Turning a head morph doesn't move the eyes or jaw
-The eye and jaw drivers are only added to a Millennium 4 figure imported with its CR2; see the entry
-above. With the CR2 set, check the **Poser Shapekey Report** for its `Eye/jaw drivers` line. Two
+The eye and jaw drivers are only added to a figure imported with its CR2: Millennium 4 figures get
+eye and jaw drivers, Aiko 3 and Hiro 3 eye drivers. A figure imported without it has to be imported
+again with **Figure CR2** set; pressing **Consolidate Shape Keys** on it does nothing. With the CR2 set, check the **Poser Shapekey Report** for its `Eye/jaw drivers` line. Two
 things aren't driven yet: the jaw rotation from Aiko 4's (and Victoria 4's) Stylized head morph,
 and the eye movement from expression dials (`PHM…`).
 

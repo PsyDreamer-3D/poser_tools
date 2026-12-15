@@ -56,12 +56,20 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         items=_BONE_AXES,
         default='X',
     )
-    use_poser_pose: BoolProperty(
+    poser_pose_mode: EnumProperty(
         name="Use Poser Pose as Rest",
-        description="Import the figure in the pose Poser shows instead of its zero pose: "
-                    "flattens Victoria 4 / Michael 4 feet and keeps Aiko 4 / Hiro 4 eyes and jaw "
-                    "at their stylized size and position",
-        default=True,
+        description="Import the figure in the pose Poser shows instead of its zero pose",
+        items=(
+            ('AUTO', "Auto-Detect",
+             "Millennium 4 figures (Victoria 4, Michael 4, Aiko 4, Hiro 4), and figures with props "
+             "Poser moved for the pose (AnimeDoll's eyes), take the pose Poser shows: it flattens "
+             "Mil4 feet and keeps Aiko 4 / Hiro 4 eyes and jaw. Other figures keep their zero pose"),
+            ('ON', "Force On",
+             "Every figure takes the pose Poser shows as its rest pose, such as LaFemme's stance, "
+             "or a figure whose zero pose looks wrong"),
+            ('OFF', "Force Off", "Every figure and prop keeps its zero pose"),
+        ),
+        default='AUTO',
     )
     separate_figures: BoolProperty(
         name="Separate Figures",
@@ -108,12 +116,13 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         header, body = layout.panel("POSER_FBX_import_armature", default_closed=False)
         header.label(text="Armature")
         if body:
-            body.prop(self, "use_poser_pose")
+            body.label(text="Use Poser Pose as Rest:")
+            body.prop(self, "poser_pose_mode", text="")
             # The sidebar field overrides the same-name OBJ beside the FBX; it lives
             # there, like the CR2, because this dialog can't host a file field.
             obj_path = context.scene.poser_shapekeys_addon.posed_obj_path
             sub = body.column()
-            sub.enabled = self.use_poser_pose
+            sub.enabled = self.poser_pose_mode != 'OFF'
             if obj_path:
                 sub.label(text=f"Pose OBJ: {bpy.path.basename(obj_path)}", icon='FILE')
             else:
@@ -182,6 +191,10 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                                      f"{pose_bake.error} (see the 'Poser Import Report' text block)")
             return
         summary = pose_bake.summary
+        if pose_bake.auto_kept_zero:
+            self.report({'INFO'}, "Kept the zero pose as rest: not a Millennium 4 figure and no props "
+                                  "Poser moved (Use Poser Pose as Rest: Auto-Detect)")
+            return
         if not summary or not summary["bones_moved"]:
             return
         msg = f"Applied Poser's pose to the rest pose: {len(summary['bones_moved'])} bone(s) moved"
@@ -193,6 +206,8 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             skipped = sum(n for _, n in conformed)
             if skipped:
                 msg += f" ({skipped} bone(s) left out: rotation order differs from the figure's)"
+        if pose_bake.auto_reason == "props":
+            msg += f" (Auto-Detect: Poser placed {', '.join(summary['props_placed'])} for this pose)"
         if summary["skipped"]:
             msg += f"; not adjusted: {'; '.join(summary['skipped'])}"
         self.report({'WARNING'} if summary["skipped"] else {'INFO'}, msg)
@@ -242,7 +257,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             # builds anything; see core/fbx_rest_pose.py for why it's needed.
             obj_path = context.scene.poser_shapekeys_addon.posed_obj_path
             obj_file = bpy.path.abspath(obj_path) if obj_path else sibling_obj_path(self.filepath)
-            with poser_pose_baked(self.use_poser_pose, obj_file) as pose_bake:
+            with poser_pose_baked(self.poser_pose_mode, obj_file) as pose_bake:
                 result = import_fbx.load(
                     self, context,
                     filepath=self.filepath,
@@ -418,7 +433,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             # What the eye/jaw drivers need to know about this import, kept on the mesh so the
             # re-run button can build them later too (core/m4_dial_drivers.py).
             from ..core.m4_dial_drivers import POSED_OBJ_PROP, REST_BAKED_PROP
-            rest_baked = bool(self.use_poser_pose and pose_bake.error is None)
+            rest_baked = bool(pose_bake.baked and pose_bake.error is None)
             obj_used = obj_file if (pose_bake.posed_obj or {}).get("status") == "used" else ""
             for obj in mesh_objects:
                 obj.data[REST_BAKED_PROP] = rest_baked
@@ -429,7 +444,7 @@ class OT_ImportPoserFBX(bpy.types.Operator):
         # (consolidate_poser_shapekeys drives its own progress bar). The only
         # early return above ('FINISHED' not in result) exits before this point.
         if self.consolidate_shapekeys and 'FINISHED' in result:
-            from ..core.m4_dial_drivers import add_dial_drivers
+            from ..core.m4_dial_drivers import add_dial_drivers, add_mil3_eye_drivers
             from ..core.jcm_drivers import build_jcm_drivers, is_jcm_name, plan_jcm_drivers
             from ..core.functionsShapeKeys import (
                 CR2_PATH_PROP,
@@ -466,8 +481,9 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                 has_jcm = any(is_jcm_name(k.name) for k in key_blocks)  # JCMs and JSMs
                 drive_jcm = has_jcm and self.jcm_mode == 'AUTO'
                 # Reading a Millennium 4 CR2 follows ~1,000 readScript files (about a
-                # second), so it's done once, and only for a mesh that needs it.
-                if cr2_path and not cr2_tried and own_figure and (is_m4 or drive_jcm):
+                # second), so it's done once, for the figure's own mesh: it's needed for
+                # Mil4 names, JCM drivers or Mil3 eye drivers.
+                if cr2_path and not cr2_tried and own_figure:
                     cr2_tried = True
                     try:
                         figure_cr2 = read_figure_cr2(cr2_path)
@@ -492,12 +508,16 @@ class OT_ImportPoserFBX(bpy.types.Operator):
                                                   jcm_plan, keep_jcm=self.jcm_mode == 'KEEP')
                 obj["morphs_consolidated"] = True
                 drv_lines = []
-                if rep["m4_cr2"] == "applied" or rep["jcm_driven"]:
-                    obj.data[CR2_PATH_PROP] = cr2_path
+                drivers = None
                 if rep["m4_cr2"] == "applied":
-                    drivers = add_dial_drivers(obj, m4_names)
+                    drivers = add_dial_drivers(obj, m4_names.dial_transforms, m4_names.key_name)
+                elif figure_cr2 is not None and own_figure and not is_m4:
+                    drivers = add_mil3_eye_drivers(obj, figure_cr2)
+                if drivers is not None:
                     driven_bones += drivers["bones"]
                     drv_lines = drivers["log"]
+                if rep["m4_cr2"] == "applied" or rep["jcm_driven"] or (drivers and drivers["bones"]):
+                    obj.data[CR2_PATH_PROP] = cr2_path
                 if rep["jcm_driven"]:
                     jcm_plan["correctives"] = [c for c in jcm_plan["correctives"]
                                                if c.key_name in rep["jcm_driven"]]

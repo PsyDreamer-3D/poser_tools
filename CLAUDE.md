@@ -106,7 +106,14 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   (`_wrong_side_bones()`), and neck centering is skipped if the pose moves the neck or head joint
   sideways (`_neck_posed_sideways()`). Without a bake both run on the armature.
 - **Poser's displayed pose is baked into the rest pose, in the parsed FBX, before import**
-  (`core/fbx_rest_pose.py`, **Use Poser Pose as Rest**, default on). Conformed skeletons get the
+  (`core/fbx_rest_pose.py`, **Use Poser Pose as Rest**, `poser_pose_mode`). Its default,
+  **Auto-Detect**, bakes only a Millennium 4 skeleton (`is_millennium4_skeleton()`: `lEye`, `rEye`,
+  `upperJaw`, `lowerJaw`) or a figure with props Poser moved (`plan_props_only()`, AnimeDoll); other
+  figures keep the zero pose, where Poser's default pose is a stance (LaFemme, Jessi; owner,
+  2026-12-14). Props aren't placed on an unbaked figure: they'd float or sink with it. A posed OBJ
+  is read only when the pose is baked. **Force On**/**Force Off** override. On a zero-pose rest
+  (`mesh["poser_rest_from_poser_pose"]` False) consolidation sets JCM/JSM values to 0 before
+  baking or keeping them: Poser exported them for its pose. Conformed skeletons get the
   figure's pose by bone name (`conform_to_figure()`), in world space for a bone the item hangs
   off another parent (`_conform_reparented()`); props (unskinned meshes, on a bone or not) get
   their own frame-0 placement (`prop_frame0_values()`, `_place_props()`); skin weights on the
@@ -118,7 +125,7 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   vertices are left to Blender's normalizing. The Info log names each mesh.
 - **Poser's whole-figure placement (BODY translate, rotate, scale) isn't imported; the import
   warns instead** (`root_placement()`, owner, 2026-12-14). It's only in the take, on the Root,
-  read by nothing, bake on or off: NearMe comes in 39.3 mm low (PZ3 `BODY:1` ytran 0.015), Syleth
+  read by nothing, in every bake mode: NearMe comes in 39.3 mm low (PZ3 `BODY:1` ytran 0.015), Syleth
   at full size (scale 0.96). Applying it was ruled out: the FBX writes conformed items' own BODY
   dials (zero), so the move would be carried onto them by `conformingTarget`, and a scale in the
   rest changes the drivers' units. Workaround in the manual's Troubleshooting page.
@@ -127,7 +134,11 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
 - **Millennium 4 head dials drive the eye and jaw bones** (`core/dial_transforms.py`,
   `core/m4_dial_drivers.py`), relative to the baked rest, with rigid upper-jaw weights. A driver
   expression over 255 characters is refused, never left for Blender to cut. A mesh without
-  head-dial keys leaves the drivers alone.
+  head-dial keys leaves the drivers alone. **Millennium 3 head dials drive the eyes** the same way
+  (owner, 2026-12-14; `add_mil3_eye_drivers()`): every head-channel `deltaAdd` into `leftEye`/
+  `rightEye` (bones `Left_Eye`/`Right_Eye`), keys named by `head_dial_key_names()`, per-axis scale
+  reported, not driven. The CR2 is read for the figure's own mesh whenever it's set; existing Mil3
+  imports need re-importing, the re-run button stays a no-op on a consolidated mesh.
 - **Morphs are baked into the mesh before rigging, with a dialable copy kept** (`core/morph_bake.py`,
   **Bake Morphs**, the hidden `Poser Pre-Bake` collection, **Copy Shape Keys from Pre-Bake**).
 - **Import Animation was removed; the operator always passes `use_anim=False`.** Poser Tools is a
@@ -245,15 +256,18 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    `AnimeEye1R` sit over their own eyes (centers at x = ±53 mm, not both at the middle), and
    `LolitaShoes` and the feet of `ShortSocks` rise with her 43 mm hip lift (shoes from
    z = −37 mm, not −80 mm; socks unstretched), each shoe whole: straps and buckles in place, as
-   with **Use Poser Pose as Rest** off. Either way the Info log names `LolitaShoes (82)` as
+   with **Use Poser Pose as Rest** on **Force Off**. Auto-Detect bakes AnimeDoll's pose because of
+   those props, and its Info line names them. Either way the Info log names `LolitaShoes (82)` as
    weighted to the neighbors' bone, and rotating `Left_Foot` carries the whole left shoe. The older `AnimeDoll_Clothes.fbx`, whose eye and
-   hair props aren't on a bone, gets the same eyes. `NearMe.fbx`, with **Use Poser Pose as Rest** on or off: a warning that Poser's figure
+   hair props aren't on a bone, gets the same eyes. `NearMe.fbx`, on every **Use Poser Pose as Rest** setting: a warning that Poser's figure
    placement isn't imported, naming `near_me: yTran +39.3 mm`; `Syleth_Aiko3_Clothes.fbx`: the
    same for `Figure` and its four items, `Scale 96%` (`Syleth_Aiko3.fbx`: `Figure` alone). No such
    warning on the other test files. On a Mil4 figure (V4/M4/A4/H4 in
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
-   pointing forward, and on A4/H4 the eyes fill their sockets; unticking **Use Poser Pose as Rest**
-   gives the zero pose (pointed feet, V4-size eyes). Shape keys: parent/child morphs collapsed
+   pointing forward, and on A4/H4 the eyes fill their sockets; **Use Poser Pose as Rest** on
+   **Force Off** gives the zero pose (pointed feet, V4-size eyes). LaFemme, Jessi and Aiko 3 keep
+   their zero pose on **Auto-Detect** (straight legs; an Info line says why, and LaFemme's
+   `LaFemme.obj` is named as not used); **Force On** gives LaFemme her stance (knees bent about 8°). Shape keys: parent/child morphs collapsed
    into single sliders, no `.001`-suffixed or empty keys left (no `JCM…`/`JSM…` keys without a CR2), a **Poser Shapekey Report** text
    block written (including a `Legacy Daz3D naming: auto-detected yes/no` line),
    `mesh["poser_shapekey_merges"]` set.
@@ -261,11 +275,11 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    **Import** panel set to its `.cr2` (its folder button lists only `.cr2` files, **Poser Pose
    OBJ**'s only `.obj`; the import dialog shows the CR2's name under Shape Keys) (Hiro 4: `Runtime/Libraries/Character/DAZ People/Hiro 4.cr2`): one full-body key
    (`FBMH4HiroBody` on Hiro 4) at its Poser value, the `JSM…`/`JCM…` keys driven (124 by 20 joints;
-   `JSMlFtBUp` at 0.44 at rest with **Use Poser Pose as Rest** on, 0 with it off: the 0.44 is Poser's default pose), no `PHMH4…`/`FHMH4…` piece beside
+   `JSMlFtBUp` at 0.44 at rest with **Use Poser Pose as Rest** on Auto-Detect, 0 on Force Off: the 0.44 is Poser's default pose), no `PHMH4…`/`FHMH4…` piece beside
    its head key (`MouthLaugh`), `FHMH4Realistic` and `FHMH4HiroBase` instead of `Realistic` and
    `Hiro4`, `Stylized1` kept, `PBMH4…` names unrenamed, `auto-detected no (Millennium 4
    morph names)` in the report, no right-eye distortion from the eyebrow slice, and with **Use Poser
-   Pose as Rest** off the mesh matches the figure's no-morphs export (0.149 mm on
+   Pose as Rest** on **Force Off** the mesh matches the figure's no-morphs export (0.149 mm on
    `H4_Morphs_Unhidden_H4Only-v2.fbx`). Importing `Hiro4.fbx` with **Poser Pose OBJ** empty picks
    up `Hiro4.obj` beside it; **Poser Pose OBJ** set to an OBJ of another name (`Hiro4.obj` for
    `Hiro4_2026-12-05@1249.fbx`) overrides that. Either way: an Info line naming the OBJ the rest shape came from, no groin pinch, upper teeth inside the lips, and a per-bone list in the **Poser Import
@@ -292,6 +306,13 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    with **Bake and Remove**, the rest shape within 0.12 mm either way; key counts are the total on the mesh, Basis included, which the report's summary line ends with: the summary's other counts overlap on Mil4 figures and don't add up to it), `ChestSize` → `PBMChestSize` and `Jeremy` →
    `PHMHeadJeremy` on Michael and Hiro; Aiko and Hiro keep `BrowInnerUpL` beside
    `PHMBrowInnerUpL` (separate morphs).
+   Mil3 eye drivers: Aiko 3 (`Aiko3.fbx`, `!Aiko 3.cr2`) and Hiro 3 (`Hiro3_AllMorphs_Textured.fbx`,
+   `Hiro 3.cr2`). The report has `Eye/jaw drivers: 12 on Left_Eye, Right_Eye` (Aiko 3 also two
+   `leftEye.zScale`/`rightEye.zScale` not-driven lines); at the export's values the eye bones are
+   unmoved; `Realistic` up by 1 moves the eyes 7.86 mm toward the midline (`EyeWidth` 3.28 mm;
+   Hiro 3's `HdRealistic` 9.17 mm). After **Add .L/.R Suffixes** the same. **Bake Morphs** with
+   `Realistic` dialed: no visible change (0.0001 mm), no eye drivers left, `Eye.L`/`Eye.R` rest
+   heads moved 7.86 mm. Hiro 4 keeps its `18 on lEye, lowerJaw, rEye, upperJaw`.
    JCM drivers: LaFemme (`LaFemme.fbx`, **Figure CR2** `LaFemme Pro tmp.cr2`) and Aiko 3
    (`Aiko3.fbx`, `!Aiko 3.cr2`). The report has a `JCM drivers: … key(s) driven by … joint(s)` line
    (LaFemme 39 keys, 8 joints; Aiko 3 10 keys, 12 joints), the keys show purple (driven), and
@@ -303,8 +324,9 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    armature: the drivers still follow. **Bake Morphs** with a morph dialed keeps every JCM key and
    driver. Without **Figure CR2**: no `JCM…`/`JSM…` keys, and the report says they were baked.
    **Joint Correctives** → **Keep Without Drivers** on LaFemme, with or without the CR2: 34 plain
-   `JCM…` keys, no drivers, `JCMKneeBend90` at 0.09; **Bake and Remove** with the CR2: none, 10
-   baked.
+   `JCM…` keys, no drivers, `JCMKneeBend90` at 0 (0.09 with **Use Poser Pose as Rest** on **Force
+   On**); **Bake and Remove** with the CR2: none, 0 baked (10 on Force On), and the report lists the
+   10 set to 0 for the zero-pose rest.
 3. Re-run check: **Shape Key Consolidation** panel → **Consolidate Shape Keys** on the same mesh → "already
    consolidated" info, no-op (`obj["morphs_consolidated"]`). Untick **Consolidate Shape Keys** in a fresh import → raw shape
    keys, no report, then the button does the work.
