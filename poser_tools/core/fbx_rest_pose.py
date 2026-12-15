@@ -334,6 +334,76 @@ def prop_frame0_values(root):
     return _frame0(graph, lambda mid: _is_prop(graph, mid))
 
 
+def root_placement(root):
+    """Poser's whole-figure placement (its BODY dials), which the import leaves out.
+
+    Like the limbs' pose, a figure's BODY translate, rotate and scale are only in the take, on
+    the skeleton's Root model; nothing applies them, with or without the bake, so the figure
+    comes in where BODY is at zero. NearMe's BODY yTran 0.015 PNU (3.93 cm, checked against
+    its PZ3) and Syleth's BODY scale 0.96 are both lost. Applying them was ruled out (owner,
+    2026-12-14): the move would have to be carried onto conformed items by hand (the FBX writes
+    their own BODY dials, at zero), and a scale baked into the rest changes the dial and JCM
+    drivers' units. This is the warning instead.
+
+    Returns ``{figure name: [dial description, ...]}`` in Poser's terms (``"yTran +39.3 mm"``,
+    ``"Scale 96%"``), so the user knows what to zero. A figure is named after the skinned mesh
+    its skeleton deforms, else its Root's own name.
+    """
+    graph = _index(root)
+    by_id = graph.by_id
+    roots = {mid for mid, e in by_id.items()
+             if e.id == b"Model" and len(e.props) > 2 and e.props[2] == b"Root"}
+    take = _frame0(graph, lambda mid: mid in roots)
+
+    def top(mid):
+        while mid in graph.parent:
+            mid = graph.parent[mid]
+        return mid
+
+    # Root -> mesh name, through each skin cluster's bone.
+    mesh_of = {}
+    for geom_id, geom in by_id.items():
+        if geom.id != b"Geometry" or geom.props[2] != b"Mesh":
+            continue
+        model_id = next((m for m, kids in graph.children.items()
+                         if geom_id in kids and by_id[m].id == b"Model"), None)
+        for skin_id in graph.children.get(geom_id, ()):
+            if by_id[skin_id].id != b"Deformer" or by_id[skin_id].props[2] != b"Skin":
+                continue
+            for cluster_id in graph.children.get(skin_id, ()):
+                for bone_id in graph.children.get(cluster_id, ()):
+                    if by_id[bone_id].id == b"Model" and model_id is not None:
+                        mesh_of.setdefault(top(bone_id), _name(by_id[model_id]))
+
+    out = {}
+    for mid, channels in take.items():
+        elem = by_id[mid]
+        found = []
+        translation = channels.get(b"Lcl Translation")
+        if translation is not None:
+            static = _p70_value(elem, b"Lcl Translation") or [0.0, 0.0, 0.0]
+            # FBX units are Poser centimeters, on Poser's axes.
+            found += [f"{axis}Tran {(v - s) * 10:+.1f} mm" for axis, v, s in zip("xyz", translation, static)
+                      if abs(v - s) > _MOVED_EPS]
+        rotation = channels.get(b"Lcl Rotation")
+        if rotation is not None:
+            static = _p70_value(elem, b"Lcl Rotation") or [0.0, 0.0, 0.0]
+            found += [f"{axis}Rotate {v - s:+.1f}°" for axis, v, s in zip("xyz", rotation, static)
+                      if abs(v - s) > _MOVED_EPS]
+        scale = channels.get(b"Lcl Scaling")
+        if scale is not None:
+            static = _p70_value(elem, b"Lcl Scaling") or [1.0, 1.0, 1.0]
+            if any(abs(v - s) > _MOVED_EPS for v, s in zip(scale, static)):
+                ratios = [v / s if s else v for v, s in zip(scale, static)]
+                if max(ratios) - min(ratios) <= _MOVED_EPS:
+                    found.append(f"Scale {ratios[0] * 100:.0f}%")
+                else:
+                    found.append("Scale x/y/z " + "/".join(f"{r * 100:.0f}" for r in ratios) + "%")
+        if found:
+            out[mesh_of.get(mid, _name(elem))] = found
+    return out
+
+
 # Bones every Millennium 4 export has and no other tested figure does: on 2026-12-14 every FBX in
 # Test_Poser_Assets/ was checked, and Mil3, LaFemme, Jessi, AnimeDoll, Futapen, NearMe and DawnSE
 # have none of the jaw bones. Read from the skeleton rather than the morph names, so an export
@@ -1086,6 +1156,9 @@ class PoseBakeResult:
     # assign_root_only_vertices()'s result, or its error; the import goes on either way.
     root_only: dict = field(default_factory=dict)
     root_only_error: str = ""
+    # root_placement()'s result, or its error: the figure placement the import leaves out.
+    root_placement: dict = field(default_factory=dict)
+    root_placement_error: str = ""
 
 
 @contextlib.contextmanager
@@ -1104,7 +1177,9 @@ def poser_pose_baked(mode, posed_obj_path=""):
 
     Either way ``result.joint_frames`` gets the figure's joint frames (joint_frames()) for
     the rest the import builds, and vertices weighted only to a figure's root get a bone
-    (assign_root_only_vertices(), first, so the bake skins them too).
+    (assign_root_only_vertices(), first, so the bake skins them too), and
+    ``result.root_placement`` gets the figure placement the import leaves out
+    (root_placement()), in every mode.
 
     *posed_obj_path* is an optional OBJ Poser exported in the same pose; see
     plan_pose_bake(). It's read only when the pose is baked. One that can't be read is
@@ -1150,6 +1225,11 @@ def poser_pose_baked(mode, posed_obj_path=""):
         except Exception as exc:
             # Planned before any write, so the tree is as exported; reported by the operator.
             result.root_only_error = f"{type(exc).__name__}: {exc}"
+        try:
+            result.root_placement = root_placement(root)
+        except Exception as exc:
+            # Read-only; only the warning is lost.
+            result.root_placement_error = f"{type(exc).__name__}: {exc}"
         if mode == 'OFF':
             read_frames(root, None)
             return root, version

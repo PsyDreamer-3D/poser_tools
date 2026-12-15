@@ -123,6 +123,12 @@ One line each; the reasoning and numbers are in [Design Decisions][dd], under th
   with or without the bake** (`assign_root_only_vertices()`, `spread_to_neighbors()`). BODY has
   no geometry in Poser and gets no vertex group, so they'd follow no pose; partly root-weighted
   vertices are left to Blender's normalizing. The Info log names each mesh.
+- **Poser's whole-figure placement (BODY translate, rotate, scale) isn't imported; the import
+  warns instead** (`root_placement()`, owner, 2026-12-14). It's only in the take, on the Root,
+  read by nothing, in every bake mode: NearMe comes in 39.3 mm low (PZ3 `BODY:1` ytran 0.015), Syleth
+  at full size (scale 0.96). Applying it was ruled out: the FBX writes conformed items' own BODY
+  dials (zero), so the move would be carried onto them by `conformingTarget`, and a scale in the
+  rest changes the drivers' units. Workaround in the manual's Troubleshooting page.
 - **Poser's posed OBJ, when given, replaces the skinned rest mesh** (`plan_pose_bake()`,
   `sibling_obj_path()`), behind a median/coverage guard, on one mesh only.
 - **Millennium 4 head dials drive the eye and jaw bones** (`core/dial_transforms.py`,
@@ -253,7 +259,10 @@ external drive and skip when it isn't mounted. Everything that touches `bpy` get
    with **Use Poser Pose as Rest** on **Force Off**. Auto-Detect bakes AnimeDoll's pose because of
    those props, and its Info line names them. Either way the Info log names `LolitaShoes (82)` as
    weighted to the neighbors' bone, and rotating `Left_Foot` carries the whole left shoe. The older `AnimeDoll_Clothes.fbx`, whose eye and
-   hair props aren't on a bone, gets the same eyes. On a Mil4 figure (V4/M4/A4/H4 in
+   hair props aren't on a bone, gets the same eyes. `NearMe.fbx`, on every **Use Poser Pose as Rest** setting: a warning that Poser's figure
+   placement isn't imported, naming `near_me: yTran +39.3 mm`; `Syleth_Aiko3_Clothes.fbx`: the
+   same for `Figure` and its four items, `Scale 96%` (`Syleth_Aiko3.fbx`: `Figure` alone). No such
+   warning on the other test files. On a Mil4 figure (V4/M4/A4/H4 in
    `Test_Poser_Assets/`), the Info log reports Poser's pose applied, feet sit flat with the toe bones
    pointing forward, and on A4/H4 the eyes fill their sockets; **Use Poser Pose as Rest** on
    **Force Off** gives the zero pose (pointed feet, V4-size eyes). LaFemme, Jessi and Aiko 3 keep

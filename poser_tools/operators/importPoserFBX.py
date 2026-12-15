@@ -405,6 +405,18 @@ class OT_ImportPoserFBX(bpy.types.Operator):
             self.report({'WARNING'}, "Vertices weighted only to the figure's root, with no weighted "
                         "neighbor, are in no vertex group: "
                         + ", ".join(f"{name} ({n})" for name, n in unreached.items()))
+        if pose_bake.root_placement_error:
+            self.report({'WARNING'}, "Couldn't check whether Poser moved or scaled the whole figure: "
+                        f"{pose_bake.root_placement_error}")
+        if pose_bake.root_placement:
+            # Grouped by what moved: a scaled figure's conformed items repeat its scale.
+            groups = {}
+            for name, dials in pose_bake.root_placement.items():
+                groups.setdefault(", ".join(dials), []).append(name)
+            self.report({'WARNING'}, "Poser's figure placement (BODY dials) isn't imported, so the "
+                        "figure sits where BODY is at zero: "
+                        + "; ".join(f"{', '.join(names)}: {dials}" for dials, names in groups.items())
+                        + ". Zero BODY in Poser before exporting, or move or scale the armatures to match")
         if pose_bake.joint_frames_error:
             self.report({'WARNING'}, "Couldn't read the joints' rotation frames from the FBX, so JCMs "
                         f"can't be driven: {pose_bake.joint_frames_error}")

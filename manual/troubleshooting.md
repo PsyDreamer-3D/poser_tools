@@ -65,6 +65,16 @@ clothing. Both are quick to fix in Blender:
 The importer couldn't apply Poser's pose, so the figure came in at its zero pose. The **Poser Import
 Report** text block has the details; please [report it](#reporting-a-problem) with that text.
 
+### "Poser's figure placement (BODY dials) isn't imported"
+In Poser you can move, turn or scale a whole figure with its BODY dials (**Drop to Floor** moves
+it with BODY's yTran too). The FBX keeps those apart from the figure, and the import doesn't
+apply them, whatever **Use Poser Pose as Rest** is set to: the figure, with its clothing and hair,
+comes in where BODY is at zero. The warning names each figure and the dials Poser had set, so
+`near_me: yTran +39.3 mm` means it sits 39.3 mm lower than in Poser, and `Scale 96%` means it
+comes in at full size. Either zero BODY's dials in Poser before exporting, or in Blender select
+the figure's armature with its clothing and hair armatures and move them (Poser's yTran is
+Blender's Z) or scale them (0.96 for 96%) together.
+
 ### "Poser Pose OBJ … not used"
 The OBJ didn't match the FBX, so the rest shape was worked out from the skin weights instead. The
 message says why. Usually the OBJ is of another figure or pose, was exported at a scale other than
