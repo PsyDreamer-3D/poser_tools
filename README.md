@@ -63,8 +63,8 @@ into the mesh and the eye and jaw bones, since a new rig drops the drivers that 
 
 ## Tested figures
 
-Aiko 3, Hiro 3, Victoria 4, Michael 4, Aiko 4, Hiro 4 and LaFemme (including the AnimeGirl and
-AnimeBoy morphs). Other Poser figures should work too; if one doesn't, please
+Aiko 3, Hiro 3, Victoria 4, Michael 4, Aiko 4, Hiro 4, LaFemme (including the AnimeGirl and
+AnimeBoy morphs), DawnSE, Dusk, NearMe, and the legacy Poser 4 figures The Dork and Posette. Other Poser figures should work too; if one doesn't, please
 [open an issue](https://github.com/PsyDreamer-3D/poser_tools/issues) with the figure, your Poser and Blender versions, and the add-on's report text block if there is one.
 
 ---

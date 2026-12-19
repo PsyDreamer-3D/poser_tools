@@ -153,5 +153,6 @@ Please [open an issue](https://github.com/PsyDreamer-3D/poser_tools/issues) with
 - what you did and what went wrong;
 - the contents of the relevant report text block, if there is one.
 
-Tested so far with Aiko 3, Hiro 3, Victoria 4, Michael 4, Aiko 4, Hiro 4 and LaFemme. Reports about
-other figures are especially welcome.
+Tested so far with Aiko 3, Hiro 3, Victoria 4, Michael 4, Aiko 4, Hiro 4, LaFemme, DawnSE, Dusk,
+NearMe, and the legacy Poser 4 figures The Dork and Posette. Reports about other figures are
+especially welcome.
