@@ -5,7 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [1.2.0] - 2026-12-19
 
 ### Added
 - A Poser script, `poser_scripts/unhide_morphs_for_fbx.py`, to run before exporting a Millennium 4 figure. Poser's FBX export leaves out hidden morphs, and Victoria 4, Michael 4, Aiko 4 and Hiro 4 keep most full-body and head morphs in hidden per-body-part pieces. With the script, Hiro 4 arrives matching Poser to within 0.15 mm instead of up to 41 mm out. The manual's Import page has the steps.
