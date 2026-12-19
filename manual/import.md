@@ -151,7 +151,9 @@ warning.
 
 Any figure with joint-corrective morphs (JCMs), like LaFemme or Aiko 3, uses its CR2 too: with it
 the JCMs follow the joints as in Poser, and without it they're folded into the mesh. See
-[Joint correctives]({% link shape-keys.md %}#joint-correctives).
+[Joint correctives]({% link shape-keys.md %}#joint-correctives). On Aiko 3 and Hiro 3 it also makes
+the head morphs that move the eyes in Poser (`Realistic`, `EyeWidth`, …) move them in Blender; see
+[Shape keys]({% link shape-keys.md %}#what-happens-to-the-shape-keys).
 
 #### Figures with injected morph packs
 
@@ -205,7 +207,7 @@ vertices.
 | Consolidate Shape Keys | On | Merges Poser's split morphs right after import. Turn off to get the raw shape keys. |
 | Legacy Daz3D Figure | Auto-Detect | How shape keys are grouped for Millennium 3 / 4 figures. See [Shape keys]({% link shape-keys.md %}#legacy-daz3d-figures). |
 | Joint Correctives (JCMs) | Drive with CR2 | Whether joint-corrective morphs are driven by the joints (with the CR2), kept as plain shape keys, or folded into the mesh. See [Shape keys]({% link shape-keys.md %}#choosing-what-happens-to-jcms). |
-| Figure CR2 | None | Shows the `.cr2` the import will use. Set it in the **Poser** tab's **Import** panel, not here. Needed for Millennium 4 figures (Victoria 4, Michael 4, Aiko 4, Hiro 4), and on any figure for JCMs to follow the joints. See [Point the import at the figure's CR2](#point-the-import-at-the-figures-cr2). |
+| Figure CR2 | None | Shows the `.cr2` the import will use. Set it in the **Poser** tab's **Import** panel, not here. Needed for Millennium 4 figures (Victoria 4, Michael 4, Aiko 4, Hiro 4), on any figure for JCMs to follow the joints, and on Aiko 3 and Hiro 3 for head morphs to move the eyes. See [Point the import at the figure's CR2](#point-the-import-at-the-figures-cr2). |
 
 If something goes wrong partway through the armature fixes, Blender is returned to Object Mode and
 the error is shown. Please [report it]({% link troubleshooting.md %}#reporting-a-problem).
@@ -213,4 +215,4 @@ the error is shown. Please [report it]({% link troubleshooting.md %}#reporting-a
 ## Animation
 
 The importer doesn't import animation, even when the FBX has some. A still figure's export holds a
-single frame, the pose Poser shows, and **Use Poser Pose as Rest** already applies it.
+single frame, the pose Poser shows, and **Use Poser Pose as Rest** is how that pose is applied.

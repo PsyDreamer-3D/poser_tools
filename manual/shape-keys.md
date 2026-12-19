@@ -135,7 +135,9 @@ Text Editor and pick it from the list.
 On a Millennium 4 figure it also says whether the CR2 was read, which head-morph pieces were merged
 and which labels renamed, which bones the head dials now drive (`Eye/jaw drivers: 18 on lEye,
 lowerJaw, rEye, upperJaw` on Hiro 4), how many upper-jaw vertices were reweighted, and any link
-that isn't driven.
+that isn't driven. Aiko 3 and Hiro 3 get the drivers line too (`Eye/jaw drivers: 12 on Left_Eye,
+Right_Eye`); Aiko 3's also lists `leftEye.zScale` and `rightEye.zScale` as not driven, the slight
+eye flattening from `HdFaceCheeky`.
 
 What was merged is also saved on the mesh (`poser_shapekey_merges` in the mesh's custom properties).
 
@@ -185,8 +187,10 @@ drops the drivers, so bake before rigging. The bake handles them too:
 - The eyes and jaws move to where the drivers had them, their bones' rest pose moves with them (the
   eye bones take the new size as length), and the drivers are removed. On Hiro 4 the eyes and jaws
   stay within 0.02 mm of Poser's own export.
-- The head morphs that drive them (`FHMH4Realistic`, `FHMH4HiroBase`, …) are always baked, even at
-  0: without their drivers they would reshape the face but leave the eyes behind.
+- The head morphs that drive them are always baked and removed, even at 0: without their drivers
+  they would reshape the face but leave the eyes behind. On Hiro 4 that's `FHMH4Realistic`,
+  `FHMH4HiroBase` and the other full-head morphs; on Aiko 3 it's `Realistic`, `HdStylized` and the
+  eye dials `EyeWidth`, `EyeHeight`, `EyeDepth` and `EyesSmall`. Set them before baking.
 - Shape keys you keep or copy back are fitted to the moved eyes and jaw, so they still move the
   mesh exactly as they did.
 - A pose you'd given the figure, an opened jaw or a turned head, stays a pose: it isn't baked in.
@@ -208,8 +212,9 @@ name. Each one moves the mesh exactly as it did before the bake. They come in at
 
 - A key that was dialed at the bake is already in the mesh at that value. The list marks it
   (`baked at 0.50`); turning it up adds on top.
-- A Millennium 4 head morph comes back as a shape only. Its eye and jaw movement is part of the rest
-  pose now, and turning it doesn't move them. The list marks it `head dial`.
+- A head morph that drove the eyes or jaw (on Millennium 4, or Aiko 3's and Hiro 3's eye dials)
+  comes back as a shape only. Its eye and jaw movement is part of the rest pose now, and turning it
+  doesn't move them. The list marks it `head dial`.
 
 A key that's already on the mesh is skipped. The **Poser Morph Bake Report** text block lists what
 was baked and what was copied. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes a bake or a copy.

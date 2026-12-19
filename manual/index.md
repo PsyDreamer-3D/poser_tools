@@ -15,10 +15,11 @@ the seams.
 
 ## What it does
 
-- **[Import]({% link import.md %})** a Poser FBX in the pose Poser shows, with the armature,
-  materials and mesh cleaned up: camera-target bone fixed, neck centered, bone rolls recalculated, seam vertices removed, Poser's
-  material order restored, and conforming hair and clothing split into their own armatures. With
-  an OBJ exported from Poser beside the FBX, the rest shape matches Poser exactly.
+- **[Import]({% link import.md %})** a Poser FBX with the armature, materials and mesh cleaned
+  up: camera-target bone fixed, neck centered, bone rolls recalculated, seam vertices removed, Poser's
+  material order restored, and conforming hair and clothing split into their own armatures.
+  Millennium 4 figures come in the pose Poser shows, and with an OBJ exported from Poser beside the
+  FBX, their shape matches Poser exactly.
 - **[Shape keys]({% link shape-keys.md %})**: Poser's split morphs become one slider each. Given
   the figure's CR2, joint-corrective morphs (JCMs) follow the joints as in Poser; without it they're
   folded into the mesh. On Millennium 4 figures, the CR2 also puts head morphs back together, and
@@ -50,8 +51,8 @@ New to it? Start with the [quick start]({% link quick-start.md %}).
 
 ## Tested figures
 
-Aiko 3, Hiro 3, Victoria 4, Michael 4, Aiko 4, Hiro 4 and LaFemme (including the AnimeGirl and
-AnimeBoy morphs). Other Poser figures should work too. If one doesn't, please
+Aiko 3, Hiro 3, Victoria 4, Michael 4, Aiko 4, Hiro 4, LaFemme (including the AnimeGirl and
+AnimeBoy morphs), DawnSE, Dusk, NearMe, and the legacy Poser 4 figures The Dork and Posette. Other Poser figures should work too. If one doesn't, please
 [open an issue](https://github.com/PsyDreamer-3D/poser_tools/issues); the
 [troubleshooting page]({% link troubleshooting.md %}) says what to include.
 
