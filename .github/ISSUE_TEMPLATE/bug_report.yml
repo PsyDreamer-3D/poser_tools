@@ -1,0 +1,68 @@
+# Asks for what the manual's "Reporting a problem" section lists (manual/troubleshooting.md);
+# change both together.
+name: Report a problem
+description: Something went wrong importing or working with a Poser figure.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The [troubleshooting page](https://psydreamer-3d.github.io/poser_tools/troubleshooting.html) covers the common questions, in case yours is there.
+  - type: input
+    id: figure
+    attributes:
+      label: Figure
+      description: The Poser figure, and any morph packages applied to it in Poser.
+      placeholder: Victoria 4 with Morphs++
+    validations:
+      required: true
+  - type: input
+    id: poser-version
+    attributes:
+      label: Poser version
+      placeholder: Poser 13
+    validations:
+      required: true
+  - type: input
+    id: blender-version
+    attributes:
+      label: Blender version
+      placeholder: "5.2.5"
+    validations:
+      required: true
+  - type: input
+    id: addon-version
+    attributes:
+      label: Poser Tools version
+      description: Shown in **Edit → Preferences → Add-ons**.
+      placeholder: "1.2.0"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What you did and what went wrong
+      description: The steps you took, what you expected, and what happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: dropdown
+    id: report-block
+    attributes:
+      label: Report text block
+      description: Which text block the add-on wrote for this, if any. Open a Text Editor and pick it from its list.
+      options:
+        - None
+        - Poser Import Report
+        - Poser Shapekey Report
+        - Poser Morph Bake Report
+        - Poser UDIM Report
+    validations:
+      required: false
+  - type: textarea
+    id: report-contents
+    attributes:
+      label: Report contents
+      description: Paste the text block's contents here.
+      render: text
+    validations:
+      required: false

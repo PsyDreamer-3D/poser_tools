@@ -146,7 +146,8 @@ The **Poser UDIM Report** says why; see [when it refuses]({% link textures.md %}
 
 ## Reporting a problem
 
-Please [open an issue](https://github.com/PsyDreamer-3D/poser_tools/issues) with:
+Please [open an issue](https://github.com/PsyDreamer-3D/poser_tools/issues/new?template=bug_report.yml).
+The form asks for:
 
 - the figure (and any morph packages applied in Poser) and your Poser version;
 - your Blender version and Poser Tools version (**Edit → Preferences → Add-ons**);
