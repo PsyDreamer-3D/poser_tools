@@ -13,6 +13,8 @@ pick one from its list:
 - **Poser Import Report**: how far a posed OBJ moved the rest shape, bone by bone, or why it wasn't
   used; and why Poser's pose couldn't be applied, when the import warns about it.
 - **Poser Shapekey Report**: what shape-key consolidation merged, kept, renamed and removed.
+- **Poser Morph Bake Report**: what **Bake Morphs** baked into the mesh, which bones' rest pose it
+  moved, and what **Copy Shape Keys from Pre-Bake** brought back.
 - **Poser UDIM Report**: the UDIM plan, the files written, and any warnings.
 
 Short messages also show in the status bar, and every one is kept in the **Info** editor.
@@ -35,9 +37,10 @@ set **Use Poser Pose as Rest** to **Force Off** to get its zero pose. The zero p
 and Michael 4 pointed feet, and Aiko 4 and Hiro 4 smaller eyes.
 
 ### LaFemme's knees aren't bent as in Poser
-**Auto-Detect** keeps the zero pose on figures other than Millennium 4, so LaFemme, Jessi and
-Aiko 3 arrive with straight limbs. Set **Use Poser Pose as Rest** to **Force On** for the stance
-Poser shows; an OBJ beside the FBX is used only then.
+**Auto-Detect** keeps the zero pose on figures other than Millennium 4 (unless Poser moved props
+for the pose, as on AnimeDoll), so LaFemme, Jessi and Aiko 3 arrive with straight limbs. Set **Use
+Poser Pose as Rest** to **Force On** for the stance Poser shows; an OBJ beside the FBX is used only
+then.
 
 ### The figure looks right in Poser, but its shape is off in Blender
 When Poser's pose is used, the bones land where Poser has them, but the skin around bent

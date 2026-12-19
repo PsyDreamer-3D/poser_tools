@@ -15,10 +15,11 @@ the seams.
 
 ## What it does
 
-- **[Import]({% link import.md %})** a Poser FBX in the pose Poser shows, with the armature,
-  materials and mesh cleaned up: camera-target bone fixed, neck centered, bone rolls recalculated, seam vertices removed, Poser's
-  material order restored, and conforming hair and clothing split into their own armatures. With
-  an OBJ exported from Poser beside the FBX, the rest shape matches Poser exactly.
+- **[Import]({% link import.md %})** a Poser FBX with the armature, materials and mesh cleaned
+  up: camera-target bone fixed, neck centered, bone rolls recalculated, seam vertices removed, Poser's
+  material order restored, and conforming hair and clothing split into their own armatures.
+  Millennium 4 figures come in the pose Poser shows, and with an OBJ exported from Poser beside the
+  FBX, their shape matches Poser exactly.
 - **[Shape keys]({% link shape-keys.md %})**: Poser's split morphs become one slider each. Given
   the figure's CR2, joint-corrective morphs (JCMs) follow the joints as in Poser; without it they're
   folded into the mesh. On Millennium 4 figures, the CR2 also puts head morphs back together, and
